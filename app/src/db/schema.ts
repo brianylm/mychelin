@@ -824,6 +824,34 @@ export const calendarSyncJobs = sqliteTable(
   ]
 );
 
+// ─── Baby foods ────────────────────────────────────────────
+export const babyProfiles = sqliteTable("baby_profiles", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  householdId: integer("household_id").references(() => households.id, { onDelete: "cascade" }),
+  birthMonth: text("birth_month").notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
+  updatedAt: text("updated_at").notNull().$defaultFn(() => new Date().toISOString()),
+}, (t) => [uniqueIndex("baby_profiles_user_id_idx").on(t.userId)]);
+
+export const babyFoods = sqliteTable("baby_foods", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  babyProfileId: integer("baby_profile_id").notNull().references(() => babyProfiles.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  foodGroup: text("food_group").$type<"iron" | "vegetable" | "carb" | "fruit" | "fat" | "other">().notNull(),
+  serveNote: text("serve_note").notNull().default(""),
+  status: text("status").$type<"offer" | "hold_back" | "never">().notNull().default("offer"),
+  note: text("note").notNull().default(""),
+  allergen: integer("allergen", { mode: "boolean" }).notNull().default(false),
+  firstTriedAt: text("first_tried_at"),
+  source: text("source").$type<"starter" | "custom">().notNull().default("custom"),
+  starterKey: text("starter_key"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
+  updatedAt: text("updated_at").notNull().$defaultFn(() => new Date().toISOString()),
+}, (t) => [index("baby_foods_baby_profile_id_idx").on(t.babyProfileId)]);
+
 // ─── Inventory ─────────────────────────────────────────────
 export const inventory = sqliteTable("inventory", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -1498,6 +1526,8 @@ export type NewCalendarShare = typeof calendarShares.$inferInsert;
 export type CalendarSyncJob = typeof calendarSyncJobs.$inferSelect;
 export type NewCalendarSyncJob = typeof calendarSyncJobs.$inferInsert;
 export type Inventory = typeof inventory.$inferSelect;
+export type BabyProfile = typeof babyProfiles.$inferSelect;
+export type BabyFood = typeof babyFoods.$inferSelect;
 export type NewInventory = typeof inventory.$inferInsert;
 export type Instruction = typeof instructions.$inferSelect;
 export type NewInstruction = typeof instructions.$inferInsert;

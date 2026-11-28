@@ -1,0 +1,163 @@
+import { test, expect, type Page } from "@playwright/test";
+import { cleanupUsers, signup, uniqueEmail } from "./helpers";
+
+const PREFIX = "e2e-baby-foods";
+const month = () => new Date().toISOString().slice(0, 7);
+
+async function openProfile(page: Page) {
+  await page.getByRole("button", { name: /^Open profile for / }).first().click();
+  await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
+}
+
+test.afterAll(async () => { await cleanupUsers(PREFIX); });
+
+test("fresh account opts in, manages foods, restores, disables and deletes data", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signup(page, uniqueEmail(PREFIX), "TestFoods123!", "Test Cook");
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Start your recipe library" })).toBeVisible();
+  await expect(page.getByText(/baby/i)).toHaveCount(0);
+  for (const tab of ["Inventory", "Shopping", "Plan"]) {
+    await page.getByRole("button", { name: new RegExp(`^(Meal )?${tab}$`) }).first().click();
+    await expect(page.getByText(/baby/i)).toHaveCount(0);
+  }
+  await openProfile(page);
+  await expect(page.getByRole("heading", { name: "Cooking for a baby" })).toBeVisible();
+  await expect(page.getByText("Plan baby-friendly portions from the meals you already cook.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open baby foods" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Baby foods", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Turn on baby foods", exact: true }).click();
+  const optIn = page.getByRole("dialog", { name: "Cooking for a baby" });
+  await optIn.getByLabel("Baby's birth month").fill("2000-01");
+  await optIn.getByRole("button", { name: "Turn on baby foods" }).click();
+  await expect(optIn.getByRole("alert")).toContainText("past 36 months");
+  await optIn.getByLabel("Baby's birth month").fill(month());
+  await optIn.getByRole("button", { name: "Turn on baby foods" }).click();
+  await expect(page.getByRole("heading", { name: "Baby foods", exact: true })).toBeVisible();
+  await expect(page.getByText("General guidance, not medical advice. Follow your doctor's advice for your child.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit Pork mince", exact: true })).toBeVisible();
+  await expect(page.getByText("Introduce one at a time", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("Add anything your child must never have.")).toBeVisible();
+  expect((await (await page.request.get("/api/baby")).json()).foods).toHaveLength(46);
+
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  let dialog = page.getByRole("dialog", { name: "Add item", exact: true });
+  await dialog.getByLabel("Name", { exact: true }).fill("test food A");
+  await dialog.getByLabel("Group", { exact: true }).selectOption("other");
+  await dialog.getByLabel("Status", { exact: true }).selectOption("never");
+  await dialog.getByLabel("How to serve").fill("test serve note A");
+  // An API error must preserve the draft so the user can retry.
+  await page.route("**/api/baby/foods", async (route) => {
+    if (route.request().method() === "POST") await route.fulfill({ status: 409, json: { error: "Test save failed. Try again." } });
+    else await route.continue();
+  });
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Test save failed. Try again.");
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("test food A");
+  await page.unroute("**/api/baby/foods");
+  await dialog.getByRole("button", { name: "Add item", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const never = page.getByRole("region", { name: "Never", exact: true });
+  await expect(never.getByText("test food A", { exact: true })).toBeVisible();
+  await never.getByRole("button", { name: "Edit test food A", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Edit item", exact: true });
+  await expect(dialog.getByLabel("Group", { exact: true })).toHaveValue("other");
+  await dialog.getByLabel("Note", { exact: true }).fill("test note A");
+  await dialog.getByLabel("Allergen", { exact: true }).check();
+  const date = new Date().toISOString().slice(0, 10);
+  await dialog.getByLabel("First tried date").fill(date);
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await openProfile(page);
+  await expect(page.getByText("47 items in your baby foods list.")).toBeVisible();
+  await page.getByRole("button", { name: "Open baby foods" }).click();
+  await expect(never.getByText("test note A", { exact: true })).toBeVisible();
+  await expect(never.getByText(`First tried ${date}`)).toBeVisible();
+  await never.getByRole("button", { name: "Remove test food A", exact: true }).click();
+  let confirmation = page.getByRole("dialog", { name: "Remove test food A?", exact: true });
+  await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(never.getByText("test food A", { exact: true })).toBeVisible();
+  await never.getByRole("button", { name: "Remove test food A", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Remove item" }).click();
+  await expect(never.getByText("test food A", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Edit Pork mince", exact: true }).click();
+  dialog = page.getByRole("dialog", { name: "Edit item", exact: true });
+  await dialog.getByLabel("Note", { exact: true }).fill("test note B");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove Salt", exact: true }).click();
+  await page.getByRole("dialog", { name: "Remove Salt?", exact: true }).getByRole("button", { name: "Remove item" }).click();
+  await expect(page.getByRole("button", { name: "Edit Salt", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Restore starter items" }).click();
+  await expect(page.getByRole("button", { name: "Edit Salt", exact: true })).toBeVisible();
+  await expect(page.getByText("test note B", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back to Profile" }).click();
+  await page.getByRole("button", { name: "Turn off baby foods" }).click();
+  await expect(page.getByRole("button", { name: "Open baby foods" })).toHaveCount(0);
+  const disabled = await (await page.request.get("/api/baby")).json();
+  expect(disabled.profile.enabled).toBe(false);
+  expect(disabled.foods).toHaveLength(46);
+  await page.getByRole("button", { name: "Turn on baby foods", exact: true }).click();
+  await expect(page.getByText("46 items in your baby foods list.")).toBeVisible();
+  await page.getByRole("button", { name: "Open baby foods" }).click();
+  await page.getByRole("button", { name: "Delete baby data", exact: true }).click();
+  confirmation = page.getByRole("dialog", { name: "Delete baby data?", exact: true });
+  await confirmation.getByRole("button", { name: "Delete baby data", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn on baby foods", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open baby foods" })).toHaveCount(0);
+  expect(await (await page.request.get("/api/baby")).json()).toEqual({ profile: null, foods: [] });
+});
+
+test("household member sees the shared on state and can edit the list", async ({ page, browser }) => {
+  await signup(page, uniqueEmail(PREFIX), "TestFoods123!", "Test Cook A");
+  const created = await page.request.post("/api/households", { data: { name: "Test household" } });
+  expect(created.status()).toBe(201);
+  const { household } = await created.json();
+  expect((await page.request.post("/api/baby", { data: { birthMonth: month() } })).status()).toBe(201);
+  const context = await browser.newContext();
+  try {
+    const member = await context.newPage();
+    await signup(member, uniqueEmail(PREFIX), "TestFoods123!", "Test Cook B");
+    expect((await member.request.post("/api/households/join", { data: { joinCode: household.joinCode } })).ok()).toBe(true);
+    await member.goto("/app");
+    await openProfile(member);
+    await expect(member.getByText("46 items in your baby foods list.")).toBeVisible();
+    await member.getByRole("button", { name: "Open baby foods" }).click();
+    await member.getByRole("button", { name: "Edit Pork mince", exact: true }).click();
+    const dialog = member.getByRole("dialog", { name: "Edit item", exact: true });
+    await dialog.getByLabel("Note", { exact: true }).fill("test shared note");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(dialog).toHaveCount(0);
+    const owner = await (await page.request.get("/api/baby")).json();
+    expect(owner.foods.find((food: { name: string }) => food.name === "Pork mince").note).toBe("test shared note");
+  } finally {
+    await context.close();
+  }
+});
+
+test("list and editor fit supported widths and retain keyboard focus", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signup(page, uniqueEmail(PREFIX), "TestFoods123!", "Test Cook");
+  expect((await page.request.post("/api/baby", { data: { birthMonth: month() } })).status()).toBe(201);
+  await page.goto("/app");
+  await openProfile(page);
+  await page.getByRole("button", { name: "Open baby foods" }).click();
+  for (const width of [320, 375, 414, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByRole("heading", { name: "Baby foods", exact: true })).toBeVisible();
+    const add = page.getByRole("button", { name: "Add item", exact: true });
+    expect((await add.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await add.click();
+    const dialog = page.getByRole("dialog", { name: "Add item", exact: true });
+    await dialog.getByLabel("Name", { exact: true }).pressSequentially("test food A");
+    await expect(dialog.getByLabel("Name", { exact: true })).toBeFocused();
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(add).toBeFocused();
+  }
+});

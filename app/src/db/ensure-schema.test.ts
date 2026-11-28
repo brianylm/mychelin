@@ -47,6 +47,27 @@ afterEach(() => {
 });
 
 describe("ensure-schema probes", () => {
+  it("skips baby DDL when both tables and indexes exist", async () => {
+    fake.objects.push("baby_profiles", "baby_foods", "baby_profiles_user_id_idx", "baby_foods_baby_profile_id_idx");
+    const schema = await import("./ensure-schema");
+    await schema.ensureBabyFoodsTables();
+    await schema.ensureBabyFoodsTables();
+    expect(fake.batch).toHaveBeenCalledTimes(1);
+    expect(fake.execute).not.toHaveBeenCalled();
+  });
+
+  it("creates baby tables and indexes, including partially applied schemas", async () => {
+    fake.objects.push("baby_profiles");
+    const schema = await import("./ensure-schema");
+    await schema.ensureBabyFoodsTables();
+    const statements = fake.execute.mock.calls.map(([stmt]) => typeof stmt === "string" ? stmt : stmt.sql);
+    expect(statements.filter((s) => s.startsWith("CREATE"))).toHaveLength(4);
+    expect(statements.some((s) => s.includes("UNIQUE INDEX IF NOT EXISTS baby_profiles_user_id_idx"))).toBe(true);
+    expect(statements.some((s) => s.includes("baby_foods_baby_profile_id_idx"))).toBe(true);
+    await schema.ensureRecipeAttemptsTable();
+    expect(fake.batch).toHaveBeenCalledTimes(2);
+  });
+
   it("answers every ensure from one snapshot batch when the schema is current", async () => {
     const schema = await import("./ensure-schema");
     await Promise.all([schema.ensureMealPlanCookedAtColumn(), schema.ensureRecipeAttemptsTable()]);

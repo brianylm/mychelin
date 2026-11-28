@@ -42,10 +42,10 @@ function createHarness() {
       return true;
     },
     keys: async () => [
-      "mychelin-v13-shell",
-      "mychelin-v13-dynamic",
       "mychelin-v14-shell",
       "mychelin-v14-dynamic",
+      "mychelin-v15-shell",
+      "mychelin-v15-dynamic",
     ],
     match: async (requested: RequestLike | string) => {
       const key = typeof requested === "string" ? requested : requested.url;
@@ -136,8 +136,8 @@ describe("service-worker session cache boundaries", () => {
     await harness.dispatchLifecycle("activate");
 
     expect(harness.deletedCaches).toEqual([
-      "mychelin-v13-shell",
-      "mychelin-v13-dynamic",
+      "mychelin-v14-shell",
+      "mychelin-v14-dynamic",
     ]);
   });
 

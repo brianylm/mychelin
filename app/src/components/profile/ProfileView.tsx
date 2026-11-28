@@ -13,7 +13,9 @@ import { readComfortMode, setComfortMode } from "@/lib/comfort-mode";
 import { PilotChecklistPanel } from "@/components/pilot/PilotChecklistPanel";
 import { EmailVerificationNotice } from "@/components/profile/EmailVerificationNotice";
 import { AccountDataSection } from "@/components/profile/AccountDataSection";
-import { HOUSEHOLDS_ENABLED } from "@/lib/feature-flags";
+import { BABY_FOODS_ENABLED, HOUSEHOLDS_ENABLED } from "@/lib/feature-flags";
+import { BabyProfileSection } from "@/components/baby/BabyProfileSection";
+import { BabyFoodsView } from "@/components/baby/BabyFoodsView";
 import { fetchViewJson, viewCacheKey, viewUrls } from "@/lib/view-cache";
 
 const GOAL_OPTIONS = [1, 2, 3, 4, 5, 6];
@@ -158,6 +160,9 @@ interface ProfileViewProps {
 }
 
 export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProps = {}) {
+  const [babyFoodsOpen, setBabyFoodsOpen] = useState(false);
+  const openBabyFoods = useCallback(() => setBabyFoodsOpen(true), []);
+  const closeBabyFoods = useCallback(() => setBabyFoodsOpen(false), []);
   const { user, logout } = useAuth();
   // Shares the tab cache entry that the workspace warm-up fills.
   const { data: householdData } = useQuery({
@@ -470,6 +475,10 @@ export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProp
     await loadRhythm();
   }, [addToast, loadRhythm, notificationPrefs.weeklyCookingGoal, setNotificationToggle]);
 
+  if (BABY_FOODS_ENABLED && babyFoodsOpen) {
+    return <BabyFoodsView onBack={closeBabyFoods} />;
+  }
+
   if (isLoading) {
     return <ProfileSkeleton />;
   }
@@ -512,6 +521,8 @@ export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProp
             )}
           </div>
         )}
+
+        {BABY_FOODS_ENABLED && <BabyProfileSection onOpen={openBabyFoods} />}
 
         <div>
           <div className="flex items-start justify-between gap-3">

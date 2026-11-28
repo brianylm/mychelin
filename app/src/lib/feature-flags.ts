@@ -33,3 +33,7 @@ export const FIRST_COOK_MISSION_ENABLED = true;
 // meal-plans routes fall back to per-user scoping exactly as before.
 // Household rows left in the DB stay harmlessly unreachable.
 export const HOUSEHOLDS_ENABLED = true;
+
+// Baby foods rollback: flip to false and redeploy. Every /api/baby route
+// returns 404; stored profiles and foods remain available for re-enabling.
+export const BABY_FOODS_ENABLED = true;

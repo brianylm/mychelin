@@ -37,6 +37,7 @@ let userOAuthEnsured = false;
 let pilotFeedbackEnsured = false;
 let recipeFlagsEnsured = false;
 let recipeDishTypesEnsured = false;
+let babyFoodsEnsured = false;
 let mealPlanBlocksEnsured = false;
 let recipePhotoSourceEnsured = false;
 let householdsEnsured = false;
@@ -634,6 +635,54 @@ export async function ensureRecipeFlagsTable(): Promise<void> {
   ], "ensureRecipeFlagsTable");
 
   recipeFlagsEnsured = true;
+}
+
+// Mirrors drizzle/0036_baby_foods.sql. Probe indexes too so a partial
+// migration can be completed without changing existing rows.
+export async function ensureBabyFoodsTables(): Promise<void> {
+  if (babyFoodsEnsured) return;
+  const client = getClient();
+  if (!client) return;
+  const names = ["baby_profiles", "baby_foods", "baby_profiles_user_id_idx", "baby_foods_baby_profile_id_idx"];
+  try {
+    if ((await existingObjects(client, names)).size === names.length) {
+      babyFoodsEnsured = true;
+      return;
+    }
+  } catch (e: unknown) {
+    console.warn("ensureBabyFoodsTables probe:", e instanceof Error ? e.message : String(e));
+    return;
+  }
+  await runDdl(client, [
+    `CREATE TABLE IF NOT EXISTS baby_profiles (
+      id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+      user_id integer NOT NULL REFERENCES users(id) ON DELETE cascade,
+      household_id integer REFERENCES households(id) ON DELETE cascade,
+      birth_month text NOT NULL,
+      enabled integer DEFAULT 1 NOT NULL,
+      created_at text NOT NULL,
+      updated_at text NOT NULL
+    )`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS baby_profiles_user_id_idx ON baby_profiles(user_id)`,
+    `CREATE TABLE IF NOT EXISTS baby_foods (
+      id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+      baby_profile_id integer NOT NULL REFERENCES baby_profiles(id) ON DELETE cascade,
+      name text NOT NULL,
+      food_group text NOT NULL,
+      serve_note text DEFAULT '' NOT NULL,
+      status text DEFAULT 'offer' NOT NULL,
+      note text DEFAULT '' NOT NULL,
+      allergen integer DEFAULT 0 NOT NULL,
+      first_tried_at text,
+      source text DEFAULT 'custom' NOT NULL,
+      starter_key text,
+      sort_order integer DEFAULT 0 NOT NULL,
+      created_at text NOT NULL,
+      updated_at text NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS baby_foods_baby_profile_id_idx ON baby_foods(baby_profile_id)`,
+  ], "ensureBabyFoodsTables");
+  babyFoodsEnsured = true;
 }
 
 export async function ensureRecipeDishTypesTable(): Promise<void> {

@@ -233,9 +233,18 @@ All app taps below start at `/app` with a signed-in, onboarded user unless state
 
 ## Profile & activity
 
+### Baby foods list {#baby-foods}
+- **B calls it:** baby foods, cooking for a baby, starter foods, restore starter items
+- **Reach it:** “Open profile for <name>” → “Profile & Settings” → “Cooking for a baby” → “Turn on baby foods” → birth month → “Turn on baby foods”. Once enabled, “Open baby foods” opens the in-memory list; “Back to Profile” returns. No navigation tab.
+- **Set up:** synthetic session; POST `/api/baby` with a synthetic birthMonth within the past 36 months. A current household member uses the same profile; a user without a profile receives null on the profile GET.
+- **Code:** `app/src/components/baby/`, `app/src/components/profile/ProfileView.tsx`, `app/src/app/api/baby/`, `app/src/lib/baby-access.ts`, `app/src/lib/baby-starter-foods.ts`, `app/src/lib/baby-foods-store.ts`, `app/src/lib/feature-flags.ts`, `app/src/db/schema.ts`, `app/src/db/ensure-schema.ts`, `app/drizzle/0036_baby_foods.sql`
+- **API / tables:** GET/POST/PATCH/DELETE `/api/baby`, GET/POST `/api/baby/foods`, PATCH/DELETE `/api/baby/foods/<id>`, POST `/api/baby/foods/restore-starter`; baby_profiles, baby_foods, household_members, households.
+- **Tests:** `app/e2e/baby-foods.spec.ts`, `app/e2e/verify-screens.spec.ts` (synthetic opt-in and baby-foods screenshot), `app/src/components/baby/BabyFoodsList.test.tsx`, `app/src/app/api/baby/route.test.ts`, `app/src/lib/baby-starter-foods.test.ts`, `app/src/lib/baby-access.test.ts`, `app/src/db/ensure-schema.test.ts`
+- **Traps:** Opt-in creates 46 generic starter rows (including separate group identities for the repeated item). Six food groups: Iron-rich, Vegetables, Carbs, Fruit, Fats, Other; seasonings and ungrouped hold-back starter items use Other. Offer rows group by foodGroup; Hold back and Never group by status. Empty sections hide except Never. Restore matches starterKey only and never overwrites edits. Lists cap at 300 items; restore inserts all missing items or none. Current household membership grants access, not a stale profile household_id. Own profile wins if multiple profiles are available. Non-members get 404 for scoped operations; BABY_FOODS_ENABLED false makes every route return 404. Disabling keeps data; re-enabling uses the retained profile without asking for birth month again. Deleting requires confirmation, removes profile and foods, and returns to Profile off state. Use synthetic data only; never log food input.
+
 ### Profile, weekly goal and reminders {#profile}
 - **B calls it:** profile, settings, weekly goal, reminders, comfort view, changelog, password
-- **Reach it:** “Open profile for <name>” → “Profile & Settings”; “Your weekly dish goal”, “Browser reminders”, “Comfort view”, “Security”, “Changelog” are settings sections.
+- **Reach it:** “Open profile for <name>” → “Profile & Settings”; “Your weekly dish goal”, “Browser reminders”, “Comfort view”, “Cooking for a baby” (when BABY_FOODS_ENABLED), “Security”, “Changelog” are settings sections.
 - **Set up:** `signup`; verify-screens fixture for profile screenshot. PATCH `/api/user/preferences` and notification preference/rhythm endpoints for stored settings; completed attempts populate goal progress.
 - **Code:** `app/src/components/profile/`, `app/src/app/api/notifications/`, `app/src/app/api/user/`, `app/src/lib/changelog.ts`, `app/src/components/pilot/`, `app/src/app/api/pilot/`
 - **API / tables:** `/api/user/preferences`, `/api/notifications/preferences`, rhythm, subscribe, vapid-public-key, dispatch; `/api/pilot/status`, `/api/pilot/feedback`; users, notification_preferences, push_subscriptions, notification_jobs, pilot_feedback, recipe_attempts.

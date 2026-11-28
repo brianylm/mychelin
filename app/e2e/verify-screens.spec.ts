@@ -98,6 +98,17 @@ test("verification screenshots of the home cooking loop", async ({ page }, testI
     await page.getByRole("button", { name: /^Open profile for / }).first().click();
     await expect(page.getByRole("heading", { name: "Profile & Settings" })).toBeVisible();
     await screenshot("profile", page.getByRole("heading", { name: "Profile & Settings" }));
+
+    // Synthetic opt-in fixture; no child identity or personal restrictions.
+    await page.getByRole("button", { name: "Turn on baby foods", exact: true }).click();
+    const babySetup = page.getByRole("dialog", { name: "Cooking for a baby" });
+    await babySetup.getByLabel("Baby's birth month").fill(new Date().toISOString().slice(0, 7));
+    await babySetup.getByRole("button", { name: "Turn on baby foods" }).click();
+    await expect(page.getByRole("button", { name: "Edit Pork mince", exact: true })).toBeVisible();
+    await screenshot("baby-foods", page.getByRole("heading", { name: "Baby foods", exact: true }), [
+      page.getByText("General guidance, not medical advice. Follow your doctor's advice for your child."),
+      page.getByRole("heading", { name: "Iron-rich", exact: true }),
+    ]);
   } finally {
     await cleanupUsers(PREFIX);
   }
