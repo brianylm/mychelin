@@ -14,6 +14,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useConfirm } from "@/context/ConfirmContext";
 import { bookTitlesForRecipe, booksQueryKey, fetchBooks } from "@/lib/books-client";
+import { useBabyFitMap } from "@/components/baby/useBabyFit";
+import { babyFitCopy, isBabyFriendly } from "@/lib/baby-fit-copy";
 
 interface BookRecipe {
   id: number;
@@ -44,6 +46,7 @@ export function RecipeSidebar({
   mobileOnly = false,
 }: RecipeSidebarProps) {
   const { user } = useAuth();
+  const babyFitMap = useBabyFitMap();
   const {
     recipes,
     loading,
@@ -80,6 +83,7 @@ export function RecipeSidebar({
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
   const [isRecipesOpen, setIsRecipesOpen] = useState(true);
   const [isBooksOpen, setIsBooksOpen] = useState(true);
+  const [babyFriendlyOnly, setBabyFriendlyOnly] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -255,6 +259,8 @@ export function RecipeSidebar({
   const activeRecipes = hasQuery
     ? filteredRecipes
     : filteredRecipes.filter((r) => r.status !== "draft");
+  const visibleDraftRecipes = babyFriendlyOnly ? draftRecipes.filter((r) => isBabyFriendly(babyFitMap.fits[r.id])) : draftRecipes;
+  const visibleActiveRecipes = babyFriendlyOnly ? activeRecipes.filter((r) => isBabyFriendly(babyFitMap.fits[r.id])) : activeRecipes;
 
   return (
     <>
@@ -344,7 +350,7 @@ export function RecipeSidebar({
                   </span>
                 </div>
                 <ul className="space-y-0.5">
-                  {draftRecipes.map((recipe) => (
+                  {visibleDraftRecipes.map((recipe) => (
                     <RecipeListItem
                       key={recipe.id}
                       recipe={recipe}
@@ -358,23 +364,32 @@ export function RecipeSidebar({
                       onCook={onCookRecipe}
                       matchedIngredient={matchedIngredientById.get(recipe.id)}
                       bookTitles={bookTitlesForRecipe(books, recipe.id)}
+                      babyFitShort={babyFitMap.enabled && babyFitMap.fits[recipe.id] ? babyFitCopy(babyFitMap.fits[recipe.id]).short : undefined}
                     />
                   ))}
                 </ul>
               </div>
             )}
 
-            {isRecipesOpen && (activeRecipes.length === 0 && !loading && !searching ? (
+            {babyFitMap.enabled && (
+              <button type="button" aria-pressed={babyFriendlyOnly} onClick={() => setBabyFriendlyOnly((value) => !value)} className={`mb-2 ml-3 min-h-9 rounded-full border px-3 text-xs font-medium ${babyFriendlyOnly ? "border-ui-accent bg-ui-accent-muted text-ui-accent" : "border-ui-border text-ui-muted hover:bg-ui-surface-subtle"}`}>
+                Baby-friendly
+              </button>
+            )}
+
+            {isRecipesOpen && (visibleActiveRecipes.length === 0 && !loading && !searching ? (
               <p className="px-3 py-6 text-center text-sm text-ui-muted">
                 {query
                   ? "No recipes match your search."
+                  : babyFriendlyOnly
+                    ? "No baby-friendly recipes match this view."
                   : draftRecipes.length > 0
                     ? "All your recipes are drafts. Add ingredients or steps to save them as complete recipes."
                     : "No recipes yet. Use Create recipe above to start one."}
               </p>
             ) : (
               <ul className="space-y-0.5">
-                {activeRecipes.map((recipe) => (
+                {visibleActiveRecipes.map((recipe) => (
                   <RecipeListItem
                     key={recipe.id}
                     recipe={recipe}
@@ -388,6 +403,7 @@ export function RecipeSidebar({
                     onCook={onCookRecipe}
                     matchedIngredient={matchedIngredientById.get(recipe.id)}
                     bookTitles={bookTitlesForRecipe(books, recipe.id)}
+                    babyFitShort={babyFitMap.enabled && babyFitMap.fits[recipe.id] ? babyFitCopy(babyFitMap.fits[recipe.id]).short : undefined}
                   />
                 ))}
               </ul>

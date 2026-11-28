@@ -181,7 +181,7 @@ start_server() {
   echo 'Next readiness timed out; see server.log'; return 1
 }
 step server start_server
-rm -f .verify/shots/{landing,app-home,recipe-detail,cooking-card,planner,shopping-list,profile,baby-foods}.png
+rm -f .verify/shots/{landing,app-home,recipe-detail,cooking-card,planner,shopping-list,profile,baby-foods,baby-fit-note,baby-fork-banner}.png
 # Only failures reproduced identically on clean origin/release-2026-11-06 belong here.
 KNOWN_FAILING=()
 playwright_args=(test --project=mobile --workers=1 --output ../.verify/playwright --reporter=list,json)

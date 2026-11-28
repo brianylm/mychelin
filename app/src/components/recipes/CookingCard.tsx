@@ -7,6 +7,8 @@ import { HEAT_CONFIG } from "@/lib/instruction-heat";
 import { buildCookingCardLayout } from "@/lib/cooking-card-layout";
 import { recipeToMarkdown } from "@/lib/cooking-card-markdown";
 import { CookingCardExport } from "./CookingCardExport";
+import { BabyFitNote } from "@/components/baby/BabyFitNote";
+import { useBabyFitFor } from "@/components/baby/useBabyFit";
 
 interface CookingCardProps {
   recipe: RecipeWithRelations;
@@ -28,6 +30,7 @@ function formatMinutes(minutes: number | null | undefined): string | null {
 // across the top, and a dot matrix aligning ingredients to the steps
 // that use them. Layout/matching math lives in cooking-card-layout.
 export function CookingCard({ recipe, scale, onStartCooking }: CookingCardProps) {
+  const fit = useBabyFitFor(recipe);
   const cardRef = useRef<HTMLDivElement>(null);
   const [checkedRows, setCheckedRows] = useState<Set<number>>(new Set());
 
@@ -87,6 +90,8 @@ export function CookingCard({ recipe, scale, onStartCooking }: CookingCardProps)
   }
 
   return (
+    <>
+    {fit && <BabyFitNote fit={fit} compact />}
     <div
       ref={cardRef}
       className="rounded-2xl border border-ui-border bg-ui-surface-raised p-4"
@@ -248,5 +253,6 @@ export function CookingCard({ recipe, scale, onStartCooking }: CookingCardProps)
         </span>
       </div>
     </div>
+    </>
   );
 }

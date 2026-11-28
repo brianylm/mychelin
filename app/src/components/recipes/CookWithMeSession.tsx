@@ -20,6 +20,8 @@ import { encodeHeatInTip, HEAT_CONFIG, HEAT_LEVELS, parseHeatFromTip, type HeatL
 import { HeatChip } from "./HeatChip";
 import { matchIngredientsForStep } from "@/lib/step-ingredient-amounts";
 import { requestLeftovers } from "@/lib/leftovers-prompt";
+import { useBabyFitFor } from "@/components/baby/useBabyFit";
+import { babyFitCopy } from "@/lib/baby-fit-copy";
 
 interface CookWithMeSessionProps {
   recipe: RecipeWithRelations;
@@ -109,6 +111,9 @@ export function CookWithMeSession({
   const [nextTryIngredients, setNextTryIngredients] = useState<SessionIngredient[]>(() => toAttemptIngredients(recipe));
   const [nextTryInstructions, setNextTryInstructions] = useState<SessionInstruction[]>(() => toAttemptInstructions(recipe));
   const instructions = actualInstructions;
+  const fitSteps = useMemo(() => instructions.map((step) => ({ content: step.content })), [instructions]);
+  const fit = useBabyFitFor(useMemo(() => ({ ingredients: actualIngredients, instructions: fitSteps }), [actualIngredients, fitSteps]));
+  const fitCopy = fit ? babyFitCopy(fit) : null;
   const [stepIndex, setStepIndex] = useState(0);
   const [timers, setTimers] = useState<Record<number, TimerState>>({});
   const previousTimersRef = useRef<Record<number, TimerState>>({});
@@ -720,6 +725,18 @@ export function CookWithMeSession({
               </div>
 
               <section className="rounded-2xl bg-ui-surface-raised p-5 text-ui-text sm:p-7">
+                {fit && fitCopy && (
+                  (fit.verdict === "fork" && stepIndex === fit.forkBeforeStep) ||
+                  (fit.verdict === "adjust" && stepIndex === 0) ||
+                  (fit.verdict === "not_suitable" && stepIndex === 0)
+                ) && (
+                  <div data-testid="baby-fork-banner" className={`mb-5 space-y-1 border-l-4 pl-4 ${fit.verdict === "not_suitable" ? "border-ui-danger text-ui-danger" : "border-ui-accent text-ui-accent"}`}>
+                    <h2 className="text-xl font-bold leading-tight sm:text-2xl">
+                      {fit.verdict === "fork" ? "Take baby's portion out now" : fit.verdict === "adjust" ? "Baby's portion: cook it separately" : "Not for baby"}
+                    </h2>
+                    <p className="text-lg leading-7">{fit.verdict === "not_suitable" ? fitCopy.detail : fitCopy.leaveOut}</p>
+                  </div>
+                )}
                 {currentStepMeta.heat && <HeatChip heat={currentStepMeta.heat} />}
 
                 <p className="mt-2 text-3xl font-semibold leading-tight tracking-normal sm:text-5xl">

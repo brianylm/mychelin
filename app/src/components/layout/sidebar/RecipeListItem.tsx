@@ -15,6 +15,7 @@ interface RecipeListItemProps {
   onCook?: (id: number) => void;
   matchedIngredient?: string | null;
   bookTitles?: string[];
+  babyFitShort?: string;
 }
 
 export function RecipeListItem({
@@ -26,6 +27,7 @@ export function RecipeListItem({
   onCook,
   matchedIngredient,
   bookTitles = [],
+  babyFitShort,
 }: RecipeListItemProps) {
   const qc = useQueryClient();
 
@@ -88,6 +90,7 @@ export function RecipeListItem({
               {bookSubtitle}
             </span>
           )}
+          {babyFitShort && <span data-testid="baby-fit-short" className="truncate text-[11px] text-ui-muted">{babyFitShort}</span>}
           {matchedIngredient ? (
             <span className="truncate text-[11px] text-ui-accent">
               Ingredient: <span className="font-semibold">{matchedIngredient}</span>

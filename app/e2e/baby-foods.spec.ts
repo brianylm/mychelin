@@ -1,7 +1,9 @@
+import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
-import { cleanupUsers, signup, uniqueEmail } from "./helpers";
+import { cleanupUsers, signup, uniqueEmail, createRecipe } from "./helpers";
 
 const PREFIX = "e2e-baby-foods";
+const shots = path.resolve(__dirname, "../../.verify/shots");
 const month = () => new Date().toISOString().slice(0, 7);
 
 async function openProfile(page: Page) {
@@ -10,6 +12,26 @@ async function openProfile(page: Page) {
 }
 
 test.afterAll(async () => { await cleanupUsers(PREFIX); });
+
+test("baby fit appears in recipe reading and at the fork step", async ({ page }) => {
+  await signup(page, uniqueEmail(PREFIX), "TestFoods123!", "Test Cook");
+  expect((await page.request.post("/api/baby", { data: { birthMonth: month() } })).status()).toBe(201);
+  const recipe = await createRecipe(page, {
+    title: "E2E Test Portion Recipe",
+    ingredients: [{ name: "Test meat A" }, { name: "Salt" }],
+    instructions: [{ content: "Boil test meat A in water" }, { content: "Add salt" }],
+  });
+  await page.goto(`/app?recipe=${recipe.id}`);
+  await expect(page.getByTestId("baby-fit-note")).toContainText("before step 2");
+  await expect(page.getByTestId("baby-fit-note")).toContainText("Leave out of baby's portion: Salt");
+  await page.getByTestId("baby-fit-note").screenshot({ path: path.join(shots, "baby-fit-note.png") });
+  await page.getByRole("button", { name: "Cook with me", exact: true }).click();
+  await expect(page.getByText("Boil test meat A in water").last()).toBeVisible();
+  await expect(page.getByTestId("baby-fork-banner")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next step", exact: true }).click();
+  await expect(page.getByTestId("baby-fork-banner")).toContainText("Take baby's portion out now");
+  await page.screenshot({ path: path.join(shots, "baby-fork-banner.png") });
+});
 
 test("fresh account opts in, manages foods, restores, disables and deletes data", async ({ page }) => {
   test.setTimeout(120_000);

@@ -51,6 +51,8 @@ import { RECIPE_FLAG_OPTIONS, recipeFlagShortLabel, type RecipeFlag } from "@/li
 import { bookTitlesForRecipe, booksQueryKey, fetchBooks, type BookSummary } from "@/lib/books-client";
 import { fetchViewJson, viewCacheKey, viewUrls } from "@/lib/view-cache";
 import { HouseholdSharedRecipes } from "@/components/household/HouseholdSharedRecipes";
+import { BabyFitNote } from "@/components/baby/BabyFitNote";
+import { useBabyFitFor } from "@/components/baby/useBabyFit";
 
 interface RecipeViewProps {
   onOpenSidebar: () => void;
@@ -386,6 +388,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
     justCreatedRecipeId,
     clearJustCreated,
   } = useRecipeStore();
+  const babyFit = useBabyFitFor(selectedRecipe);
   const { addToast } = useToast();
   const confirm = useConfirm();
   const { user } = useAuth();
@@ -1874,6 +1877,8 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
           baseYield={selectedRecipe.yield ?? ""}
           onScaleChange={setIngredientScale}
         />
+
+        {babyFit && (viewMode !== "card" || recipeEditMode) && <BabyFitNote fit={babyFit} />}
 
         {COOKING_CARD_ENABLED && viewMode === "card" && !recipeEditMode ? (
           <CookingCard
