@@ -152,9 +152,79 @@ function parseQuantityExpression(
   return null;
 }
 
+// Spoken amounts: "two carrots", "250 to 300 g of pork", "approximately
+// 10 to 15 scallops". Ranges keep their wording in quantityText (marked
+// approximate) instead of inventing one precise number; quantity holds the
+// low end so the field is never empty.
+const SPOKEN_NUMBERS = new Map<string, string>([
+  ["one", "1"], ["two", "2"], ["three", "3"], ["four", "4"], ["five", "5"], ["six", "6"],
+  ["seven", "7"], ["eight", "8"], ["nine", "9"], ["ten", "10"], ["eleven", "11"], ["twelve", "12"],
+]);
+const APPROX_LEAD_RE = /^(?:approximately|approx\.?|about|around|roughly|~)\s*(?=\d)/i;
+const AMOUNT_RE = String.raw`\d+(?:\.\d+)?|\d+\/\d+`;
+const RANGE_RE = new RegExp(String.raw`^(${AMOUNT_RE})\s*(?:-|–|—|to)\s*(${AMOUNT_RE})(?![\d/.])\s*(.*)$`, "i");
+const SIZE_LEAD_RE = /^((?:small|medium|large|big|extra[- ]large)(?:[- ]?sized?)?)\s+(.+)$/i;
+
+function spokenNumberToDigit(line: string): string {
+  return line.replace(/^([A-Za-z]+)(?=\s)/, (word) => SPOKEN_NUMBERS.get(word.toLowerCase()) ?? word);
+}
+
+// amountLeads: the line opened with its amount ("2 medium carrots"), so a
+// size word after it is a note. "Big Onions (2)" keeps its name.
+function tidyIngredient(ingredient: ManualParsedIngredient, amountLeads = true): ManualParsedIngredient {
+  let name = ingredient.name.replace(/^of\s+/i, "").replace(/[.;!]+$/, "").trim();
+  let notes = ingredient.notes;
+  const size = amountLeads && ingredient.quantity !== undefined ? name.match(SIZE_LEAD_RE) : null;
+  if (size) {
+    name = size[2];
+    notes = notes ? `${size[1].toLowerCase()}, ${notes}` : size[1].toLowerCase();
+  }
+  return { ...ingredient, name: titleCase(name), notes };
+}
+
 export function parseManualIngredientLine(rawLine: string): ManualParsedIngredient | null {
-  let line = stripLinePrefix(rawLine);
+  let line = stripLinePrefix(rawLine).replace(/[.;!]+$/, "").trim();
   if (!line) return null;
+  const approxLead = APPROX_LEAD_RE.test(line);
+  line = line.replace(APPROX_LEAD_RE, "");
+  // "Five spices (1 handful)": a written amount beats a leading number word.
+  const asWritten = parseIngredientCore(line, rawLine);
+  if (asWritten?.quantity === undefined && asWritten?.quantityText === undefined) {
+    line = spokenNumberToDigit(line);
+  }
+
+  const range = line.match(RANGE_RE);
+  if (range && range[3] && !STEP_VERBS.test(range[3])) {
+    const low = parseNumberToken(range[1]);
+    const [first = "", ...rest] = range[3].split(/\s+/);
+    const unit = normalizeUnit(first);
+    const name = (unit ? rest.join(" ") : range[3]).trim();
+    if (low !== null && name) {
+      // Keep the unit as written so "2-3 cloves" does not read "2–3 clove".
+      const text = `${range[1]}–${range[2]}${unit ? ` ${first.replace(/[.,]$/, "")}` : ""}`;
+      return tidyIngredient({
+        name,
+        quantity: low,
+        unit,
+        approximate: true,
+        quantityText: approxLead ? `about ${text}` : text,
+        source: rawLine,
+      });
+    }
+  }
+
+  const parsed = parseIngredientCore(line, rawLine);
+  if (!parsed) return null;
+  const tidy = tidyIngredient(parsed, /^\d/.test(line));
+  if (approxLead && tidy.quantity !== undefined && !tidy.approximate) {
+    tidy.approximate = true;
+    tidy.quantityText = `about ${tidy.quantity}${tidy.unit ? ` ${tidy.unit}` : ""}`;
+  }
+  return tidy;
+}
+
+function parseIngredientCore(input: string, rawLine: string): ManualParsedIngredient | null {
+  let line = input;
 
   let notes: string | undefined;
   let foundQuantity: number | undefined;
@@ -346,6 +416,15 @@ function appendNote(existing: string | undefined, addition: string): string {
   return parts.includes(addition.toLowerCase()) ? existing : `${existing}, ${addition}`;
 }
 
+// "two carrots and 250 g pork" is two ingredients; "salt and pepper" is
+// one. Only split on "and" when an amount follows it.
+const AND_BEFORE_AMOUNT_RE =
+  /\s+(?:and|&)\s+(?=(?:\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|approximately|approx|about|around|roughly)\s))/i;
+
+function splitAndBeforeAmount(candidate: string): string[] {
+  return candidate.split(AND_BEFORE_AMOUNT_RE).map((part) => part.trim()).filter(Boolean);
+}
+
 // Splits a comma line into ingredients. A fragment that is only a prep
 // word ("1 onion, chopped") joins the previous ingredient's notes.
 function parseIngredientCandidates(
@@ -358,7 +437,9 @@ function parseIngredientCandidates(
       previous.notes = appendNote(previous.notes, candidate.trim().replace(/[.;]+$/, ""));
       continue;
     }
-    out.push({ ingredient: parseManualIngredientLine(candidate), candidate });
+    for (const part of splitAndBeforeAmount(candidate)) {
+      out.push({ ingredient: parseManualIngredientLine(part), candidate: part });
+    }
   }
   return out;
 }
@@ -377,18 +458,59 @@ const LOOSE_STEP_VERBS =
 
 function isRemarkStep(instruction: ManualParsedInstruction): boolean {
   const text = instruction.source.replace(/^[^A-Za-z0-9]+/, "").trim();
-  if (text.split(/\s+/).length > 10) return false;
+  if (text.split(/\s+/).length > 10 || opensWithCommand(text)) return false;
   return !STEP_VERBS.test(text) && !LOOSE_STEP_VERBS.test(text) && !TIME_RE.test(text) && !/\d/.test(text);
 }
 
 // A typed or dictated method often arrives as one paragraph. Split it into
 // sentences so each becomes a step instead of being read as one ingredient.
+// Dictation often lowercases after a full stop ("...press porridge. run
+// for two rounds") or starts a sentence with a digit, so any letter or
+// digit can open a new sentence. A full stop after an abbreviation or
+// unit ("approx. 10", "1 tbsp. salt") does not end one.
+const SENTENCE_ABBREVIATIONS = new Set([
+  "approx", "abt", "e.g", "eg", "i.e", "ie", "etc", "vs", "no", "nos", "st", "dr", "mr", "mrs", "ms",
+  "oz", "lb", "lbs", "pkt", "qty",
+]);
+
 function splitProseSentences(line: string): string[] {
-  const sentences = line
-    .split(/(?<=[.!?])\s+(?=[A-Z])/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
-  return sentences.length >= 2 ? sentences : [line];
+  const sentences: string[] = [];
+  let start = 0;
+  for (const match of line.matchAll(/[.!?]+\s+(?=[\p{L}\d])/gu)) {
+    const end = (match.index ?? 0) + match[0].length;
+    const before = line.slice(start, match.index).trim().split(/\s+/).at(-1)?.toLowerCase() ?? "";
+    const isAbbreviation =
+      match[0].startsWith(".") &&
+      (SENTENCE_ABBREVIATIONS.has(before) || normalizeUnit(before) !== undefined || /^\p{L}$/u.test(before));
+    if (isAbbreviation) continue;
+    sentences.push(line.slice(start, end).trim());
+    start = end;
+  }
+  sentences.push(line.slice(start).trim());
+  const clean = sentences.filter(Boolean);
+  return clean.length >= 2 ? clean : [line];
+}
+
+// Imperatives that open a step but are not in STEP_VERBS. Used to tell a
+// short command ("Run for two rounds") from a name-only ingredient, and to
+// split "cut X, cut Y, scoop Z" into steps. Nouns that double as verbs
+// ("cream", "top", "roll") are left out on purpose.
+const IMPERATIVE_OPENERS =
+  /^(cut|place|transfer|put|let|leave|allow|set|cool|chill|refrigerate|freeze|store|plate|arrange|finish|brush|spread|layer|press|squeeze|mash|shape|soak|wash|peel|crush|grind|grate|mince|sift|check|reheat|warm|wait|repeat|continue|return|discard|strain|skim|scoop|take|keep|run|start|switch|open|close|dissolve|marinate|debone|clean|trim|split|tear|break|crack|pound|smash|wrap|fill|dip|coat|rub)\b/i;
+
+function opensWithCommand(clause: string): boolean {
+  const text = clause.trim().replace(/^(?:and|then|and then)\s+/i, "");
+  const first = text.split(/\s+/)[0] ?? "";
+  return IMPERATIVE_OPENERS.test(text) || STEP_VERBS.test(first);
+}
+
+// "Cut broccoli into florets, cut carrots into slices, add all to the pot"
+// is three steps. Only split when every comma clause opens with a command,
+// so "Add salt, pepper and sugar" stays whole.
+function splitCommandClauses(sentence: string): string[] {
+  const clauses = splitIngredientCandidates(sentence);
+  if (clauses.length < 3 || !clauses.every(opensWithCommand)) return [sentence];
+  return clauses.map((clause) => clause.replace(/^(?:and|then|and then)\s+/i, ""));
 }
 
 // A name-only ingredient longer than a few words is prose, not an ingredient.
@@ -397,7 +519,9 @@ function isConfidentIngredient(ingredient: ManualParsedIngredient): boolean {
   // ends in a preposition is half a sentence, not an ingredient.
   if (/\s(into|in|to|with|for|on|onto|over|until)$/i.test(ingredient.name)) return false;
   if (ingredient.quantity !== undefined || ingredient.quantityText !== undefined) return true;
-  return ingredient.name.split(/\s+/).filter(Boolean).length <= 4 && !/[.!?]$/.test(ingredient.name);
+  const words = ingredient.name.split(/\s+/).filter(Boolean);
+  if (words.length >= 2 && opensWithCommand(ingredient.name)) return false;
+  return words.length <= 4 && !/[.!?]$/.test(ingredient.name);
 }
 
 function headingMode(line: string): ParseMode | null {
@@ -411,6 +535,8 @@ function headingMode(line: string): ParseMode | null {
 function isLikelySectionHeading(line: string): boolean {
   const clean = line.trim();
   if (!clean || clean.length > 64) return false;
+  // "Salt, pepper, oil for frying" is a list, not a heading.
+  if (clean.includes(",")) return false;
   if (STEP_VERBS.test(clean) || TIME_RE.test(clean)) return false;
   if (/[.!?]$/.test(clean)) return false;
   if (/[:：]$/.test(clean)) return true;
@@ -670,9 +796,11 @@ export function parseManualRecipeScratchpad(text: string): ManualRecipeParseResu
         continue;
       }
 
-      if (fromProse || STEP_VERBS.test(line) || TIME_RE.test(line)) {
-        const instruction = parseInstructionLine(line);
-        if (instruction) instructions.push(instruction);
+      if (fromProse || STEP_VERBS.test(line) || TIME_RE.test(line) || opensWithCommand(line)) {
+        for (const clause of splitCommandClauses(line)) {
+          const instruction = parseInstructionLine(clause);
+          if (instruction) instructions.push(instruction);
+        }
         continue;
       }
 

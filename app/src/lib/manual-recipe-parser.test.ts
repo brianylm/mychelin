@@ -339,3 +339,58 @@ describe("parseManualRecipeScratchpad cleanup rules", () => {
   });
 });
 
+
+describe("parseManualRecipeScratchpad dictated ingredient sentences", () => {
+  const porridge = `One head of broccoli, two medium sized carrots and 250 to 300 g of bawan. 1 cup of rice, approximately 10 to 15 dried mini scallops.
+Cut broccoli in to bite size pieces, cut carrots into thin slices, scoop bawan into mini meatballs, add all ingredients into a rice cooker and press porridge. run for two rounds`;
+
+  it("reads a spoken ingredient sentence as a list with amounts", () => {
+    const result = parseManualRecipeScratchpad(porridge);
+    expect(result.ingredientsFromSteps).toBe(false);
+    expect(result.unclassified).toEqual([]);
+    expect(
+      result.ingredients.map(({ name, quantity, unit, approximate, quantityText, notes }) => ({
+        name, quantity, unit, approximate, quantityText, notes,
+      })),
+    ).toEqual([
+      { name: "Broccoli", quantity: 1, unit: "head", approximate: undefined, quantityText: undefined, notes: undefined },
+      { name: "Carrots", quantity: 2, unit: undefined, approximate: undefined, quantityText: undefined, notes: "medium sized" },
+      { name: "Bawan", quantity: 250, unit: "g", approximate: true, quantityText: "250–300 g", notes: undefined },
+      { name: "Rice", quantity: 1, unit: "cup", approximate: undefined, quantityText: undefined, notes: undefined },
+      { name: "Dried mini scallops", quantity: 10, unit: undefined, approximate: true, quantityText: "about 10–15", notes: undefined },
+    ]);
+  });
+
+  it("splits a run of comma-joined commands into separate steps", () => {
+    const result = parseManualRecipeScratchpad(porridge);
+    expect(result.instructions.map((i) => i.content)).toEqual([
+      "Cut broccoli in to bite size pieces.",
+      "Cut carrots into thin slices.",
+      "Scoop bawan into mini meatballs.",
+      "Add all ingredients into a rice cooker and press porridge.",
+      "Run for two rounds.",
+    ]);
+  });
+
+  it("keeps abbreviations inside one sentence", () => {
+    const result = parseManualRecipeScratchpad("Simmer for approx. 10 mins until soft.");
+    expect(result.instructions).toHaveLength(1);
+  });
+
+  it("does not split plain pairs like salt and pepper", () => {
+    const result = parseManualRecipeScratchpad("Ingredients\nSalt and pepper\n2 onions and 3 cloves garlic");
+    expect(result.ingredients.map((i) => i.name)).toEqual(["Salt and pepper", "Onions", "Garlic"]);
+  });
+});
+
+describe("parseManualRecipeScratchpad short comma lists", () => {
+  it("never drops a comma list as a section heading", () => {
+    const result = parseManualRecipeScratchpad("Salt, pepper, oil for frying");
+    expect(result.ingredients.map((i) => i.name)).toEqual(["Salt", "Pepper", "Oil for frying"]);
+  });
+
+  it("keeps the written unit in a range", () => {
+    const result = parseManualRecipeScratchpad("Ingredients\n2-3 cloves garlic, minced");
+    expect(result.ingredients[0]).toMatchObject({ name: "Garlic", quantityText: "2–3 cloves", notes: "minced" });
+  });
+});
