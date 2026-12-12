@@ -358,7 +358,8 @@ async function main() {
 
   const mealB = await createMealPlan(userB, recipeB.id, "B");
   await expectStatus(userA, `/api/meal-plans/${mealB.id}`, 404);
-  const plansA = await expectStatus(userA, "/api/meal-plans", 200);
+  // GET /api/meal-plans returns { plans, attempts, blocks }.
+  const plansA = (await expectStatus(userA, "/api/meal-plans", 200)).plans;
   assert(Array.isArray(plansA), "User A meal-plan list returns array");
   assert(!plansA.some((plan) => plan.id === mealB.id), "User A meal-plan list excludes User B meal plan");
 
