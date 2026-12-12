@@ -4,57 +4,8 @@ import { EditableField } from "@/components/ui/EditableField";
 import { Combobox } from "@/components/ui/Combobox";
 import { SaveIndicator } from "@/components/ui/SaveIndicator";
 
-export const CUISINE_OPTIONS = [
-  // Singapore dish styles
-  { value: "Hokkien", label: "Hokkien", group: "Singapore dish styles" },
-  { value: "Teochew", label: "Teochew", group: "Singapore dish styles" },
-  { value: "Cantonese", label: "Cantonese", group: "Singapore dish styles" },
-  { value: "Hakka", label: "Hakka", group: "Singapore dish styles" },
-  { value: "Hainanese", label: "Hainanese", group: "Singapore dish styles" },
-  { value: "Nyonya", label: "Nyonya / Peranakan", group: "Singapore dish styles" },
-  { value: "Peranakan", label: "Peranakan", group: "Singapore dish styles" },
-  { value: "Malay Kampung", label: "Malay Kampung", group: "Singapore dish styles" },
-  { value: "Tamil", label: "Tamil", group: "Singapore dish styles" },
-  { value: "Punjabi", label: "Punjabi", group: "Singapore dish styles" },
-  { value: "Eurasian", label: "Eurasian", group: "Singapore dish styles" },
-  // Asian
-  { value: "Chinese", label: "Chinese", group: "Asian" },
-  { value: "Malay", label: "Malay", group: "Asian" },
-  { value: "Indian", label: "Indian", group: "Asian" },
-  { value: "Japanese", label: "Japanese", group: "Asian" },
-  { value: "Korean", label: "Korean", group: "Asian" },
-  { value: "Thai", label: "Thai", group: "Asian" },
-  { value: "Vietnamese", label: "Vietnamese", group: "Asian" },
-  { value: "Indonesian", label: "Indonesian", group: "Asian" },
-  { value: "Filipino", label: "Filipino", group: "Asian" },
-  { value: "Burmese", label: "Burmese", group: "Asian" },
-  // European
-  { value: "Italian", label: "Italian", group: "European" },
-  { value: "French", label: "French", group: "European" },
-  { value: "Spanish", label: "Spanish", group: "European" },
-  { value: "Greek", label: "Greek", group: "European" },
-  { value: "Portuguese", label: "Portuguese", group: "European" },
-  { value: "German", label: "German", group: "European" },
-  { value: "British", label: "British", group: "European" },
-  { value: "Scandinavian", label: "Scandinavian", group: "European" },
-  { value: "Eastern European", label: "Eastern European", group: "European" },
-  // Americas
-  { value: "American", label: "American", group: "Americas" },
-  { value: "Mexican", label: "Mexican", group: "Americas" },
-  { value: "Brazilian", label: "Brazilian", group: "Americas" },
-  { value: "Peruvian", label: "Peruvian", group: "Americas" },
-  { value: "Caribbean", label: "Caribbean", group: "Americas" },
-  // Middle East & Africa
-  { value: "Middle Eastern", label: "Middle Eastern", group: "Middle East & Africa" },
-  { value: "Turkish", label: "Turkish", group: "Middle East & Africa" },
-  { value: "Lebanese", label: "Lebanese", group: "Middle East & Africa" },
-  { value: "Mediterranean", label: "Mediterranean", group: "Middle East & Africa" },
-  { value: "North African", label: "North African", group: "Middle East & Africa" },
-  { value: "Ethiopian", label: "Ethiopian", group: "Middle East & Africa" },
-  // Other
-  { value: "Fusion", label: "Fusion", group: "Other" },
-  { value: "Other", label: "Other", group: "Other" },
-];
+export { CUISINE_OPTIONS } from "@/lib/cuisine-options";
+import { CUISINE_OPTIONS } from "@/lib/cuisine-options";
 
 interface RecipeDetailsCardProps {
   description: string;
@@ -73,6 +24,9 @@ interface RecipeDetailsCardProps {
   savingPrepTime: boolean;
   savingCookTime: boolean;
   savingYield: boolean;
+  /** Drafts the empty fields from the recipe. Omitted for non-owners. */
+  onAutofill?: () => void;
+  autofilling?: boolean;
 }
 
 const inputClass =
@@ -99,15 +53,31 @@ export function RecipeDetailsCard({
   savingPrepTime,
   savingCookTime,
   savingYield,
+  onAutofill,
+  autofilling = false,
 }: RecipeDetailsCardProps) {
+  const anyEmpty = [description, cuisine, prepTime, cookTime, recipeYield].some((v) => !v.trim());
   return (
     <div className="grid gap-4">
+      {onAutofill && anyEmpty && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-ui-surface-subtle px-3 py-2">
+          <p className="text-xs text-ui-muted">Mychelin can fill the empty fields from the recipe.</p>
+          <button
+            type="button"
+            onClick={onAutofill}
+            disabled={autofilling}
+            className="min-h-9 shrink-0 rounded-lg border border-ui-border-strong px-3 text-xs font-semibold text-ui-accent transition hover:bg-ui-accent-muted disabled:opacity-50"
+          >
+            {autofilling ? "Filling…" : "Fill empty fields"}
+          </button>
+        </div>
+      )}
       <EditableField
         label="Quick summary"
         value={description}
         onChange={onDescriptionChange}
         placeholder="e.g. Peppery soy-braised pork belly with soft eggs"
-        helpText="Shown on recipe cards and search. Keep family memories and provenance in Heritage."
+        helpText="Shown on recipe cards and search. Filled in for you; edit if it reads wrong."
         multiline
         rows={2}
         onBlur={() => onBlur("description")}

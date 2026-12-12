@@ -229,7 +229,7 @@ export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
                                 <button
                                   type="button"
                                   onClick={() => onNavigateToRecipe(attempt.recipeId)}
-                                  className="block truncate text-left text-base font-semibold text-ui-text hover:text-ui-accent"
+                                  className="line-clamp-2 block w-full break-words text-left text-base font-semibold text-ui-text hover:text-ui-accent"
                                 >
                                   {attempt.recipeTitle}
                                 </button>

@@ -777,6 +777,78 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
     [selectedRecipe, title, description, cuisine, prepTime, cookTime, recipeYield, updateRecipe, addToast]
   );
 
+  // Library info autofill: drafts empty summary / dish style / timing /
+  // yield from the recipe so nobody has to type them. Runs once per recipe
+  // per device when its owner views it in reading mode (never mid-edit, so it
+  // cannot race typing); "Fill empty fields" re-runs it on demand. The server
+  // only writes columns that are still empty.
+  const [autofilling, setAutofilling] = useState(false);
+  const autofillTried = useRef<Set<number>>(new Set());
+  const runAutofill = useCallback(
+    async (recipeId: number, manual: boolean) => {
+      setAutofilling(true);
+      try {
+        const res = await fetch(`/api/recipes/${recipeId}/autofill-details`, { method: "POST" });
+        const data = (await res.json().catch(() => ({}))) as {
+          filled?: Record<string, unknown>;
+          error?: string;
+        };
+        if (!res.ok) throw new Error(data.error || "Could not fill the details");
+        const labels: Record<string, string> = {
+          description: "summary",
+          cuisine: "dish style",
+          prepTime: "prep time",
+          cookTime: "cook time",
+          yield: "yield",
+        };
+        const names = Object.keys(data.filled ?? {}).map((k) => labels[k] ?? k);
+        if (names.length > 0) {
+          await qc.invalidateQueries({ queryKey: ["recipe", recipeId] });
+          await qc.invalidateQueries({ queryKey: ["recipes"] });
+          addToast(`Filled in ${names.join(", ")}. Edit under Library info.`, "success");
+        } else if (manual) {
+          addToast("Nothing to fill from this recipe yet", "info");
+        }
+      } catch (err) {
+        if (manual) addToast(err instanceof Error ? err.message : "Could not fill the details", "error");
+      } finally {
+        setAutofilling(false);
+      }
+    },
+    [addToast, qc]
+  );
+
+  const autofillCandidateId =
+    selectedRecipe &&
+    user &&
+    selectedRecipe.userId === user.id &&
+    selectedRecipe.status !== "draft" &&
+    !recipeEditMode &&
+    selectedRecipe.ingredients.length > 0 &&
+    selectedRecipe.instructions.length > 0 &&
+    [
+      selectedRecipe.description,
+      selectedRecipe.cuisine,
+      selectedRecipe.prepTime,
+      selectedRecipe.cookTime,
+      selectedRecipe.yield,
+    ].some((v) => v === null || v === undefined || v === "")
+      ? selectedRecipe.id
+      : null;
+
+  useEffect(() => {
+    if (autofillCandidateId == null || autofillTried.current.has(autofillCandidateId)) return;
+    autofillTried.current.add(autofillCandidateId);
+    const key = `mychelin.autofill.v1.${autofillCandidateId}`;
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, "1");
+    } catch {
+      // storage blocked: the in-memory guard still limits it to once per visit
+    }
+    void runAutofill(autofillCandidateId, false);
+  }, [autofillCandidateId, runAutofill]);
+
   const handleStorySave = useCallback(
     async (story: string) => {
       if (!selectedRecipe) return;
@@ -1991,6 +2063,12 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
               savingPrepTime={savingPrepTime}
               savingCookTime={savingCookTime}
               savingYield={savingYield}
+              onAutofill={
+                user && selectedRecipe.userId === user.id
+                  ? () => void runAutofill(selectedRecipe.id, true)
+                  : undefined
+              }
+              autofilling={autofilling}
             />
             {selectedRecipe && (
               <DishTypeEditor recipeId={selectedRecipe.id} editable={recipeEditMode} />

@@ -59,9 +59,11 @@ export function Combobox({
     {}
   );
 
-  // Close on click outside
+  // Close on a tap or click outside. pointerdown, not mousedown: iOS Safari
+  // fires no mousedown when you tap a non-interactive area, so the list
+  // could never be dismissed on a phone.
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
+    const handler = (e: PointerEvent) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(e.target as Node)
@@ -73,8 +75,8 @@ export function Combobox({
         }
       }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("pointerdown", handler);
+    return () => document.removeEventListener("pointerdown", handler);
   }, [query, value]);
 
   // Scroll highlighted item into view — only for keyboard nav, and find
@@ -131,6 +133,12 @@ export function Combobox({
     }
   };
 
+  const close = () => {
+    setIsOpen(false);
+    setQuery("");
+    setHighlightIdx(-1);
+  };
+
   const displayValue = isOpen ? query : value || "";
 
   return (
@@ -157,22 +165,49 @@ export function Combobox({
             setIsOpen(true);
             setQuery("");
           }}
+          onClick={() => setIsOpen(true)}
+          onBlur={() => {
+            // Focus left the field (keyboard dismissed, tab away, tap elsewhere).
+            // Options keep focus via preventDefault, so this only fires on a real exit.
+            window.setTimeout(() => {
+              if (!containerRef.current?.contains(document.activeElement)) close();
+            }, 0);
+          }}
+          role="combobox"
+          aria-label={label}
+          aria-expanded={isOpen}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className={`w-full rounded-lg border border-ui-border-strong bg-ui-surface-subtle px-3 py-2 pr-8 text-sm outline-none transition focus:border-ui-accent focus:ring-2 focus:ring-ui-focus-soft focus:bg-ui-surface-raised placeholder:text-ui-muted ${
+          className={`w-full rounded-lg border border-ui-border-strong bg-ui-surface-subtle px-3 py-2 pr-14 text-sm outline-none transition focus:border-ui-accent focus:ring-2 focus:ring-ui-focus-soft focus:bg-ui-surface-raised placeholder:text-ui-muted ${
             !value && !isOpen ? "text-ui-muted" : "text-ui-text"
           }`}
         />
-        {/* Chevron */}
-        <svg
-          className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
+        {/* Chevron — toggles the list */}
+        <button
+          type="button"
+          aria-label={isOpen ? `Close ${label} list` : `Open ${label} list`}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (isOpen) {
+              close();
+              inputRef.current?.blur();
+            } else {
+              inputRef.current?.focus();
+              setIsOpen(true);
+            }
+          }}
+          className="absolute right-0 top-1/2 flex h-full w-8 -translate-y-1/2 items-center justify-center text-ui-muted"
         >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-        </svg>
+          <svg
+            className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
 
         {/* Clear button */}
         {value && !isOpen && (
@@ -184,7 +219,7 @@ export function Combobox({
               setQuery("");
               inputRef.current?.focus();
             }}
-            className="absolute right-7 top-1/2 -translate-y-1/2 rounded p-0.5 text-ui-muted hover:text-ui-text"
+            className="absolute right-8 top-1/2 -translate-y-1/2 rounded p-0.5 text-ui-muted hover:text-ui-text"
           >
             <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -197,6 +232,7 @@ export function Combobox({
       {isOpen && (
         <ul
           ref={listRef}
+          onMouseDown={(e) => e.preventDefault()}
           className="absolute left-0 right-0 top-[calc(100%+4px)] z-50 max-h-60 overflow-y-auto rounded-lg border border-ui-border bg-ui-surface-raised py-1"
         >
           {flatFiltered.length === 0 ? (

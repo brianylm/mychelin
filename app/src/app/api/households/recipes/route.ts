@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { recipes, users } from "@/db/schema";
-import { and, desc, eq } from "drizzle-orm";
+import { bookRecipes, books, ingredients, recipes, users } from "@/db/schema";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { mainIngredientNames } from "@/lib/recipe-context";
 import { getCurrentUser } from "@/lib/auth";
 import { householdSharedRecipesWhere } from "@/lib/recipe-access";
 import { getUserHousehold, logHouseholdActivity } from "@/lib/households";
@@ -48,10 +49,48 @@ export async function GET() {
       .where(householdSharedRecipesWhere(currentUser.id))
       .orderBy(desc(recipes.sharedToHouseholdAt));
 
+    // Context so same-named recipes can be told apart: the owner's book
+    // (recipes.book_id, else the first book_recipes link) and the main
+    // ingredients. Only for recipes already visible to this member.
+    const ids = rows.map((r) => r.id);
+    const bookByRecipe = new Map<number, string>();
+    const ingredientsByRecipe = new Map<number, string[]>();
+    if (ids.length > 0) {
+      const [directBooks, linkedBooks, ingredientRows] = await Promise.all([
+        db
+          .select({ recipeId: recipes.id, title: books.title })
+          .from(recipes)
+          .innerJoin(books, eq(recipes.bookId, books.id))
+          .where(inArray(recipes.id, ids)),
+        db
+          .select({ recipeId: bookRecipes.recipeId, title: books.title })
+          .from(bookRecipes)
+          .innerJoin(books, eq(bookRecipes.bookId, books.id))
+          .where(inArray(bookRecipes.recipeId, ids))
+          .orderBy(asc(bookRecipes.addedAt)),
+        db
+          .select({ recipeId: ingredients.recipeId, name: ingredients.name })
+          .from(ingredients)
+          .where(inArray(ingredients.recipeId, ids))
+          .orderBy(asc(ingredients.recipeId), asc(ingredients.sortOrder), asc(ingredients.id)),
+      ]);
+      for (const row of directBooks) bookByRecipe.set(row.recipeId, row.title);
+      for (const row of linkedBooks) {
+        if (!bookByRecipe.has(row.recipeId)) bookByRecipe.set(row.recipeId, row.title);
+      }
+      for (const row of ingredientRows) {
+        const list = ingredientsByRecipe.get(row.recipeId) ?? [];
+        list.push(row.name);
+        ingredientsByRecipe.set(row.recipeId, list);
+      }
+    }
+
     return NextResponse.json({
       recipes: rows.map((recipe) => ({
         ...recipe,
         isOwner: recipe.ownerId === currentUser.id,
+        bookTitle: bookByRecipe.get(recipe.id) ?? null,
+        mainIngredients: mainIngredientNames(ingredientsByRecipe.get(recipe.id) ?? []),
       })),
     });
   } catch (error) {
