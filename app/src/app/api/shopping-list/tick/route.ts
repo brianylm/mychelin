@@ -7,7 +7,6 @@ import { HOUSEHOLDS_ENABLED } from "@/lib/feature-flags";
 import { ensureHouseholdSlice2Tables } from "@/db/ensure-schema";
 import { getUserHousehold, logHouseholdActivity } from "@/lib/households";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── POST /api/shopping-list/tick ──────────────────────────

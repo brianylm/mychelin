@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { requestPath, trackUsageEvent, type UsageEventName } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // Client-emittable usage events. trackUsageEvent itself is server-only,

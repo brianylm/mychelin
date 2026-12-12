@@ -107,15 +107,9 @@ For user-facing fixes, prefer a Vercel Preview deployment from the repo root aft
 
 - Live site: `https://mychelin-sg.vercel.app`.
 - Correct Vercel project: `mychelin` (`prj_keoeCPZKShPgjPWLR5gpWxWIlfCt`), team `team_GhgWJD2sBWKzkZ5m06FWTUQv`, root directory `app`.
-- New API routes should usually use Edge runtime:
-
-```ts
-export const runtime = "edge";
-export const preferredRegion = "hnd1";
-```
-
-- Node.js serverless POST routes are known to hang on this Vercel project. Do not spend time re-debugging that unless explicitly assigned.
-- DB access in routes should import from `@/db`, which uses `@libsql/client/web` and lazy initialization for Edge compatibility.
+- API routes use the default Node.js runtime (2026-12-12). Do not add `export const runtime = "edge"`: on this project edge functions went cold after ~2-8 min idle and took ~5 s to wake, versus ~0.4-1.5 s for Node (measured on a preview). Next 16 also deprecates the Edge Runtime. The region comes from `vercel.json` (`hnd1`, next to the Turso DB).
+- The old "Node POST routes hang" note no longer holds: Node POSTs passed on preview and in the regression smoke on 2026-12-12.
+- DB access in routes should import from `@/db`, which uses `@libsql/client/web` (works on Node and Edge) and lazy initialization.
 - Auth uses JWT cookie `mychelin_token`, `jose`, bcrypt password hashing, and 30-day expiry. Auth helpers live in `app/src/lib/auth.ts`.
 - Recipe access should flow through `app/src/lib/recipe-access.ts` when possible. Multi-user isolation is high risk.
 - AI must not run up a bill (B, 2026-11-21). `FREE_AI_ONLY` in `app/src/lib/ai-cost-policy.ts` blocks MiniMax and OpenAI even when their keys are set; DeepSeek is allowed because it runs on prepaid credits. Read paid keys only through `paidProviderKey()` (a test enforces it). Gemini calls go through `app/src/lib/gemini-free.ts` (text) and `app/src/lib/gemini-transcribe.ts` (audio); the Gemini key's Google project must never have billing enabled. Treat transcripts, recordings, and prompts as sensitive.

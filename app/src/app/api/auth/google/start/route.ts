@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeReturnTo } from "@/lib/return-to";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const STATE_COOKIE = "mychelin_google_oauth_state";

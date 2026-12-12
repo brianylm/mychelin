@@ -10,7 +10,6 @@ import { getUserHousehold } from "@/lib/households";
 import { BABY_STARTER_FOODS, isInputObject, isValidBirthMonth } from "@/lib/baby-starter-foods";
 import { insertBabyFoods, listBabyFoods } from "@/lib/baby-foods-store";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 });

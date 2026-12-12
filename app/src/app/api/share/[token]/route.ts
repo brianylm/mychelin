@@ -8,7 +8,6 @@ import {
   listSharedBookRecipeCards,
 } from "@/lib/shared-recipe";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ token: string }> };

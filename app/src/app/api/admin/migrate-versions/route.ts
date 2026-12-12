@@ -3,7 +3,6 @@ import { createClient } from "@libsql/client/web";
 import { libsqlFetchOption } from "@/db/resilient-fetch";
 import { requireAdminUser } from "@/lib/admin-auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── POST /api/admin/migrate-versions ──────────────────────

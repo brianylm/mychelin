@@ -8,7 +8,6 @@ import {
   getCalendarConnectionForScope,
 } from "@/lib/meal-calendar/store";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function POST() {

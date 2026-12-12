@@ -9,7 +9,6 @@ import { mealPilotErrorResponse, numericRouteId } from "@/lib/meal-pilot/http";
 import type { UpdateMealGroupRequest } from "@/lib/meal-pilot/types";
 import { queueMealCalendarRemoval, requestMealCalendarSync } from "@/lib/meal-calendar/store";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

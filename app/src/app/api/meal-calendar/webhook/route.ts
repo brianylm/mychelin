@@ -6,7 +6,6 @@ import {
 } from "@/lib/meal-calendar/store";
 import { validateGoogleWatchNotification } from "@/lib/meal-calendar/webhook";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function POST(request: NextRequest) {

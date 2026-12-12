@@ -7,7 +7,6 @@ import { ensureNotificationTables, ensureUserOAuthColumns, ensureUserOnboardingC
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 import { weeklyGoalFromOnboarding } from "@/lib/rhythm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── GET /api/user/preferences ──────────────────────────────

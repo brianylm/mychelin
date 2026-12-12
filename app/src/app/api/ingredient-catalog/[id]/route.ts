@@ -4,7 +4,6 @@ import { ingredientCatalog } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { requireAdminUser } from "@/lib/admin-auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

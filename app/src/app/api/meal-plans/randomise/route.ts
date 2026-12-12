@@ -5,7 +5,6 @@ import { getUserHousehold, logHouseholdActivity } from "@/lib/households";
 import { createMealPlanForUser, mealsLabel, type MealPlanInput } from "@/lib/meal-plan-writes";
 import { requestPath } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // A month view has at most 6 weeks × 4 meal types = 168 slots, but a roll

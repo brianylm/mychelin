@@ -5,7 +5,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { recipesVisibleTo } from "@/lib/recipe-access";
 import { and, eq, inArray, desc, sql } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // GET /api/recipes/search?q=chicken

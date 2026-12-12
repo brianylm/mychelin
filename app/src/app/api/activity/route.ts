@@ -5,7 +5,6 @@ import { desc, eq } from "drizzle-orm";
 import { ensurePlanningOwnershipColumns, ensureRecipeAttemptDishRatingColumn, ensureRecipeAttemptsTable } from "@/db/ensure-schema";
 import { getCurrentUser } from "@/lib/auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 function parseJsonArray(value: string | null): unknown[] {

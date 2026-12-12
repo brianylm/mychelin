@@ -4,7 +4,6 @@ import { disconnectCalendar } from "@/lib/meal-calendar/connection-service";
 import { getMealCalendarConfig, mealCalendarSetup } from "@/lib/meal-calendar/config";
 import { publicCalendarError } from "@/lib/meal-calendar/api-errors";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function POST() {

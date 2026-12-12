@@ -9,7 +9,6 @@ import {
 } from "@/db/ensure-schema";
 import { getUserHousehold, logHouseholdActivity } from "@/lib/households";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

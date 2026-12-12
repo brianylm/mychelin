@@ -4,7 +4,6 @@ import { ingredientCatalog } from "@/db/schema";
 import { asc } from "drizzle-orm";
 import { requireAdminUser } from "@/lib/admin-auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── GET /api/ingredient-catalog ───────────────────────────

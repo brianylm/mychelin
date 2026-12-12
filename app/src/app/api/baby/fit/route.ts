@@ -10,7 +10,6 @@ import { listBabyFoods } from "@/lib/baby-foods-store";
 import { recipesVisibleTo } from "@/lib/recipe-access";
 import { classifyBabyFit, type BabyFit, type BabyFitIngredient, type BabyFitStep } from "@/lib/baby-fork";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 });

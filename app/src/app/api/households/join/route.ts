@@ -24,7 +24,6 @@ import {
 } from "@/lib/household-lifecycle";
 import { eq, sql } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── POST /api/households/join ─────────────────────────────

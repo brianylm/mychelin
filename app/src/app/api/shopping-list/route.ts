@@ -24,7 +24,6 @@ import {
 import { blockingScaleFactor } from "@/lib/household-portions";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 interface ShoppingListItem {

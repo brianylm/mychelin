@@ -10,7 +10,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { canUserAccessRecipe, canUserEditRecipe } from "@/lib/recipe-access";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string; attemptId: string }> };

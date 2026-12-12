@@ -31,7 +31,10 @@ test("baby fit appears in recipe reading and at the fork step", async ({ page })
   await expect(page.getByTestId("baby-fit-note")).toContainText("before step 2");
   await expect(page.getByTestId("baby-fit-note")).toContainText("Leave out of baby's portion: Salt");
   await page.getByTestId("baby-fit-note").screenshot({ path: path.join(shots, "baby-fit-note.png") });
-  await page.getByRole("button", { name: "Cook with me", exact: true }).click();
+  // The recipe's own button (it carries the chef-hat icon). A new account may
+  // also show the first-cook mission card's "Cook with me", depending on how
+  // fast its data loads.
+  await page.getByRole("button", { name: "Cook with me", exact: true }).filter({ has: page.locator("svg") }).click();
   await expect(page.getByText("Boil test meat A in water").last()).toBeVisible();
   await expect(page.getByTestId("baby-fork-banner")).toHaveCount(0);
   await page.getByRole("button", { name: "Next step", exact: true }).click();

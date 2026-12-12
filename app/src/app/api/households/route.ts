@@ -18,7 +18,6 @@ import {
 } from "@/lib/households";
 import { and, desc, eq, isNull } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── GET /api/households ───────────────────────────────────

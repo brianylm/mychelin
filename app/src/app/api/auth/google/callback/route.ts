@@ -8,7 +8,6 @@ import { ensureUserOAuthColumns } from "@/db/ensure-schema";
 import { hashPassword, setAuthCookie, type TokenSubject } from "@/lib/auth";
 import { trackUsageEvent } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const STATE_COOKIE = "mychelin_google_oauth_state";

@@ -4,7 +4,6 @@ import { bookTips, bookMembers, books, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { eq, and, desc, sql } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

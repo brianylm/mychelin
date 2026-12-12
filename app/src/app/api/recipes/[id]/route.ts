@@ -17,7 +17,6 @@ import { canUserAccessRecipe, canUserEditRecipe, canUserReadRecipe } from "@/lib
 import { getRecipeFlagsForRecipe, replaceRecipeFlagsForUser } from "@/lib/recipe-flags-db";
 import { collectRecipeBlobUrls, deleteRecipeBlobs } from "@/lib/blob-cleanup";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

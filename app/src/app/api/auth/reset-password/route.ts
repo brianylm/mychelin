@@ -12,7 +12,6 @@ import {
   RATE_LIMITS,
 } from "@/lib/rateLimit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type TokenStatus =

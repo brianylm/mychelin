@@ -6,7 +6,6 @@ import { ensureNotificationTables, ensureRecipeAttemptsTable } from "@/db/ensure
 import { getCurrentUser } from "@/lib/auth";
 import { getSingaporeWeekWindow } from "@/lib/rhythm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function GET() {

@@ -5,7 +5,6 @@ import { AiImageError } from "@/lib/ai-image";
 import { beautifyRecipePhoto } from "@/lib/photo-beautify";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string; photoId: string }> };

@@ -7,7 +7,6 @@ import {
   RATE_LIMITS,
 } from "@/lib/rateLimit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // Redeems a verification link. Called by the "Confirm my email" button on

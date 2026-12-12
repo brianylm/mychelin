@@ -6,7 +6,6 @@ import { and, eq, inArray } from "drizzle-orm";
 import { generateGeminiText, geminiApiKey } from "@/lib/gemini-free";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // POST /api/books/[bookId]/analyze-principles
@@ -35,17 +34,6 @@ export async function POST(
     const limited = await enforceAiLimit(user.id);
     if (limited) return limited;
 
-    const apiKey = geminiApiKey();
-    if (!apiKey) {
-      return NextResponse.json(
-        {
-          error:
-            "AI analysis is not configured. Add a GOOGLE_API_KEY (or GEMINI_API_KEY) environment variable in Vercel with a Gemini API key from https://aistudio.google.com/apikey.",
-        },
-        { status: 503 }
-      );
-    }
-
     const { id: bookIdParam } = await params;
     const bookId = parseInt(bookIdParam);
     if (!bookId || Number.isNaN(bookId)) {
@@ -69,6 +57,18 @@ export async function POST(
       .limit(1);
     if (!book) {
       return NextResponse.json({ error: "Book not found" }, { status: 404 });
+    }
+
+    // Checked after access so non-members always get 404, never config details.
+    const apiKey = geminiApiKey();
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          error:
+            "AI analysis is not configured. Add a GOOGLE_API_KEY (or GEMINI_API_KEY) environment variable in Vercel with a Gemini API key from https://aistudio.google.com/apikey.",
+        },
+        { status: 503 }
+      );
     }
 
     // Fetch all recipes in this book.

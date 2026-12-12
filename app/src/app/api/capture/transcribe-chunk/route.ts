@@ -9,7 +9,6 @@ import {
 } from "@/lib/gemini-transcribe";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // POST /api/capture/transcribe-chunk

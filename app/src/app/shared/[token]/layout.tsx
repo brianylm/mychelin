@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { books, shareLinks } from "@/db/schema";
 import { getSharedRecipeDTO, listSharedBookRecipeCards } from "@/lib/shared-recipe";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type LayoutProps = {

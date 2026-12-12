@@ -5,7 +5,6 @@ import { createPreparedBatch, listPreparedBatches } from "@/lib/meal-pilot/servi
 import { mealPilotErrorResponse } from "@/lib/meal-pilot/http";
 import type { CreatePreparedBatchRequest } from "@/lib/meal-pilot/types";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function GET() {

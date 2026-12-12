@@ -5,7 +5,6 @@ import { MealPilotError, transferPreparedPortions } from "@/lib/meal-pilot/servi
 import { mealPilotErrorResponse, numericRouteId } from "@/lib/meal-pilot/http";
 import type { TransferPreparedPortionsRequest } from "@/lib/meal-pilot/types";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 type RouteContext = { params: Promise<{ id: string }> };
 

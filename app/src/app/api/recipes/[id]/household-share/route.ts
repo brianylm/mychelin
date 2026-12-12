@@ -8,7 +8,6 @@ import { getUserHousehold, logHouseholdActivity } from "@/lib/households";
 import { ensureHouseholdSlice3Columns, ensureHouseholdTables } from "@/db/ensure-schema";
 import { HOUSEHOLDS_ENABLED } from "@/lib/feature-flags";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

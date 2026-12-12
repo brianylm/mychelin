@@ -8,7 +8,6 @@ import { logHouseholdActivity } from "@/lib/households";
 import { findAuthorizedPlans } from "@/lib/meal-plan-access";
 import { mealsLabel } from "@/lib/meal-plan-writes";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const MAX_UNDO_IDS = 50;

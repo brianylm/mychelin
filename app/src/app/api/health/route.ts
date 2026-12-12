@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 export const dynamic = "force-dynamic";
 

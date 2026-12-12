@@ -6,7 +6,6 @@ import { ensurePilotFeedbackTable, ensureUsageEventsTable } from "@/db/ensure-sc
 import { requireAdminUser } from "@/lib/admin-auth";
 import { isShoppingEvent, type ChecklistEvent } from "@/lib/pilot-checklist";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // Same rules as /api/pilot/status: capture counts users with an active

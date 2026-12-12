@@ -28,7 +28,6 @@ import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 import { getRecipeFlagsForUser, replaceRecipeFlagsForUser } from "@/lib/recipe-flags-db";
 import { normalizeRecipeFlags } from "@/lib/recipe-flags";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── GET /api/recipes ──────────────────────────────────────

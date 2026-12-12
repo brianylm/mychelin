@@ -8,7 +8,6 @@ import { BABY_FOODS_ENABLED } from "@/lib/feature-flags";
 import { resolveBabyProfile } from "@/lib/baby-access";
 import { validateBabyFoodInput } from "@/lib/baby-starter-foods";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 type RouteContext = { params: Promise<{ id: string }> };
 const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 });

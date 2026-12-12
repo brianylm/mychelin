@@ -9,7 +9,6 @@ import { resolveBabyProfile } from "@/lib/baby-access";
 import { validateBabyFoodInput } from "@/lib/baby-starter-foods";
 import { insertBabyFoods, listBabyFoods } from "@/lib/baby-foods-store";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 });

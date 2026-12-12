@@ -14,7 +14,6 @@ import { ensureUserOAuthColumns } from "@/db/ensure-schema";
 import { MINIMUM_AGE } from "@/lib/legal";
 import { clientEmailVerified, emailLinkBaseUrl, issueEmailVerification } from "@/lib/email-verification";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function POST(request: NextRequest) {

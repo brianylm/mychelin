@@ -12,7 +12,6 @@ import {
   type ChecklistEvent,
 } from "@/lib/pilot-checklist";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type Check =

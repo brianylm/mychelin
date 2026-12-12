@@ -8,7 +8,6 @@ import { canUserAccessRecipe } from "@/lib/recipe-access";
 import { logHouseholdActivity } from "@/lib/households";
 import { findAuthorizedPlan } from "@/lib/meal-plan-access";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

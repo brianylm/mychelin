@@ -8,7 +8,6 @@ import { canUserAccessRecipe, canReadHouseholdSharedRecipe } from "@/lib/recipe-
 import { buildDeductionProposal } from "@/lib/household-deduct";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

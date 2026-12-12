@@ -5,7 +5,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { mergeBookRecipeMemberships } from "@/lib/book-membership";
 import { eq, sql } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── GET /api/books ────────────────────────────────────────

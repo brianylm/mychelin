@@ -5,7 +5,6 @@ import { dedupeRecipeIngredients } from "@/lib/ingredient-dedupe";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 import { isSafeFetchUrl } from "@/lib/safe-url";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB

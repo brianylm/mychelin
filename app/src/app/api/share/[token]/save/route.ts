@@ -12,7 +12,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { getSharedRecipeDTO } from "@/lib/shared-recipe";
 import { replaceRecipeFlagsForUser } from "@/lib/recipe-flags-db";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ token: string }> };

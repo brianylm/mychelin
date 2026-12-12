@@ -7,7 +7,6 @@ import { clampWeeklyGoal } from "@/lib/rhythm";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 import { eq } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type PreferenceRow = typeof notificationPreferences.$inferSelect;

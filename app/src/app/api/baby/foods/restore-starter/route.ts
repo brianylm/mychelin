@@ -6,7 +6,6 @@ import { resolveBabyProfile } from "@/lib/baby-access";
 import { BABY_STARTER_FOODS, missingBabyStarterFoods } from "@/lib/baby-starter-foods";
 import { insertBabyFoods, listBabyFoods } from "@/lib/baby-foods-store";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function POST() {

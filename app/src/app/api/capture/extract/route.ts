@@ -4,7 +4,6 @@ import { callDeepSeekJson, isDeepSeekConfigured } from "@/lib/deepseek";
 import { generateGeminiText } from "@/lib/gemini-free";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 interface ConversationMessage {

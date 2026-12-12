@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { bumpTokenVersion, getCurrentUser, setAuthCookie } from "@/lib/auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // "Sign out of all devices": bump token_version so every existing cookie is

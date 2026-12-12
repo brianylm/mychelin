@@ -7,7 +7,6 @@ import { buildClearAuthCookieHeaders, clearAuthCookie, getCurrentUser, verifyPas
 import { deleteAccountData } from "@/lib/account-deletion";
 import { checkRateLimit, rateLimitHeaders, RATE_LIMITS } from "@/lib/rateLimit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── POST /api/account/delete ──────────────────────────────

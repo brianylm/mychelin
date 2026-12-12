@@ -6,7 +6,6 @@ import { mealPilotErrorResponse } from "@/lib/meal-pilot/http";
 import type { CreateMealGroupRequest } from "@/lib/meal-pilot/types";
 import { requestMealCalendarSync } from "@/lib/meal-calendar/store";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function GET(request: NextRequest) {

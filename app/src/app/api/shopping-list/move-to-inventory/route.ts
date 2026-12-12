@@ -13,7 +13,6 @@ import {
   type MoveOverride,
 } from "@/lib/household-shopping";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── POST /api/shopping-list/move-to-inventory ─────────────

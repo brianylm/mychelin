@@ -4,7 +4,6 @@ import { CONVERSATION_REALTIME_ENABLED } from "@/lib/feature-flags";
 import { paidProviderKey } from "@/lib/ai-cost-policy";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 async function safetyIdentifier(userId: number): Promise<string> {

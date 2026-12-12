@@ -5,7 +5,6 @@ import { dedupeRecipeIngredients } from "@/lib/ingredient-dedupe";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // POST /api/capture/paste

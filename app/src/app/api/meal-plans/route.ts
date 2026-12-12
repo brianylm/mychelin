@@ -17,7 +17,6 @@ import { createMealPlanForUser } from "@/lib/meal-plan-writes";
 import { shiftDateKey } from "@/lib/planner-logged-meals";
 import { requestPath } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

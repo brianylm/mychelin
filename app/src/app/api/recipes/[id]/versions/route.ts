@@ -8,7 +8,6 @@ import { canUserAccessRecipe, canUserEditRecipe } from "@/lib/recipe-access";
 import { buildLineageSql } from "@/lib/recipe-lineage";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

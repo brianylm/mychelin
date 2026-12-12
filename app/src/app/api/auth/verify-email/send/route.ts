@@ -13,7 +13,6 @@ import {
   RATE_LIMITS,
 } from "@/lib/rateLimit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // Resends the verification link to the signed-in user's current address.

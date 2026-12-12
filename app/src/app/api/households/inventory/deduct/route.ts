@@ -12,7 +12,6 @@ import {
   type DeductionItem,
 } from "@/lib/household-inventory";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── POST /api/households/inventory/deduct ─────────────────

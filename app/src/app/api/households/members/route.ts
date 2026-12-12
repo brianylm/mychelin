@@ -14,7 +14,6 @@ import {
 } from "@/lib/households";
 import { and, eq } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── PATCH /api/households/members ─────────────────────────

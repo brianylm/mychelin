@@ -6,7 +6,6 @@ import { canUserAccessRecipe } from "@/lib/recipe-access";
 import { mergeBookRecipeRows } from "@/lib/book-membership";
 import { eq, and } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── GET /api/books/[id]/recipes ──────────────────────────

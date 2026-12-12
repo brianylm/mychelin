@@ -7,7 +7,6 @@ import { eq, desc } from "drizzle-orm";
 import { ensureVersionLabelColumn } from "@/db/ensure-schema";
 import { replaceRecipeFlagsForUser } from "@/lib/recipe-flags-db";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

@@ -4,7 +4,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { listMealReviews } from "@/lib/meal-pilot/service";
 import { mealPilotErrorResponse } from "@/lib/meal-pilot/http";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function GET(request: NextRequest) {

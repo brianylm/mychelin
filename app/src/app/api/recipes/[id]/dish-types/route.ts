@@ -4,7 +4,6 @@ import { canUserEditRecipe, canUserReadRecipe } from "@/lib/recipe-access";
 import { DISH_TYPES, type DishType } from "@/lib/dish-type";
 import { dishTypesForRecipes, setRecipeDishTypesOverride } from "@/lib/dish-type-store";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };

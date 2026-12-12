@@ -5,7 +5,6 @@ import { pushSubscriptions } from "@/db/schema";
 import { ensureNotificationTables } from "@/db/ensure-schema";
 import { getCurrentUser } from "@/lib/auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 function extractKeys(value: unknown) {

@@ -8,7 +8,6 @@ import {
 } from "@/lib/meal-calendar/store";
 import type { CalendarStatusResponse } from "@/lib/meal-calendar/types";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function GET() {

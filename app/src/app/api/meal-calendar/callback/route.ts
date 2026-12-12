@@ -8,7 +8,6 @@ import {
 } from "@/lib/meal-calendar/oauth";
 import { resolveCalendarScope } from "@/lib/meal-calendar/scope";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 function destination(request: NextRequest, path: string, state: string): NextResponse {

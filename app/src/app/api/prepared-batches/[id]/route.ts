@@ -9,7 +9,6 @@ import {
 import { mealPilotErrorResponse, numericRouteId } from "@/lib/meal-pilot/http";
 import type { UpdatePreparedBatchRequest } from "@/lib/meal-pilot/types";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 type RouteContext = { params: Promise<{ id: string }> };
 

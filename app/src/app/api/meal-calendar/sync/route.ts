@@ -3,7 +3,6 @@ import { getMealCalendarConfig, mealCalendarSetup } from "@/lib/meal-calendar/co
 import { secureEqual } from "@/lib/meal-calendar/crypto";
 import { runDueCalendarJobs } from "@/lib/meal-calendar/runner";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function POST(request: NextRequest) {

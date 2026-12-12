@@ -9,7 +9,6 @@ import {
 } from "@/db/ensure-schema";
 import { getUserHousehold, logHouseholdActivity } from "@/lib/households";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

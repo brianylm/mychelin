@@ -13,7 +13,6 @@ import {
 } from "@/lib/households";
 import { and, eq, ne, sql } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── POST /api/households/leave ────────────────────────────

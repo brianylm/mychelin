@@ -12,7 +12,6 @@ import {
   type HouseholdBlockScope,
 } from "@/lib/household-blocking";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const VALID_MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"];

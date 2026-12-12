@@ -5,7 +5,6 @@ import { paidProviderKey } from "@/lib/ai-cost-policy";
 import { generateGeminiText, geminiApiKey } from "@/lib/gemini-free";
 import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 interface DraftRecipe {

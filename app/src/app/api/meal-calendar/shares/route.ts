@@ -11,7 +11,6 @@ import {
 import { getCalendarAccessToken } from "@/lib/meal-calendar/token-service";
 import { publicCalendarError } from "@/lib/meal-calendar/api-errors";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 async function context(userId: number) {

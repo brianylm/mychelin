@@ -7,7 +7,6 @@ import { coverPhoto, generatedVariantOf } from "@/lib/recipe-photo-display";
 import { beautifyRecipePhoto } from "@/lib/photo-beautify";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "@/lib/rateLimit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ token: string }> };

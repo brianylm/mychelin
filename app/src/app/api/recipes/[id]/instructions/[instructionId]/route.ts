@@ -6,7 +6,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { INSTRUCTION_PATCH_FIELDS, pickPatchFields } from "@/lib/patch-fields";
 import { canUserAccessRecipe, canUserEditRecipe } from "@/lib/recipe-access";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = {
