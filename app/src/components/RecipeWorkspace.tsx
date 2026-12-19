@@ -21,6 +21,7 @@ import { afterLeftovers } from "@/lib/leftovers-prompt";
 import { MealReviewController } from "@/components/planner/MealReviewController";
 import { LeftoversPrompt } from "@/components/planner/LeftoversPrompt";
 import { NextMealCard, loadNextMeal } from "@/components/planner/NextMealCard";
+import { BabyMealIdeas } from "@/components/baby/BabyMealIdeas";
 import { ChevronLeft, Link, Mic2, PencilLine, Plus, Sparkles } from "lucide-react";
 
 // Household settings and the cooking log open from Profile rather than
@@ -959,6 +960,7 @@ function RecipeWorkspaceContent({
         {currentView === "plan" && (
           <div className="flex min-w-0 flex-1 flex-col">
             <NextMealCard onStartPrep={(dishes) => void handleCookMealBatch(dishes)} />
+            <BabyMealIdeas variant="card" />
             <MealPlanView
               onCookMeal={handleCookMealPlan}
               onCookMeals={handleCookMealBatch}

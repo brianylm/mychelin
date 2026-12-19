@@ -102,13 +102,25 @@ test("verification screenshots of the home cooking loop", async ({ page }, testI
     // Synthetic opt-in fixture; no child identity or personal restrictions.
     await page.getByRole("button", { name: "Turn on baby foods", exact: true }).click();
     const babySetup = page.getByRole("dialog", { name: "Cooking for a baby" });
-    await babySetup.getByLabel("Baby's birth month").fill(new Date().toISOString().slice(0, 7));
+    // Nine months old, so the meal ideas show at the pincer stage.
+    const birth = new Date();
+    birth.setUTCDate(1);
+    birth.setUTCMonth(birth.getUTCMonth() - 9);
+    await babySetup.getByLabel("Baby's birth month").fill(birth.toISOString().slice(0, 7));
     await babySetup.getByRole("button", { name: "Turn on baby foods" }).click();
     await expect(page.getByRole("button", { name: "Edit Pork mince", exact: true })).toBeVisible();
     await screenshot("baby-foods", page.getByRole("heading", { name: "Baby foods", exact: true }), [
       page.getByText("General guidance, not medical advice. Follow your doctor's advice for your child."),
-      page.getByRole("heading", { name: "Iron-rich", exact: true }),
+      page.getByRole("heading", { name: "Baby meal ideas this week", exact: true }),
     ]);
+    await page.getByTestId("baby-idea").first().click();
+    const idea = page.getByRole("dialog");
+    await expect(idea.getByText("How to serve at", { exact: false })).toBeVisible();
+    await page.screenshot({ path: path.join(shots, "baby-idea.png"), scale: "css" });
+    await page.keyboard.press("Escape");
+    await expect(idea).toHaveCount(0);
+    await page.getByRole("button", { name: /^(Meal )?Plan$/ }).first().click();
+    await screenshot("baby-ideas-plan", page.getByTestId("baby-meal-ideas"));
   } finally {
     await cleanupUsers(PREFIX);
   }

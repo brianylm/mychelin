@@ -5,6 +5,12 @@ import { cleanupUsers, signup, uniqueEmail, createRecipe } from "./helpers";
 const PREFIX = "e2e-baby-foods";
 const shots = path.resolve(__dirname, "../../.verify/shots");
 const month = () => new Date().toISOString().slice(0, 7);
+const monthOffset = (months: number) => {
+  const date = new Date();
+  date.setDate(1);
+  date.setMonth(date.getMonth() - months);
+  return date.toISOString().slice(0, 7);
+};
 
 async function openProfile(page: Page) {
   await page.getByRole("button", { name: /^Open profile for / }).first().click();
@@ -53,9 +59,23 @@ test("fresh account opts in, manages foods, restores, disables and deletes data"
   await optIn.getByLabel("Baby's birth month").fill("2000-01");
   await optIn.getByRole("button", { name: "Turn on baby foods" }).click();
   await expect(optIn.getByRole("alert")).toContainText("past 36 months");
-  await optIn.getByLabel("Baby's birth month").fill(month());
+  await optIn.getByLabel("Baby's birth month").fill(monthOffset(6));
   await optIn.getByRole("button", { name: "Turn on baby foods" }).click();
   await expect(page.getByRole("heading", { name: "Baby foods", exact: true })).toBeVisible();
+  await expect(page.getByText("Baby meal ideas this week", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("baby-idea")).toHaveCount(3);
+  await page.getByTestId("baby-idea").first().click();
+  const ideaDialog = page.getByRole("dialog");
+  await expect(ideaDialog.getByText("How to serve at", { exact: false })).toBeVisible();
+  await expect(ideaDialog.getByRole("heading", { name: "For the adults" })).toBeVisible();
+  // The iron-rich pick for an untried starter list always has at least one untried food.
+  const markTried = ideaDialog.getByRole("button", { name: "Mark tried today" });
+  const untried = await markTried.count();
+  expect(untried).toBeGreaterThan(0);
+  await markTried.first().click();
+  await expect(markTried).toHaveCount(untried - 1);
+  await page.keyboard.press("Escape");
+  await expect(ideaDialog).toHaveCount(0);
   await expect(page.getByText("General guidance, not medical advice. Follow your doctor's advice for your child.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit Pork mince", exact: true })).toBeVisible();
   await expect(page.getByText("Introduce one at a time", { exact: false }).first()).toBeVisible();
