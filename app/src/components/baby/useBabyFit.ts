@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { BABY_FOODS_ENABLED } from "@/lib/feature-flags";
 import { classifyBabyFit, type BabyFit, type BabyFitIngredient, type BabyFitStep } from "@/lib/baby-fork";
+import { buildBabyVersion, type BabyVersion } from "@/lib/baby-version";
+import { babyAgeInMonths } from "@/lib/baby-recipes";
 import { useBabyFoods } from "@/components/baby/useBabyFoods";
 
 /**
@@ -25,6 +27,22 @@ export function useBabyFitFor(
     if (ingredients.length === 0 && instructions.length === 0) return null;
     return classifyBabyFit(ingredients, instructions, foods);
   }, [profile?.enabled, foods, ingredients, instructions]);
+}
+
+export function useBabyVersionFor(
+  recipe: { ingredients?: readonly BabyFitIngredient[] | null; instructions?: readonly BabyFitStep[] | null } | null | undefined,
+): { version: BabyVersion; ageMonths: number } | null {
+  const { data } = useBabyFoods();
+  const profile = data?.profile;
+  const birthMonth = profile?.birthMonth;
+  const foods = data?.foods;
+  const ingredients = recipe?.ingredients;
+  const instructions = recipe?.instructions;
+  return useMemo(() => {
+    if (!BABY_FOODS_ENABLED || !profile?.enabled || !birthMonth || !foods || !ingredients || !instructions) return null;
+    if (ingredients.length === 0 && instructions.length === 0) return null;
+    return { version: buildBabyVersion(ingredients, instructions, foods), ageMonths: babyAgeInMonths(birthMonth) };
+  }, [profile?.enabled, birthMonth, foods, ingredients, instructions]);
 }
 
 interface BabyFitMap {

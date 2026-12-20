@@ -87,13 +87,13 @@ const SPECIFIC_HOLD_TERMS = normalizedTerms([
 const GENERIC_HOLD_TERMS = normalizedTerms(["sauce", "paste", "dressing", "marinade", "glaze", "seasoning mix", "spice mix"]);
 
 // Generic iron-rich foods, used alongside the parent's iron-rich "offer" items.
-const IRON_TERMS = normalizedTerms([
+export const IRON_TERMS = normalizedTerms([
   "beef", "pork", "chicken", "lamb", "mutton", "duck", "liver", "meat", "mince", "minced",
   "egg", "fish", "salmon", "cod", "threadfin", "sardine", "mackerel", "tuna", "tofu", "lentil", "lentils",
 ]);
 
 // A step with one of these cooks food, so a portion taken out after it is cooked.
-const HEAT_TERMS = normalizedTerms([
+export const HEAT_TERMS = normalizedTerms([
   "boil", "boiled", "boiling", "simmer", "fry", "fried", "frying", "stir fry", "roast", "roasted",
   "steam", "steamed", "bake", "baked", "cook", "cooked", "pressure", "stew", "braise", "blanch",
   "sear", "seared", "grill", "grilled", "saute", "sauteed", "poach", "poached", "microwave",
@@ -148,7 +148,7 @@ function normalizedTerms(terms: readonly string[]): string[] {
   return [...new Set(terms.map((term) => normalizeFoodText(term)))];
 }
 
-function findTerms(normalizedText: string, terms: readonly string[]): string[] {
+export function findTerms(normalizedText: string, terms: readonly string[]): string[] {
   return terms.filter((term) => containsPhrase(normalizedText, term));
 }
 

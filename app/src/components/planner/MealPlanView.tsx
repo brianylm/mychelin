@@ -286,13 +286,14 @@ function parsePlanData(data: unknown): PlanData {
 }
 
 interface MealPlanViewProps {
+  renderHeader?: (helpers: { reloadPlans: () => void }) => React.ReactNode;
   onCookMeal?: (recipeId: number, mealPlanId: number) => void;
   onCookMeals?: (meals: Array<{ recipeId: number; mealPlanId: number }>) => void;
   onOpenShoppingList?: (range: { start: string; end: string }) => void;
   onOpenHousehold?: () => void;
 }
 
-export function MealPlanView({ onCookMeal, onCookMeals, onOpenShoppingList, onOpenHousehold }: MealPlanViewProps) {
+export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShoppingList, onOpenHousehold }: MealPlanViewProps) {
   const { addToast } = useToast();
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -1034,6 +1035,7 @@ export function MealPlanView({ onCookMeal, onCookMeals, onOpenShoppingList, onOp
   return (
     <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-6">
       <div className="mx-auto max-w-5xl px-4 py-6">
+        {renderHeader?.({ reloadPlans })}
         {/* Header with view toggle and navigation */}
         <div className="mb-6">
           {/* View toggle */}

@@ -39,6 +39,23 @@ test("baby fit appears in recipe reading and at the fork step", async ({ page })
   await page.screenshot({ path: path.join(shots, "baby-fork-banner.png") });
 });
 
+test("recipe reading can show and hide its rule-based baby version", async ({ page }) => {
+  await signup(page, uniqueEmail(PREFIX), "TestFoods123!", "Test Cook");
+  expect((await page.request.post("/api/baby", { data: { birthMonth: month() } })).status()).toBe(201);
+  const recipe = await createRecipe(page, {
+    title: "E2E Baby Version Chicken",
+    ingredients: [{ name: "Chicken thigh" }, { name: "Light soy sauce" }],
+    instructions: [{ content: "Season chicken thigh with light soy sauce." }, { content: "Fry the chicken thigh for 8 minutes." }],
+  });
+  await page.goto(`/app?recipe=${recipe.id}`);
+  await page.getByRole("button", { name: "Show baby version", exact: true }).click();
+  const panel = page.getByTestId("baby-version");
+  await expect(panel).toContainText("set aside the baby's share of chicken");
+  await panel.screenshot({ path: path.join(shots, "baby-version.png") });
+  await page.getByRole("button", { name: "Hide baby version", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+});
+
 test("fresh account opts in, manages foods, restores, disables and deletes data", async ({ page }) => {
   test.setTimeout(120_000);
   await signup(page, uniqueEmail(PREFIX), "TestFoods123!", "Test Cook");
@@ -66,8 +83,14 @@ test("fresh account opts in, manages foods, restores, disables and deletes data"
   await expect(page.getByTestId("baby-idea")).toHaveCount(3);
   await page.getByTestId("baby-idea").first().click();
   const ideaDialog = page.getByRole("dialog");
+  const plannedTitle = await ideaDialog.locator("h2").textContent();
   await expect(ideaDialog.getByText("How to serve at", { exact: false })).toBeVisible();
   await expect(ideaDialog.getByRole("heading", { name: "For the adults" })).toBeVisible();
+  await ideaDialog.getByRole("button", { name: "Add to plan" }).click();
+  await expect(ideaDialog.getByRole("status")).toContainText("Added to");
+  await ideaDialog.getByRole("button", { name: "Flag to try soon" }).click();
+  await expect(ideaDialog.getByRole("status")).toContainText("Flagged.");
+  await expect(ideaDialog.getByText("Flagged to try soon", { exact: true })).toBeVisible();
   // The iron-rich pick for an untried starter list always has at least one untried food.
   const markTried = ideaDialog.getByRole("button", { name: "Mark tried today" });
   const untried = await markTried.count();
@@ -76,6 +99,14 @@ test("fresh account opts in, manages foods, restores, disables and deletes data"
   await expect(markTried).toHaveCount(untried - 1);
   await page.keyboard.press("Escape");
   await expect(ideaDialog).toHaveCount(0);
+  await page.getByRole("button", { name: /^(Meal )?Plan$/ }).first().click();
+  await expect(page.getByTestId("baby-meal-ideas")).toBeVisible();
+  expect(plannedTitle).toBeTruthy();
+  // The planned idea appears in the calendar as a cookable meal.
+  await expect(page.getByRole("button", { name: `Cook ${plannedTitle}`, exact: true }).first()).toBeVisible();
+  await openProfile(page);
+  await page.getByRole("button", { name: "Open baby foods" }).click();
+  await expect(page.getByRole("heading", { name: "Baby foods", exact: true })).toBeVisible();
   await expect(page.getByText("General guidance, not medical advice. Follow your doctor's advice for your child.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit Pork mince", exact: true })).toBeVisible();
   await expect(page.getByText("Introduce one at a time", { exact: false }).first()).toBeVisible();

@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog } from "@/components/ui";
+import { Button, Dialog, Field } from "@/components/ui";
 import { BABY_FOODS_ENABLED } from "@/lib/feature-flags";
 import { BABY_STAGE_LABELS, babyAgeInMonths, babyStageForAge, type BabyStage } from "@/lib/baby-recipes";
 import { BABY_IDEA_SLOT_LABELS, babyIdeasWeek, pickBabyIdeas, reviewBabyRecipes, type BabyIdea, type BabyIdeaSlot } from "@/lib/baby-proposals";
 import { useBabyFoods } from "./useBabyFoods";
+import { useRecipeStore } from "@/store/RecipeStore";
+
+const inputClass = "min-h-11 w-full min-w-0 rounded-lg border border-ui-border-strong bg-ui-surface-raised px-3 py-2 text-sm text-ui-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus";
 
 export function babyIdeaDescription(idea: BabyIdea, stage: BabyStage): string {
   return `${idea.recipe.summary}\n\nHow to serve: ${idea.recipe.serve[stage]}\n\nFor the adults: ${idea.recipe.adultTip}\n\nKeeping: ${idea.recipe.store}`;
@@ -18,15 +21,30 @@ export function todaySgt(now = new Date()): string {
   }).format(now);
 }
 
-export function BabyMealIdeas({ variant }: { variant: "card" | "section" }) {
+export function defaultMealTypeSgt(now = new Date()): "breakfast" | "lunch" | "snack" | "dinner" {
+  const hour = Number(new Intl.DateTimeFormat("en-SG", { timeZone: "Asia/Singapore", hour: "numeric", hourCycle: "h23" }).format(now));
+  return hour < 10 ? "breakfast" : hour < 15 ? "lunch" : hour < 17 ? "snack" : "dinner";
+}
+
+export function plannedLabel(date: string, mealType: string): string {
+  const noonUtc = new Date(`${date}T12:00:00.000Z`);
+  const formatted = new Intl.DateTimeFormat("en-SG", { timeZone: "Asia/Singapore", weekday: "short", day: "numeric", month: "short" }).format(noonUtc);
+  return `Added to ${formatted} ${mealType}.`;
+}
+
+export function BabyMealIdeas({ variant, onPlanned }: { variant: "card" | "section"; onPlanned?: () => void }) {
   const { data, mutation } = useBabyFoods();
   const queryClient = useQueryClient();
+  const { recipes } = useRecipeStore();
   const [shuffle, setShuffle] = useState(0);
   const [showAll, setShowAll] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [flaggedKey, setFlaggedKey] = useState<string | null>(null);
+  const [planDate, setPlanDate] = useState(() => todaySgt());
+  const [mealType, setMealType] = useState<"breakfast" | "lunch" | "snack" | "dinner">(() => defaultMealTypeSgt());
 
   if (!BABY_FOODS_ENABLED || !data || !data.profile || !data.profile.enabled) return null;
   const age = babyAgeInMonths(data.profile.birthMonth);
@@ -41,7 +59,7 @@ export function BabyMealIdeas({ variant }: { variant: "card" | "section" }) {
     key={idea.recipe.key}
     type="button"
     data-testid="baby-idea"
-    onClick={() => { setSelectedKey(idea.recipe.key); setError(null); setSaved(false); }}
+    onClick={() => { setSelectedKey(idea.recipe.key); setError(null); setStatus(null); setFlaggedKey(null); setPlanDate(todaySgt()); setMealType(defaultMealTypeSgt()); }}
     className="flex min-h-11 w-full flex-col items-start justify-center py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus"
   >
     {idea.slot && <span className="text-xs text-ui-muted">{BABY_IDEA_SLOT_LABELS[idea.slot]}</span>}
@@ -61,39 +79,47 @@ export function BabyMealIdeas({ variant }: { variant: "card" | "section" }) {
     }
   }
 
-  async function saveRecipe(idea: BabyIdea) {
-    setSaving(true);
+  function existingRecipe(idea: BabyIdea) {
+    return recipes.find((recipe) => recipe.title.trim().toLowerCase() === idea.recipe.title.trim().toLowerCase()
+      && !("status" in recipe && (recipe.status === "archived" || recipe.status === "deleted")));
+  }
+
+  async function ensureSavedRecipe(idea: BabyIdea, recipeFlags?: string[]): Promise<number> {
+    const existing = existingRecipe(idea);
+    if (existing) return existing.id;
+    const recipe = idea.recipe;
+    const response = await fetch("/api/recipes", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: recipe.title, status: "active", description: babyIdeaDescription(idea, stage), yield: recipe.makes,
+        ingredients: recipe.ingredients.map((ingredient) => ({ name: ingredient.name, quantityText: ingredient.amount })),
+        // The API flags new recipes as New unless told otherwise; only "Flag to try soon" should.
+        instructions: recipe.steps.map((content) => ({ content })), recipeFlags: recipeFlags ?? [] }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || "Could not save this recipe. Try again.");
+    }
+    const body = await response.json();
+    await queryClient.invalidateQueries({ queryKey: ["recipes"] });
+    return body.id;
+  }
+
+  async function runAction(action: () => Promise<void>) {
+    setBusy(true);
     setError(null);
+    setStatus(null);
     try {
-      const { recipe } = idea;
-      const response = await fetch("/api/recipes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: recipe.title,
-          status: "active",
-          description: babyIdeaDescription(idea, stage),
-          yield: recipe.makes,
-          ingredients: recipe.ingredients.map((ingredient) => ({ name: ingredient.name, quantityText: ingredient.amount })),
-          instructions: recipe.steps.map((content) => ({ content })),
-        }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Could not save this recipe. Try again.");
-      }
-      await queryClient.invalidateQueries({ queryKey: ["recipes"] });
-      setSaved(true);
+      await action();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save this recipe. Try again.");
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   }
 
   const card = variant === "card";
   return <section data-testid="baby-meal-ideas" className={card
-    ? "mx-4 mt-4 w-auto rounded-xl border border-ui-border bg-ui-surface-raised p-4 md:mx-auto md:w-full md:max-w-3xl"
+    ? "mb-6 rounded-xl border border-ui-border bg-ui-surface-raised p-4"
     : "mt-8"}>
     <h2 className="text-lg font-semibold text-ui-text">Baby meal ideas this week</h2>
     <p className="mt-1 text-sm text-ui-muted">For {BABY_STAGE_LABELS[stage]}.{card ? " General guidance, not medical advice." : ""}</p>
@@ -108,6 +134,41 @@ export function BabyMealIdeas({ variant }: { variant: "card" | "section" }) {
     <Dialog open={Boolean(selected)} onClose={() => setSelectedKey(null)} title={selected?.recipe.title ?? "Meal idea"}>
       {selected && <div className="space-y-4 text-sm leading-6 text-ui-text">
         <p>{selected.recipe.makes} · {selected.recipe.time}</p>
+        <div className="space-y-3">
+          <h3 className="font-semibold">Plan it</h3>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <Field id="baby-plan-day" label="Day"><input id="baby-plan-day" type="date" className={inputClass} value={planDate} disabled={busy} onChange={(event) => setPlanDate(event.target.value)} /></Field>
+            <Field id="baby-plan-meal" label="Meal"><select id="baby-plan-meal" className={inputClass} value={mealType} disabled={busy} onChange={(event) => setMealType(event.target.value as typeof mealType)}>
+              <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option>
+            </select></Field>
+            <Button className="min-h-11" loading={busy} disabled={busy || !planDate} onClick={() => void runAction(async () => {
+              const recipeId = await ensureSavedRecipe(selected);
+              const response = await fetch("/api/meal-plans", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: planDate, mealType, recipeId, servings: 1 }) });
+              if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || "Could not add this meal to your plan. Try again."); }
+              setStatus(plannedLabel(planDate, mealType));
+              await queryClient.invalidateQueries({ queryKey: ["meal-pilot"] });
+              onPlanned?.();
+            })}>Add to plan</Button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {flaggedKey === selected.recipe.key || existingRecipe(selected)?.recipeFlags?.includes("newly_added")
+              ? <span className="flex min-h-11 items-center text-sm text-ui-muted">Flagged to try soon</span>
+              : <Button className="min-h-11" variant="secondary" disabled={busy} loading={busy} onClick={() => void runAction(async () => {
+              const existing = existingRecipe(selected);
+              if (existing) {
+                const flags = [...new Set([...(existing.recipeFlags ?? []), "newly_added"] as string[])];
+                const response = await fetch(`/api/recipes/${existing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipeFlags: flags }) });
+                if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || "Could not flag this recipe. Try again."); }
+              } else await ensureSavedRecipe(selected, ["newly_added"]);
+              await queryClient.invalidateQueries({ queryKey: ["recipes"] });
+              setFlaggedKey(selected.recipe.key);
+              setStatus("Flagged. It shows as New in your library and comes first when planning.");
+            })}>Flag to try soon</Button>}
+            {existingRecipe(selected) ? <span className="flex min-h-11 items-center text-sm text-ui-muted">In your recipes</span> : <Button className="min-h-11" variant="quiet" disabled={busy} loading={busy} onClick={() => void runAction(async () => { await ensureSavedRecipe(selected); setStatus("Saved to your recipes."); })}>Save to my recipes</Button>}
+          </div>
+          {status && <p role="status">{status}</p>}
+          {error && <p role="alert" className="text-ui-danger">{error}</p>}
+        </div>
         <p><span className="font-semibold">How to serve at {BABY_STAGE_LABELS[stage]}:</span> {selected.recipe.serve[stage]}</p>
         {selected.newAllergens.length > 0 && <p>New allergen: {selected.newAllergens.join(", ")}. Offer it early in the day, one new allergen at a time, and watch for a reaction.</p>}
         <div><h3 className="font-semibold">Ingredients</h3><ul className="list-disc pl-5">{selected.recipe.ingredients.map((item) => <li key={item.name}>{item.amount} {item.name}</li>)}</ul></div>
@@ -118,8 +179,6 @@ export function BabyMealIdeas({ variant }: { variant: "card" | "section" }) {
           <span>{food.name} not tried yet</span>
           <Button className="min-h-11" variant="secondary" disabled={mutation.isPending} onClick={() => void markTried(food.id!)}>Mark tried today</Button>
         </div>)}
-        {error && <p role="alert" className="text-ui-danger">{error}</p>}
-        {saved ? <p role="status">Saved to your recipes.</p> : <Button className="min-h-11" loading={saving} onClick={() => void saveRecipe(selected)}>Save to my recipes</Button>}
       </div>}
     </Dialog>
   </section>;

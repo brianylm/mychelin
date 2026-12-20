@@ -960,8 +960,8 @@ function RecipeWorkspaceContent({
         {currentView === "plan" && (
           <div className="flex min-w-0 flex-1 flex-col">
             <NextMealCard onStartPrep={(dishes) => void handleCookMealBatch(dishes)} />
-            <BabyMealIdeas variant="card" />
             <MealPlanView
+              renderHeader={({ reloadPlans }) => <BabyMealIdeas variant="card" onPlanned={reloadPlans} />}
               onCookMeal={handleCookMealPlan}
               onCookMeals={handleCookMealBatch}
               onOpenShoppingList={(range) => {

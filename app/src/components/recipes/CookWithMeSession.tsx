@@ -20,7 +20,8 @@ import { encodeHeatInTip, HEAT_CONFIG, HEAT_LEVELS, parseHeatFromTip, type HeatL
 import { HeatChip } from "./HeatChip";
 import { matchIngredientsForStep } from "@/lib/step-ingredient-amounts";
 import { requestLeftovers } from "@/lib/leftovers-prompt";
-import { useBabyFitFor } from "@/components/baby/useBabyFit";
+import { useBabyFitFor, useBabyVersionFor } from "@/components/baby/useBabyFit";
+import { splitBabyNote } from "@/components/baby/BabyVersionPanel";
 import { babyFitCopy } from "@/lib/baby-fit-copy";
 
 interface CookWithMeSessionProps {
@@ -112,7 +113,9 @@ export function CookWithMeSession({
   const [nextTryInstructions, setNextTryInstructions] = useState<SessionInstruction[]>(() => toAttemptInstructions(recipe));
   const instructions = actualInstructions;
   const fitSteps = useMemo(() => instructions.map((step) => ({ content: step.content })), [instructions]);
-  const fit = useBabyFitFor(useMemo(() => ({ ingredients: actualIngredients, instructions: fitSteps }), [actualIngredients, fitSteps]));
+  const babyRecipe = useMemo(() => ({ ingredients: actualIngredients, instructions: fitSteps }), [actualIngredients, fitSteps]);
+  const fit = useBabyFitFor(babyRecipe);
+  const babyVersion = useBabyVersionFor(babyRecipe);
   const fitCopy = fit ? babyFitCopy(fit) : null;
   const [stepIndex, setStepIndex] = useState(0);
   const [timers, setTimers] = useState<Record<number, TimerState>>({});
@@ -742,6 +745,15 @@ export function CookWithMeSession({
                 <p className="mt-2 text-3xl font-semibold leading-tight tracking-normal sm:text-5xl">
                   {currentInstruction?.content}
                 </p>
+
+                {babyVersion && babyVersion.version.steps.length === totalSteps && babyVersion.version.steps[stepIndex]?.notes.length > 0 && (
+                  <div data-testid="baby-step-notes" className="mt-4 space-y-1">
+                    {babyVersion.version.steps[stepIndex].notes.map((note, index) => {
+                      const { label, text } = splitBabyNote(note);
+                      return <p key={`${index}-${note}`} className="text-base leading-6">{label && <span className={`font-semibold ${label === "Check" ? "text-ui-danger" : "text-ui-accent"}`}>{label}: </span>}{text}</p>;
+                    })}
+                  </div>
+                )}
 
                 {currentStepIngredients.length > 0 && (
                   <ul className="mt-6 space-y-1 text-lg text-ui-text" aria-label="Amounts in this step">

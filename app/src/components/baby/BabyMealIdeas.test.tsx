@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BABY_RECIPES } from "@/lib/baby-recipes";
 import type { BabyIdea } from "@/lib/baby-proposals";
-import { babyIdeaDescription, todaySgt } from "./BabyMealIdeas";
+import { babyIdeaDescription, defaultMealTypeSgt, plannedLabel, todaySgt } from "./BabyMealIdeas";
 
 const idea: BabyIdea = {
   recipe: BABY_RECIPES[0],
@@ -19,5 +19,13 @@ describe("BabyMealIdeas helpers", () => {
 
   it("formats today's date in Singapore time", () => {
     expect(todaySgt(new Date("2026-12-18T18:30:00.000Z"))).toBe("2026-12-19");
+  });
+
+  it.each([["2026-12-19T23:00:00.000Z", "breakfast"], ["2026-12-19T04:00:00.000Z", "lunch"], ["2026-12-19T08:00:00.000Z", "snack"], ["2026-12-19T11:00:00.000Z", "dinner"]] as const)("chooses the default SGT meal at %s", (now, expected) => {
+    expect(defaultMealTypeSgt(new Date(now))).toBe(expected);
+  });
+
+  it("formats a planned date in Singapore time", () => {
+    expect(plannedLabel("2026-12-20", "dinner")).toBe("Added to Sun, 20 Dec dinner.");
   });
 });
