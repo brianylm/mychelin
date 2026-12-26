@@ -100,6 +100,7 @@ For user-facing fixes, prefer a Vercel Preview deployment from the repo root aft
 - Read `FEATURES.md` first for any bug or change; read its traps and set up the described state.
 - Reproduce bugs with a failing spec before fixing them.
 - Run `bash scripts/verify.sh fast` for every change and `bash scripts/verify.sh ui` for anything visible. UI verification uses a throwaway local `turso dev` DB and a read-only staging schema dump; never write to prod or shared staging.
+- `bash scripts/verify.sh look <spec name>` takes fresh screenshots without the unit tests, for agreeing on a design. It is not verification and writes `.verify/look.json`, never `last.json`. Run `ui` once, after B approves the look.
 - Screenshots are in `.verify/shots/`; verification evidence is in `.verify/last.json`.
 - Update `FEATURES.md` when adding a page, API route or component.
 

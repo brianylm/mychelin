@@ -3,6 +3,7 @@
 # Mychelin production deploy gate.
 #
 # Runs the full regression gauntlet BEFORE and AFTER deploying:
+#   0. preflight          (e2e credentials and browser present)
 #   1. dirty-tree guard   (no uncommitted code to prod — see --allow-dirty)
 #   2. typecheck          (tsc --noEmit)
 #   3. lint               (eslint)
@@ -32,6 +33,21 @@ for arg in "$@"; do
 done
 
 step() { echo; echo "==> $*"; }
+
+# ─── 0. Preflight ───────────────────────────────────────────
+# Step 4b needs these. Without this check a missing one only showed up after the
+# typecheck, lint and unit tests, or as every e2e test failing (28 Nov 2026).
+step "0/8 Checking e2e credentials and browser"
+missing=0
+for name in E2E_TURSO_DATABASE_URL E2E_TURSO_AUTH_TOKEN; do
+  if [ -z "${!name:-}" ]; then echo "ERROR: $name is not set (use the mychelin-staging database)." >&2; missing=1; fi
+done
+browser="${PLAYWRIGHT_CHROMIUM_EXECUTABLE:-$(cd "$APP" && node -p 'require("@playwright/test").chromium.executablePath()')}"
+if [ ! -x "$browser" ]; then
+  echo "ERROR: no browser at $browser. Set PLAYWRIGHT_CHROMIUM_EXECUTABLE." >&2; missing=1
+fi
+[ "$missing" -eq 0 ] || exit 1
+echo "Credentials and browser found."
 
 # ─── 1. Dirty-tree guard ────────────────────────────────────
 step "1/8 Checking git working tree"

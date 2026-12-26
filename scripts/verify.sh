@@ -2,9 +2,18 @@
 set -euo pipefail
 
 level="${1:-}"
-if [[ $# != 1 || ( "$level" != fast && "$level" != ui ) ]]; then
-  echo 'Usage: bash scripts/verify.sh <fast|ui>' >&2
+if [[ "$level" == look && $# -le 2 ]]; then
+  # Screenshots only, for agreeing on how a change looks. Not verification: it skips
+  # typecheck, lint and unit tests, and reports to .verify/look.json, never last.json.
+  look="${2:-verify-screens}"
+  export VERIFY_REPORT=.verify/look.json
+elif [[ $# != 1 || ( "$level" != fast && "$level" != ui ) ]]; then
+  echo 'Usage: bash scripts/verify.sh <fast|ui|look [spec name]>' >&2
   exit 2
+fi
+if [[ "$level" != fast ]]; then
+  source "$(dirname "${BASH_SOURCE[0]}")/verify-gate.sh"
+  gate_scope "${BASH_SOURCE[0]}" "$@"
 fi
 # Override inherited credentials before ANY child, including git and mktemp.
 export TURSO_DATABASE_URL=http://127.0.0.1:8317
@@ -77,7 +86,7 @@ step() {
   fi
   echo "Running $active_step…"
   local code=0
-  "$@" >"$active_log" 2>&1 || code=$?
+  "$@" >"$active_log" 2>&1 9>&- || code=$?
   cat "$active_log"
   local status=pass
   if ((code != 0)); then status=fail; fi
@@ -91,14 +100,26 @@ step() {
   return "$code"
 }
 in_app() { (cd "$ROOT/app" && "$@"); }
+if [[ "$level" != fast ]]; then
+  # Queue, ports and memory first: a run that cannot finish should not spend minutes finding out.
+  # What `capped` will demand for the build: its cap plus 300 MB.
+  need_mb="${CAPPED_MEM:-1500M}"; case "$need_mb" in *G) need_mb=$((${need_mb%G}*1024+300)) ;; *) need_mb=$((${need_mb%M}+300)) ;; esac
+  gate_started=$SECONDS; gate_code=0
+  gate_enter "$need_mb" 3100 8317 || gate_code=$?
+  node scripts/verify-report.mjs step gate "$( ((gate_code)) && echo fail || echo pass)" "$((SECONDS-gate_started))" -
+  if ((gate_code)); then exit "$gate_code"; fi
+fi
+if [[ "$level" != look ]]; then
 step typecheck node scripts/verify-check.mjs typecheck "$LINT_BASE"
 step lint node scripts/verify-check.mjs lint "$LINT_BASE"
-step test in_app npm test
+# Two workers: Vitest defaults to one on this two-core box, which nearly doubles the time.
+step test in_app npm test -- --maxWorkers=2
 if [[ -f scripts/feature-map-check.mjs ]]; then
   step feature-map node scripts/feature-map-check.mjs
 else
   echo 'SKIP: scripts/feature-map-check.mjs is absent.' > .verify/logs/feature-map.log
   node scripts/verify-report.mjs step feature-map skip 0 .verify/logs/feature-map.log
+fi
 fi
 if [[ "$level" == fast ]]; then exit 0; fi
 
@@ -140,7 +161,13 @@ if [[ ! -e app/.next && ! -L app/.next ]]; then remove_next=1; fi
 # capped runs the build in its own memory-capped scope outside claude-rc, and
 # refuses (exit 75) when the box is short of memory. An uncapped build here
 # froze Remote Control on 2026-11-21.
-step build in_app capped env NODE_ENV=production CIRCLE_NODE_TOTAL=2 RAYON_NUM_THREADS=1 \
+# Memory can drop while the tests run, so wait for it again rather than fail here.
+gate_wait "$need_mb" || exit "$?"
+# The build repeats the typecheck (48 s). Skip that only when ours was fully clean: an
+# excused pre-existing error must still face the build, as it will on Vercel.
+types_done=0
+if [[ "$level" == look ]] || ! grep -q 'error TS' .verify/logs/typecheck.log; then types_done=1; fi
+step build in_app capped env MYCHELIN_VERIFY_TYPES_DONE="$types_done" NODE_ENV=production CIRCLE_NODE_TOTAL=2 RAYON_NUM_THREADS=1 \
   NODE_OPTIONS="--max-old-space-size=1280 $local_preload" npx next build
 verify_tmp="$(mktemp -d /tmp/mychelin-verify-XXXXXXXX)"
 start_db() {
@@ -184,11 +211,12 @@ step server start_server
 rm -f .verify/shots/{landing,app-home,recipe-detail,cooking-card,planner,shopping-list,profile,baby-foods,baby-fit-note,baby-fork-banner}.png
 # Only failures reproduced identically on clean origin/release-2026-11-06 belong here.
 KNOWN_FAILING=()
-playwright_args=(test --project=mobile --workers=1 --output ../.verify/playwright --reporter=list,json)
+playwright_args=(test --project=mobile --workers=2 --trace on-first-retry --output ../.verify/playwright --reporter=list,json)
 if ((${#KNOWN_FAILING[@]})); then
   known_pattern="$(IFS='|'; echo "${KNOWN_FAILING[*]}")"
   playwright_args+=(--grep-invert "$known_pattern")
 fi
+if [[ "$level" == look ]]; then playwright_args+=("$look"); touch "$verify_tmp/look-started"; fi
 # The runner owns the server even if invoked from a CI shell; standalone CI's
 # existing playwright.config.ts behavior remains unchanged.
 rm -f .verify/playwright/results.json
@@ -200,6 +228,7 @@ results_code=0
 step playwright-results node scripts/verify-report.mjs playwright .verify/playwright/results.json || results_code=$?
 if ((playwright_code != 0)); then exit "$playwright_code"; fi
 if ((results_code != 0)); then exit "$results_code"; fi
+if [[ "$level" == look ]]; then find "$ROOT/.verify/shots" -name '*.png' -newer "$verify_tmp/look-started"; exit 0; fi
 
 known_smoke_failure() {
   local name="$1" log="$2" server_lines="$3" signature

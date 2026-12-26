@@ -32,4 +32,4 @@ echo
 
 cd "$ROOT/app"
 # shellcheck disable=SC2086
-npx eslint $(echo "$FILES" | sed 's|^app/||')
+npx eslint --cache --cache-strategy content --cache-location "$ROOT/.verify/cache/eslint" $(echo "$FILES" | sed 's|^app/||')
