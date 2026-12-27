@@ -1,27 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, DropdownMenu } from "@radix-ui/themes";
-import { BookOpen, ChefHat, Check, ClipboardPaste, Clock3, Link2, Mic2, PencilLine, Shuffle, Target, Utensils } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui";
+import { Menu } from "@/components/ui/Menu";
+import { ArrowLeft, BookOpen, ChefHat, Check, ChevronRight, Clock3, Flag, Link2, Mic2, PencilLine, Plus, Share2, Shuffle, Target, Trash2, Users, Utensils } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRecipeStore } from "@/store/RecipeStore";
 import { useToast } from "@/context/ToastContext";
+import { useConfirm } from "@/context/ConfirmContext";
 import { useAuth } from "@/context/AuthContext";
 import { RecipeTitleCard } from "./RecipeTitleCard";
 import { RecipeDetailsCard } from "./RecipeDetailsCard";
+import { DishTypeEditor } from "./DishTypeEditor";
 import { BookSelector } from "./BookSelector";
 import { IngredientList } from "./IngredientList";
 import { RecipeSteps } from "./RecipeSteps";
 import { StorySection } from "./StorySection";
 import { RatingSection } from "./RatingSection";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
+import { Dialog } from "@/components/ui/Dialog";
+import { afterLeftovers } from "@/lib/leftovers-prompt";
 
 import { PhotoUploadSection } from "./PhotoUploadSection";
 import { CulturalContextCard } from "@/components/heritage/CulturalContextCard";
 import { VoiceRecording } from "@/components/heritage/VoiceRecording";
 
-import { LoadingAnimation } from "@/components/ui/LoadingAnimation";
 import { ServingScaler } from "./ServingScaler";
+import { CookingCard } from "./CookingCard";
+import { COOKING_CARD_ENABLED, HOUSEHOLDS_ENABLED } from "@/lib/feature-flags";
 import { CookWithMeSession } from "./CookWithMeSession";
 import { AttemptHistory } from "./AttemptHistory";
 import { AddToBookModal } from "@/components/books/AddToBookModal";
@@ -37,25 +43,28 @@ import { ForkedFromBadge } from "./ForkedFromBadge";
 import { RecipeSaveStatus } from "./RecipeSaveStatus";
 import { ConversationCapture } from "@/components/capture/ConversationCapture";
 import { PasteRecipeModal } from "@/components/capture/PasteRecipeModal";
+import { ManualRecipeScratchpadModal, type ManualRecipeDraft } from "@/components/capture/ManualRecipeScratchpadModal";
 import { CookingPrinciples } from "@/components/books/CookingPrinciples";
 import { PilotFeedbackPrompt } from "@/components/pilot/PilotFeedbackPrompt";
 import type { Recipe } from "@/db/schema";
-
-interface BookSummary {
-  id: number;
-  title: string;
-  coverEmoji: string;
-  coverColor: string;
-  recipeCount: number;
-  description: string | null;
-}
+import { RECIPE_FLAG_OPTIONS, recipeFlagShortLabel, type RecipeFlag } from "@/lib/recipe-flags";
+import { bookTitlesForRecipe, booksQueryKey, fetchBooks, type BookSummary } from "@/lib/books-client";
+import { fetchViewJson, viewCacheKey, viewUrls } from "@/lib/view-cache";
+import { HouseholdSharedRecipes } from "@/components/household/HouseholdSharedRecipes";
+import { BabyFitNote } from "@/components/baby/BabyFitNote";
+import { useBabyFitFor, useBabyVersionFor } from "@/components/baby/useBabyFit";
+import { BabyVersionPanel } from "@/components/baby/BabyVersionPanel";
 
 interface RecipeViewProps {
   onOpenSidebar: () => void;
   onCookRecipe?: (recipeId: number) => void;
+  /** Re-opens the onboarding welcome choices from the empty library. */
+  onShowStartOptions?: () => void;
 }
 
-type RecipeCard = Pick<Recipe, "id" | "title" | "description" | "imageUrl" | "cuisine" | "prepTime" | "cookTime">;
+type RecipeCard = Pick<Recipe, "id" | "title" | "description" | "imageUrl" | "cuisine" | "prepTime" | "cookTime" | "status"> & {
+  recipeFlags?: RecipeFlag[];
+};
 
 type VersionIngredient = {
   name: string;
@@ -111,6 +120,153 @@ type RecipeNextTry = {
   updatedAt: string;
 };
 
+function RecipeFlagBadges({ flags }: { flags?: RecipeFlag[] }) {
+  if (!flags || flags.length === 0) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-sm text-ui-muted">
+      {flags.map((flag) => (
+        <span
+          key={flag}
+          className="text-sm text-ui-muted"
+        >
+          {recipeFlagShortLabel(flag)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function RecipeLibraryCard({
+  recipe,
+  onSelect,
+  onCook,
+  bookTitles = [],
+}: {
+  recipe: RecipeCard;
+  onSelect: () => void;
+  onCook?: () => void;
+  bookTitles?: string[];
+}) {
+  const isDraft = recipe.status === "draft";
+  const bookSubtitle = bookTitles.length > 0 ? `In ${bookTitles.join(" · ")}` : null;
+
+  return (
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-ui-border bg-ui-surface-raised transition-[border-color,box-shadow] duration-150 hover:border-ui-border-strong hover:shadow-ui-raised">
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 flex-col text-left"
+        aria-label={`Open ${recipe.title}`}
+      >
+        <div className="flex h-28 w-full shrink-0 items-center justify-center overflow-hidden bg-ui-surface-subtle sm:h-32">
+          {recipe.imageUrl ? (
+            <img
+              src={recipe.imageUrl}
+              alt=""
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <ChefHat className="h-8 w-8 text-ui-border-strong" aria-hidden="true" />
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col p-3.5">
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <h3 className="line-clamp-2 min-w-0 text-sm font-semibold leading-5 text-ui-text transition-colors duration-150 group-hover:text-ui-accent">
+              {recipe.title}
+            </h3>
+            {isDraft && (
+              <span className="shrink-0 text-sm text-ui-muted">
+                Draft
+              </span>
+            )}
+          </div>
+          {bookSubtitle && (
+            <p className="mt-1 line-clamp-2 text-xs text-ui-muted" title={bookSubtitle}>
+              {bookSubtitle}
+            </p>
+          )}
+          {recipe.cuisine && (
+            <p className="mt-1 truncate text-xs font-medium text-ui-accent">
+              {recipe.cuisine}
+            </p>
+          )}
+          <RecipeFlagBadges flags={recipe.recipeFlags} />
+          {recipe.description && (
+            <p className="mt-2 line-clamp-2 text-xs leading-5 text-ui-muted">
+              {recipe.description}
+            </p>
+          )}
+          {(recipe.prepTime || recipe.cookTime) && (
+            <div className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-3 text-[11px] font-medium text-ui-muted">
+              {recipe.prepTime && (
+                <span className="inline-flex items-center gap-1">
+                  <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {recipe.prepTime}m prep
+                </span>
+              )}
+              {recipe.cookTime && (
+                <span className="inline-flex items-center gap-1">
+                  <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
+                  {recipe.cookTime}m cook
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      </button>
+      {onCook && !isDraft && (
+        <div className="p-2.5">
+          <button
+            type="button"
+            onClick={onCook}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
+            aria-label={`Cook ${recipe.title}`}
+          >
+            <ChefHat className="h-4 w-4" aria-hidden="true" />
+            Cook with me
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function RecipeFlagControls({
+  flags,
+  savingFlag,
+  onToggle,
+}: {
+  flags: RecipeFlag[];
+  savingFlag: RecipeFlag | null;
+  onToggle: (flag: RecipeFlag) => void;
+}) {
+  return (
+    <div className="flex flex-wrap justify-end gap-1.5">
+      {RECIPE_FLAG_OPTIONS.map((option) => {
+        const active = flags.includes(option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onToggle(option.value)}
+            disabled={savingFlag !== null}
+            className={
+              "inline-flex min-h-11 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition disabled:opacity-60 " +
+              (active
+                ? "border-ui-highlight bg-ui-highlight text-ui-action"
+                : "border-ui-night-line bg-ui-scrim text-ui-night-text hover:bg-ui-night")
+            }
+            title={option.description}
+          >
+            <Flag className="h-3 w-3" />
+            {savingFlag === option.value ? "Saving" : option.shortLabel}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function formatNextTryAmount(ingredient: NextTryIngredient): string {
   if (ingredient.quantityText) return ingredient.quantityText;
   const quantity = ingredient.quantity == null ? "" : String(ingredient.quantity);
@@ -138,16 +294,13 @@ function NextTryPanel({
   onDismiss: () => void;
 }) {
   return (
-    <section className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 shadow-sm">
+    <section className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-700">
-            Private next try
-          </p>
-          <h2 className="mt-1 text-lg font-semibold text-[#241017]">
+          <h2 className="text-lg font-semibold text-ui-text">
             Try this before changing the definitive recipe
           </h2>
-          <p className="mt-1 text-sm leading-6 text-neutral-600">
+          <p className="mt-1 text-sm leading-6 text-ui-muted">
             This is not shared. Promote it to a version only after you want to preserve it.
           </p>
         </div>
@@ -156,7 +309,7 @@ function NextTryPanel({
             type="button"
             onClick={onPromote}
             disabled={busy !== null}
-            className="rounded-full bg-[#17131f] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#800020] disabled:opacity-60"
+            className="min-h-11 rounded-xl bg-ui-action px-3 py-2 text-xs font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-60"
           >
             {busy === "promote" ? "Promoting..." : "Promote to version"}
           </button>
@@ -164,7 +317,7 @@ function NextTryPanel({
             type="button"
             onClick={onSetDefinitive}
             disabled={busy !== null}
-            className="rounded-full border border-[#800020]/20 bg-white px-3 py-2 text-xs font-semibold text-[#800020] transition hover:bg-[#800020]/5 disabled:opacity-60"
+            className="min-h-11 rounded-xl border border-ui-border bg-ui-surface-raised px-3 py-2 text-xs font-semibold text-ui-accent transition hover:bg-ui-accent-muted disabled:opacity-60"
           >
             {busy === "definitive" ? "Setting..." : "Promote + set definitive"}
           </button>
@@ -172,7 +325,7 @@ function NextTryPanel({
             type="button"
             onClick={onDismiss}
             disabled={busy !== null}
-            className="rounded-full bg-white/70 px-3 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-white disabled:opacity-60"
+            className="min-h-11 rounded-xl bg-ui-surface-raised px-3 py-2 text-xs font-semibold text-ui-muted transition hover:bg-ui-surface-raised disabled:opacity-60"
           >
             {busy === "dismiss" ? "Discarding..." : "Discard"}
           </button>
@@ -180,36 +333,36 @@ function NextTryPanel({
       </div>
 
       {nextTry.notes && (
-        <p className="mt-3 rounded-xl bg-white/70 px-3 py-2 text-sm leading-6 text-neutral-700">
+        <p className="text-sm leading-6 text-ui-text">
           {nextTry.notes}
         </p>
       )}
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <div className="grid gap-6 md:grid-cols-2">
         {nextTry.ingredients.length > 0 && (
-          <div className="rounded-xl bg-white/75 p-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Ingredients to try</h3>
-            <ul className="mt-2 space-y-1.5 text-sm text-neutral-700">
+          <div>
+            <h3 className="text-xs font-semibold text-ui-muted">Ingredients to try</h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-ui-text">
               {nextTry.ingredients.slice(0, 5).map((ingredient, index) => (
                 <li key={ingredient.name + index} className="flex gap-2">
-                  <span className="font-semibold text-[#521224]">{formatNextTryAmount(ingredient)}</span>
+                  <span className="font-semibold text-ui-text">{formatNextTryAmount(ingredient)}</span>
                   <span>{ingredient.name}</span>
                 </li>
               ))}
-              {nextTry.ingredients.length > 5 && <li className="text-xs text-neutral-400">+ {nextTry.ingredients.length - 5} more</li>}
+              {nextTry.ingredients.length > 5 && <li className="text-xs text-ui-muted">+ {nextTry.ingredients.length - 5} more</li>}
             </ul>
           </div>
         )}
         {nextTry.instructions.length > 0 && (
-          <div className="rounded-xl bg-white/75 p-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Steps to try</h3>
-            <ol className="mt-2 space-y-1.5 text-sm text-neutral-700">
+          <div>
+            <h3 className="text-xs font-semibold text-ui-muted">Steps to try</h3>
+            <ol className="mt-2 space-y-1.5 text-sm text-ui-text">
               {nextTry.instructions.slice(0, 3).map((step, index) => (
                 <li key={index} className="line-clamp-2">
-                  <span className="font-semibold text-[#521224]">{step.step ?? step.stepNumber ?? index + 1}.</span> {instructionText(step)}
+                  <span className="font-semibold text-ui-text">{step.step ?? step.stepNumber ?? index + 1}.</span> {instructionText(step)}
                 </li>
               ))}
-              {nextTry.instructions.length > 3 && <li className="text-xs text-neutral-400">+ {nextTry.instructions.length - 3} more steps</li>}
+              {nextTry.instructions.length > 3 && <li className="text-xs text-ui-muted">+ {nextTry.instructions.length - 3} more steps</li>}
             </ol>
           </div>
         )}
@@ -218,11 +371,12 @@ function NextTryPanel({
   );
 }
 
-export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
+export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: RecipeViewProps) {
   const {
     recipes,
     loading,
     selectedRecipe,
+    selectedRecipeLoading,
     updateRecipe,
     deleteRecipe,
     addIngredient,
@@ -235,8 +389,21 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
     justCreatedRecipeId,
     clearJustCreated,
   } = useRecipeStore();
+  const babyFit = useBabyFitFor(selectedRecipe);
+  const babyVersion = useBabyVersionFor(selectedRecipe);
+  const [showBabyVersion, setShowBabyVersion] = useState(false);
+  useEffect(() => setShowBabyVersion(false), [selectedRecipe?.id]);
   const { addToast } = useToast();
+  const confirm = useConfirm();
   const { user } = useAuth();
+  // Household-shared recipes show in the Library (not the personal list)
+  // while the user is in a household. Reads the warmed tab cache entry.
+  const { data: householdData } = useQuery({
+    queryKey: viewCacheKey(user?.id ?? 0, viewUrls.households),
+    queryFn: () => fetchViewJson(viewUrls.households),
+    enabled: HOUSEHOLDS_ENABLED && Boolean(user?.id),
+  });
+  const inHousehold = Boolean((householdData as { household?: unknown } | undefined)?.household);
   const qc = useQueryClient();
 
   const [title, setTitle] = useState("");
@@ -251,14 +418,36 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
   const [savingPrepTime, setSavingPrepTime] = useState(false);
   const [savingCookTime, setSavingCookTime] = useState(false);
   const [savingYield, setSavingYield] = useState(false);
+  const [pendingStepSaves, setPendingStepSaves] = useState(0);
+  const [pendingIngredientSaves, setPendingIngredientSaves] = useState(0);
   const [ingredientScale, setIngredientScale] = useState(1);
+  // Recipe vs Cooking Card view. Remembered per user; the card is a
+  // read-only transformation of the same data behind a kill switch.
+  const RECIPE_VIEW_MODE_KEY = "mychelin:recipe-view-mode";
+  const [viewMode, setViewModeState] = useState<"recipe" | "card">(() =>
+    typeof window !== "undefined" &&
+    window.localStorage.getItem(RECIPE_VIEW_MODE_KEY) === "card"
+      ? "card"
+      : "recipe"
+  );
+  const setViewMode = (mode: "recipe" | "card") => {
+    setViewModeState(mode);
+    try {
+      window.localStorage.setItem(RECIPE_VIEW_MODE_KEY, mode);
+    } catch {
+      /* private mode — preference just doesn't persist */
+    }
+  };
   const [showAddToBookModal, setShowAddToBookModal] = useState(false);
-  const [books, setBooks] = useState<BookSummary[]>([]);
   const [activeBookId, setActiveBookId] = useState<number | null>(null);
   const [activeBookRecipes, setActiveBookRecipes] = useState<RecipeCard[]>([]);
   const [loadingBookRecipes, setLoadingBookRecipes] = useState(false);
   const [showCreateBookModal, setShowCreateBookModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState<{ type: "recipe" | "book"; id: number; name: string } | null>(null);
+  // Household share toggle (Slice 3) — local override while a toggle is in
+  // flight / after it, reset whenever the selected recipe changes.
+  const [shareHouseholdBusy, setShareHouseholdBusy] = useState(false);
+  const [householdSharedOverride, setHouseholdSharedOverride] = useState<boolean | null>(null);
   const [showCookWithMe, setShowCookWithMe] = useState(false);
   const [showCookAlong, setShowCookAlong] = useState(false);
   const [compareVersions, setCompareVersions] = useState<{ base: number; compare: number } | null>(null);
@@ -268,6 +457,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
   const [showVersionFeedback, setShowVersionFeedback] = useState(false);
   const [showCaptureModal, setShowCaptureModal] = useState(false);
   const [showPasteModal, setShowPasteModal] = useState(false);
+  const [showScratchpadModal, setShowScratchpadModal] = useState(false);
   const [pasteMode, setPasteMode] = useState<"paste" | "url">("paste");
   // "Surprise me by..." state for the inline book view. When the user
   // opens the filter popover we show an input; typing narrows the
@@ -277,41 +467,56 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
   const [nextTry, setNextTry] = useState<RecipeNextTry | null>(null);
   const [nextTryBusy, setNextTryBusy] = useState<string | null>(null);
   const [recipeEditMode, setRecipeEditMode] = useState(false);
+  const [savingRecipeFlag, setSavingRecipeFlag] = useState<RecipeFlag | null>(null);
   const selectedRecipeRef = useRef(selectedRecipe);
+  const { data: books = [] } = useQuery({
+    queryKey: booksQueryKey(user?.id ?? 0),
+    queryFn: fetchBooks,
+    enabled: Boolean(user?.id),
+    staleTime: 60_000,
+  });
 
   const promptVersionFeedback = useCallback(() => {
     if (typeof window === "undefined") return;
     const key = "mychelin_pilot_feedback_prompted_first_version";
     if (window.localStorage.getItem(key) === "1") return;
     window.localStorage.setItem(key, "1");
-    window.setTimeout(() => setShowVersionFeedback(true), 500);
+    afterLeftovers(() => window.setTimeout(() => setShowVersionFeedback(true), 500));
   }, []);
 
-  // Cache for prefetched book recipes
+  // Cache recipes after a book is opened.
   const [bookRecipesCache, setBookRecipesCache] = useState<Record<number, RecipeCard[]>>({});
-
-  // Fetch books for card grid, then prefetch their recipes
-  const fetchBooks = useCallback(() => {
-    fetch("/api/books")
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data: BookSummary[]) => {
-        setBooks(data);
-        // Prefetch recipes for all books in parallel
-        data.forEach((book) => {
-          fetch(`/api/books/${book.id}/recipes`)
-            .then((res) => (res.ok ? res.json() : []))
-            .then((recipes) => {
-              setBookRecipesCache((prev) => ({ ...prev, [book.id]: recipes }));
-            })
-            .catch(() => {});
-        });
-      })
-      .catch(() => {});
-  }, []);
+  const booksMembershipSignature = books
+    .map((book) => `${book.id}:${book.recipeIds.join(",")}`)
+    .join("|");
+  const previousBooksMembershipSignature = useRef<string | null>(null);
 
   useEffect(() => {
-    fetchBooks();
-  }, [fetchBooks]);
+    const previous = previousBooksMembershipSignature.current;
+    previousBooksMembershipSignature.current = booksMembershipSignature;
+    if (previous === null || previous === booksMembershipSignature) return;
+
+    setBookRecipesCache({});
+    if (activeBookId === null) return;
+
+    let cancelled = false;
+    setLoadingBookRecipes(true);
+    fetch(`/api/books/${activeBookId}/recipes`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (cancelled) return;
+        setActiveBookRecipes(data);
+        setBookRecipesCache({ [activeBookId]: data });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingBookRecipes(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBookId, booksMembershipSignature]);
 
   // Listen for create-book events from sidebar/card grid
   useEffect(() => {
@@ -334,9 +539,9 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
       });
       if (!res.ok) throw new Error("Failed to create book");
       setShowCreateBookModal(false);
-      fetchBooks();
+      await qc.invalidateQueries({ queryKey: booksQueryKey(user?.id ?? 0) });
     } catch {}
-  }, [fetchBooks]);
+  }, [qc, user?.id]);
 
   const handleOpenBook = useCallback(async (bookId: number) => {
     setActiveBookId(bookId);
@@ -365,6 +570,32 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
     setActiveBookId(null);
     setActiveBookRecipes([]);
   }, []);
+
+  const handleDeleteBook = useCallback(
+    async (book: BookSummary) => {
+      const shared = (book.memberCount ?? 1) > 1;
+      const confirmed = await confirm({
+        title: `Delete ${book.title}?`,
+        message: `Its recipes stay in your library.${shared ? " Members will lose access." : ""}`,
+        confirmLabel: "Delete book",
+        destructive: true,
+      });
+      if (!confirmed) return;
+      try {
+        const response = await fetch(`/api/books/${book.id}`, { method: "DELETE" });
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.error || "Failed to delete book");
+        }
+        handleCloseBook();
+        await qc.invalidateQueries({ queryKey: booksQueryKey(user?.id ?? 0) });
+        addToast("Book deleted", "success");
+      } catch (err) {
+        addToast(err instanceof Error ? err.message : "Failed to delete book", "error");
+      }
+    },
+    [addToast, confirm, handleCloseBook, qc, user?.id]
+  );
 
   // Sync local state with selected recipe
   useEffect(() => {
@@ -565,6 +796,56 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
     [selectedRecipe, updateRecipe]
   );
 
+  const handleToggleRecipeFlag = useCallback(async (flag: RecipeFlag) => {
+    if (!selectedRecipe || savingRecipeFlag) return;
+    const currentFlags = selectedRecipe.recipeFlags ?? [];
+    const nextFlags = currentFlags.includes(flag)
+      ? currentFlags.filter((item) => item !== flag)
+      : [...currentFlags, flag];
+
+    setSavingRecipeFlag(flag);
+    try {
+      const response = await fetch(`/api/recipes/${selectedRecipe.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipeFlags: nextFlags }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(body?.error || "Failed to update recipe flag");
+      }
+      qc.setQueryData(["recipe", selectedRecipe.id], body);
+      qc.invalidateQueries({ queryKey: ["recipes"] });
+      qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : "Failed to update recipe flag", "error");
+    } finally {
+      setSavingRecipeFlag(null);
+    }
+  }, [addToast, qc, savingRecipeFlag, selectedRecipe]);
+
+  const handleScratchpadRecipeUpdate = useCallback(async (draft: ManualRecipeDraft) => {
+    if (!selectedRecipe) return;
+
+    const response = await fetch(`/api/recipes/${selectedRecipe.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...draft, status: "active" }),
+    });
+
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || "Failed to save recipe notes");
+    }
+
+    qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
+    qc.invalidateQueries({ queryKey: ["recipes"] });
+    setRecipeEditMode(false);
+    setShowScratchpadModal(false);
+    addToast("Recipe structured from notes", "success");
+  }, [addToast, qc, selectedRecipe]);
+
+
   const handleVoiceSave = useCallback(
     async (blob: Blob, duration: number) => {
       if (!selectedRecipe) return;
@@ -572,10 +853,15 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
       formData.append("file", blob, `recording-${Date.now()}.webm`);
       formData.append("duration", String(duration));
       try {
-        await fetch(`/api/recipes/${selectedRecipe.id}/voice`, {
+        const res = await fetch(`/api/recipes/${selectedRecipe.id}/voice`, {
           method: "POST",
           body: formData,
         });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          addToast(body.error || "Failed to save recording", "error");
+          return;
+        }
         addToast("Voice recording saved", "success");
         // Refresh recipe data
         qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
@@ -672,20 +958,133 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
     [selectedRecipe, qc]
   );
 
+  const [beautifyingPhotoId, setBeautifyingPhotoId] = useState<string | null>(null);
+  const handlePhotoBeautify = useCallback(
+    async (photo: { id: string }) => {
+      if (!selectedRecipe || beautifyingPhotoId) return;
+      setBeautifyingPhotoId(photo.id);
+      try {
+        const response = await fetch(
+          `/api/recipes/${selectedRecipe.id}/photos/${photo.id}/beautify`,
+          { method: "POST" }
+        );
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(body.error || "Failed to beautify photo");
+        }
+        qc.setQueryData<import("@/store/RecipeStore").RecipeWithRelations | null>(
+          ["recipe", selectedRecipe.id],
+          (current) =>
+            current
+              ? { ...current, photos: [...(current.photos ?? []), body] }
+              : current
+        );
+        addToast("Painterly version ready", "success");
+      } catch (err) {
+        addToast(err instanceof Error ? err.message : "Beautify failed", "error");
+      } finally {
+        setBeautifyingPhotoId(null);
+      }
+    },
+    [selectedRecipe, beautifyingPhotoId, qc, addToast]
+  );
+
   const handleDelete = useCallback(async () => {
     if (!selectedRecipe) return;
-    if (!confirm("Delete this recipe? This cannot be undone.")) return;
-    await deleteRecipe(selectedRecipe.id);
-    addToast("Recipe deleted", "success");
-  }, [selectedRecipe, deleteRecipe, addToast]);
+    const confirmed = await confirm({
+      title: `Delete ${selectedRecipe.title || "this recipe"}?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    try {
+      await deleteRecipe(selectedRecipe.id);
+      addToast("Recipe deleted", "success");
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : "Failed to delete recipe", "error");
+    }
+  }, [selectedRecipe, deleteRecipe, addToast, confirm]);
+
+  // ── Household share toggle (Slice 3) ─────────────────────
+  // Reset the local override whenever the selected recipe changes.
+  useEffect(() => {
+    setHouseholdSharedOverride(null);
+  }, [selectedRecipe?.id]);
+
+  const isHouseholdShared = householdSharedOverride ?? Boolean(selectedRecipe?.sharedToHouseholdAt);
+
+  const toggleHouseholdShare = useCallback(async () => {
+    if (!selectedRecipe || shareHouseholdBusy) return;
+    setShareHouseholdBusy(true);
+    try {
+      const res = await fetch(`/api/recipes/${selectedRecipe.id}/household-share`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shared: !isHouseholdShared }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast(data.error || "Failed to update household share", "error");
+        return;
+      }
+      setHouseholdSharedOverride(data.shared === true);
+      addToast(
+        data.shared ? "Shared with household" : "No longer shared with household",
+        "success"
+      );
+      qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
+    } catch {
+      addToast("Failed to update household share", "error");
+    } finally {
+      setShareHouseholdBusy(false);
+    }
+  }, [addToast, isHouseholdShared, qc, selectedRecipe, shareHouseholdBusy]);
 
   const handleBookChange = useCallback(
     async (bookId: number | null) => {
       if (!selectedRecipe) return;
       await updateRecipe(selectedRecipe.id, { bookId });
+      await qc.invalidateQueries({ queryKey: booksQueryKey(user?.id ?? 0) });
     },
-    [selectedRecipe, updateRecipe]
+    [qc, selectedRecipe, updateRecipe, user?.id]
   );
+
+  const flushEditableFields = useCallback(async ({
+    blurActive = false,
+    notify = false,
+  }: { blurActive?: boolean; notify?: boolean } = {}) => {
+    // Blur whatever is currently focused when the user explicitly locks the
+    // recipe. Timed autosave should stay quiet and avoid stealing focus.
+    if (blurActive) {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && typeof active.blur === "function") active.blur();
+    }
+
+    await Promise.all([
+      handleBlur("title"),
+      handleBlur("description"),
+      handleBlur("cuisine"),
+      handleBlur("prepTime"),
+      handleBlur("cookTime"),
+      handleBlur("yield"),
+    ]);
+    if (notify) addToast("Changes saved", "success");
+  }, [addToast, handleBlur]);
+
+  useEffect(() => {
+    if (!recipeEditMode) return;
+    const interval = window.setInterval(() => {
+      void flushEditableFields();
+    }, 30_000);
+    return () => window.clearInterval(interval);
+  }, [flushEditableFields, recipeEditMode]);
+
+  const handleSaveAndLock = async () => {
+    await flushEditableFields({ blurActive: true, notify: true });
+    setRecipeEditMode(false);
+  };
+
 
   // Modals — rendered outside early returns so they're always available
   const shareModalEl = showShareModal ? (
@@ -750,42 +1149,24 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
 
   // Surprise-me-by modal — extracted as a variable so it renders in
   // BOTH the card-grid return and the recipe-detail return.
-  const surpriseByModal = surpriseByOpen ? (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onClick={() => setSurpriseByOpen(false)}
-    >
-      <div
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-1 flex items-center gap-2">
-          <Target className="h-5 w-5 text-[#800020]" />
-          <h3 className="text-base font-semibold text-neutral-900">
-            Surprise me by…
-          </h3>
-        </div>
-        <p className="mb-4 text-xs text-neutral-500">
-          Narrow the random pick by an ingredient, cuisine, or keyword.
-        </p>
-        <input
-          type="text"
-          autoFocus
-          value={surpriseByQuery}
-          onChange={(e) => setSurpriseByQuery(e.target.value)}
-          placeholder="Search by ingredient, cuisine, or keyword…"
-          className="mb-4 w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2.5 text-sm outline-none transition focus:border-[#800020]/45 focus:bg-white focus:ring-2 focus:ring-[#800020]/10 placeholder:text-neutral-400"
-        />
+  const surpriseByModal = (
+    <Dialog
+      open={surpriseByOpen}
+      onClose={() => setSurpriseByOpen(false)}
+      title="Surprise me by…"
+      subtitle="Narrow the random pick by an ingredient, cuisine, or keyword."
+      mobileFullHeight={false}
+      footer={
         <div className="flex gap-2">
           <Button
-            variant="soft"
-            color="gray"
+            variant="secondary"
             onClick={() => setSurpriseByOpen(false)}
           >
             Cancel
           </Button>
           <Button
-            className="flex-1 bg-[#17131f] hover:bg-[#800020] text-white"
+            variant="primary"
+            className="flex-1"
             onClick={async () => {
               const q = surpriseByQuery.trim();
               if (!q) {
@@ -817,207 +1198,281 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
             Pick one
           </Button>
         </div>
-      </div>
-    </div>
-  ) : null;
+      }
+    >
+      <input
+        type="text"
+        autoFocus
+        value={surpriseByQuery}
+        onChange={(e) => setSurpriseByQuery(e.target.value)}
+        placeholder="Search by ingredient, cuisine, or keyword…"
+        aria-label="Narrow random pick by ingredient, cuisine, or keyword"
+        className="w-full rounded-xl border border-ui-border-strong bg-ui-surface-subtle px-3 py-2.5 text-sm outline-none transition focus:border-ui-accent focus:bg-ui-surface-raised focus:ring-2 focus:ring-ui-focus-soft placeholder:text-ui-muted"
+      />
+    </Dialog>
+  );
 
-  // Loading state
+  // Keep the Library geometry stable while recipes load.
   if (loading && recipes.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center bg-surface">
-        <LoadingAnimation />
+      <div className="flex-1 overflow-hidden bg-ui-bg">
+        <div
+          className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-6"
+          role="status"
+          aria-label="Loading recipe library"
+        >
+          <div className="border-b border-ui-border pb-5">
+            <div className="h-9 w-44 animate-pulse rounded bg-ui-surface-subtle" />
+            <div className="mt-2 h-4 w-32 animate-pulse rounded bg-ui-surface-subtle" />
+          </div>
+          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="overflow-hidden rounded-xl border border-ui-border bg-ui-surface-raised"
+              >
+                <div className="h-28 animate-pulse bg-ui-surface-subtle sm:h-32" />
+                <div className="space-y-2 p-3.5">
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-ui-surface-subtle" />
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-ui-surface-subtle" />
+                  <div className="h-3 w-full animate-pulse rounded bg-ui-surface-subtle" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <span className="sr-only">Loading recipes</span>
+        </div>
         {createBookModalEl}
-      {shareModalEl}
+        {shareModalEl}
       </div>
     );
   }
 
-  // No recipe selected — show card grid on desktop, welcome on mobile
   if (!selectedRecipe) {
-    // Mobile: simple welcome
     if (recipes.length === 0) {
       return (
-        <div className="flex flex-1 flex-col items-center justify-center bg-surface px-6 py-8 text-neutral-500">
+        <div className="flex flex-1 flex-col items-center justify-center-safe overflow-y-auto bg-ui-bg px-5 py-10 pb-24 text-ui-muted md:pb-10">
           <div className="mx-auto max-w-md text-center">
-            <img src="/icons/icon-welcome.png" alt="Mychelin" className="mb-6 h-24 w-24 mx-auto" />
-            <h2 className="app-editorial-title text-4xl leading-none text-[#1A1A1A]">
-              Welcome to Mychelin
+            <img
+              src="/icons/icon-welcome.png"
+              alt=""
+              className="mx-auto mb-5 h-20 w-20"
+            />
+            <h2 className="app-editorial-title text-3xl leading-none text-ui-text sm:text-4xl">
+              Start your recipe library
             </h2>
-            <p className="mt-3 text-sm leading-relaxed">
-              Build a family cookbook you can actually cook from. Create a recipe to
-              capture the dishes, stories, and traditions that matter.
+            <p className="mt-3 text-sm leading-6">
+              Add a family recipe, a dish you want to try, or notes you already cook from.
             </p>
-            <div className="pt-6">
-              <Button onClick={onOpenSidebar} variant="solid" size="3">
-                Get started
-              </Button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenSidebar();
+                window.dispatchEvent(new CustomEvent("mychelin:create-recipe"));
+              }}
+              className="mx-auto mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add your first recipe
+            </button>
+            {onShowStartOptions && (
+              <button
+                type="button"
+                onClick={onShowStartOptions}
+                className="mx-auto mt-3 flex min-h-11 items-center justify-center px-4 text-sm font-semibold text-ui-accent transition-colors duration-150 hover:text-ui-text"
+              >
+                Show start options
+              </button>
+            )}
           </div>
+          {inHousehold && (
+            <div className="mx-auto mt-10 w-full max-w-2xl text-left">
+              <HouseholdSharedRecipes onCookRecipe={onCookRecipe} />
+            </div>
+          )}
           {createBookModalEl}
-      {shareModalEl}
+          {shareModalEl}
         </div>
       );
     }
 
     return (
-      <div className="flex-1 overflow-y-auto bg-surface pb-20 md:pb-6">
-        <div className="mx-auto max-w-5xl px-5 py-6">
+      <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-8">
+        <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-6">
           {activeBookId ? (() => {
-            const activeBook = books.find(b => b.id === activeBookId);
+            const activeBook = books.find((book) => book.id === activeBookId);
             return (
               <>
-                {/* Book header */}
-                <div className="mb-6">
-                  <div className="flex items-center gap-2 mb-3">
+                <header className="mb-7 border-b border-ui-border pb-5">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <button
+                      type="button"
                       onClick={handleCloseBook}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
+                      aria-label="Back to recipe library"
+                      title="Back to Library"
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="15 18 9 12 15 6" />
-                      </svg>
+                      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
                     </button>
-                    <span className="text-2xl shrink-0">{activeBook?.coverEmoji ?? "📚"}</span>
-                    <h2 className="app-editorial-title truncate text-4xl leading-none text-[#1A1A1A]">
+                    <span className="shrink-0 text-2xl" aria-hidden="true">
+                      {activeBook?.coverEmoji ?? "📚"}
+                    </span>
+                    <h2 className="app-editorial-title min-w-0 truncate text-3xl leading-none text-ui-text sm:text-4xl">
                       {activeBook?.title ?? "Book"}
                     </h2>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm text-neutral-500">
-                      {activeBookRecipes.length} recipe{activeBookRecipes.length !== 1 ? "s" : ""}
+                  <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-ui-muted">
+                      {activeBookRecipes.length} recipe{activeBookRecipes.length === 1 ? "" : "s"}
                     </p>
                     <div className="flex items-center gap-2">
-                      <Button
-                        variant="solid"
-                        size="2"
-                        onClick={async () => {
-                          try {
-                            const res = await fetch("/api/recipes", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({ title: "Untitled Recipe", bookId: activeBookId }),
-                            });
-                            if (res.ok) {
-                              const newRecipe = await res.json();
-                              qc.invalidateQueries({ queryKey: ["recipes"] });
-                              selectRecipe(newRecipe.id);
-                            }
-                          } catch {}
-                        }}
-                      >
-                        + New
-                      </Button>
                       {activeBook && (
                         <button
-                          onClick={() => setShowShareModal({ type: "book", id: activeBook.id, name: activeBook.title })}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-[#800020]"
+                          type="button"
+                          onClick={() =>
+                            setShowShareModal({
+                              type: "book",
+                              id: activeBook.id,
+                              name: activeBook.title,
+                            })
+                          }
+                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-ui-border-strong bg-ui-surface-raised text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-accent"
+                          aria-label={`Share ${activeBook.title}`}
                           title="Share book"
                         >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="18" cy="5" r="3" />
-                            <circle cx="6" cy="12" r="3" />
-                            <circle cx="18" cy="19" r="3" />
-                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                          </svg>
+                          <Share2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
+                      {activeBook?.isOwner && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBook(activeBook)}
+                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-ui-border-strong bg-ui-surface-raised text-ui-muted transition-colors duration-150 hover:bg-ui-danger-soft hover:text-ui-danger"
+                          aria-label={`Delete ${activeBook.title}`}
+                          title="Delete book"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const response = await fetch("/api/recipes", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                title: "Untitled Recipe",
+                                bookId: activeBookId,
+                              }),
+                            });
+                            if (!response.ok) return;
+                            const newRecipe = await response.json();
+                            qc.invalidateQueries({ queryKey: ["recipes"] });
+                            qc.invalidateQueries({ queryKey: booksQueryKey(user?.id ?? 0) });
+                            selectRecipe(newRecipe.id);
+                          } catch {}
+                        }}
+                        className="inline-flex h-11 items-center gap-2 rounded-lg bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Add recipe
+                      </button>
                     </div>
                   </div>
-                </div>
+                </header>
 
-                {/* Book's recipes as cards */}
                 {loadingBookRecipes ? (
-                  <div className="flex items-center justify-center py-12">
-                    <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#800020] border-t-transparent" />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading recipes">
+                    {[0, 1, 2].map((item) => (
+                      <div
+                        key={item}
+                        className="overflow-hidden rounded-xl border border-ui-border bg-ui-surface-raised"
+                      >
+                        <div className="h-28 animate-pulse bg-ui-surface-subtle sm:h-32" />
+                        <div className="space-y-2 p-3.5">
+                          <div className="h-4 w-2/3 animate-pulse rounded bg-ui-surface-subtle" />
+                          <div className="h-3 w-1/3 animate-pulse rounded bg-ui-surface-subtle" />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : activeBookRecipes.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 text-neutral-400">
-                    <span className="mb-3 text-4xl">📖</span>
-                    <p className="text-sm">No recipes in this book yet</p>
-                    <p className="mt-1 text-xs">Assign recipes to this book from the recipe view</p>
+                  <div className="border-y border-ui-border py-12 text-center">
+                    <BookOpen className="mx-auto h-7 w-7 text-ui-accent" aria-hidden="true" />
+                    <p className="mt-3 text-sm font-semibold text-ui-text">
+                      No recipes in this book yet
+                    </p>
+                    <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-ui-muted">
+                      Add a recipe here or assign an existing recipe from its Library information.
+                    </p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {activeBookRecipes.map((recipe) => (
-                      <article
+                      <RecipeLibraryCard
                         key={recipe.id}
-                        className="group flex flex-col rounded-2xl border border-[#800020]/10 bg-white/80 p-0 text-left shadow-[0_14px_42px_rgba(60,43,25,0.08)] ring-1 ring-white/70 backdrop-blur transition-all hover:-translate-y-0.5 hover:border-[#800020]/25 hover:shadow-[0_22px_55px_rgba(60,43,25,0.14)]"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => selectRecipe(recipe.id)}
-                          className="flex flex-1 flex-col text-left"
-                        >
-                          <div className="flex h-36 items-center justify-center rounded-t-2xl bg-gradient-to-br from-[#800020]/10 via-[#f6f2eb] to-white">
-                            {recipe.imageUrl ? (
-                              <img src={recipe.imageUrl} alt={recipe.title} className="h-full w-full rounded-t-2xl object-cover" />
-                            ) : (
-                              <ChefHat className="h-10 w-10 text-[#800020]/45" />
-                            )}
-                          </div>
-                          <div className="flex flex-1 flex-col p-4 pb-3">
-                            <h3 className="font-semibold text-neutral-800 group-hover:text-[#521224]">{recipe.title}</h3>
-                            {recipe.cuisine && (
-                              <span className="mt-1 w-fit rounded-full bg-[#800020]/5 px-2 py-0.5 text-xs font-medium text-[#800020]">{recipe.cuisine}</span>
-                            )}
-                          </div>
-                        </button>
-                        {onCookRecipe && (
-                          <div className="px-4 pb-4">
-                            <button
-                              type="button"
-                              onClick={() => onCookRecipe(recipe.id)}
-                              className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-[#17131f] px-4 text-sm font-semibold text-white transition hover:bg-[#800020]"
-                            >
-                              <ChefHat className="h-4 w-4" />
-                              Cook with me
-                            </button>
-                          </div>
-                        )}
-                      </article>
+                        recipe={recipe}
+                        onSelect={() => selectRecipe(recipe.id)}
+                        onCook={onCookRecipe ? () => onCookRecipe(recipe.id) : undefined}
+                      />
                     ))}
                   </div>
                 )}
 
-                {/* Cooking principles — tips and guiding rules for this
-                    book. The server scopes to book membership, so any
-                    user who can see this book can read the tips; only
-                    members with edit rights can add them. */}
-                {activeBookId != null && (
-                  <div className="mt-10 rounded-2xl border border-[#800020]/10 bg-white/80 p-5 shadow-[0_14px_42px_rgba(60,43,25,0.08)] ring-1 ring-white/70">
-                    <CookingPrinciples
-                      bookId={activeBookId}
-                      canEdit={true}
-                      isOwner={true}
-                    />
+                <section className="mt-10 border-t border-ui-border pt-7">
+                  <div className="mb-4">
+                    <h3 className="text-base font-semibold text-ui-text">
+                      Cooking principles
+                    </h3>
+                    <p className="mt-1 text-sm text-ui-muted">
+                      Shared cues and habits that apply across this book.
+                    </p>
                   </div>
-                )}
+                  <CookingPrinciples
+                    bookId={activeBookId}
+                    canEdit={true}
+                    isOwner={true}
+                  />
+                </section>
               </>
             );
           })() : (
             <>
-              {/* Header */}
-              <div className="mb-6 flex items-center justify-between">
-                <div>
-                  <h2 className="app-editorial-title text-4xl leading-none text-[#1A1A1A]">
-                    Your Recipes
-                  </h2>
-                  <p className="mt-1 text-sm text-neutral-500">
-                    {recipes.length} recipe{recipes.length !== 1 ? "s" : ""} in your collection
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {recipes.length > 0 && (
-                    <DropdownMenu.Root>
-                      <DropdownMenu.Trigger>
-                        <Button variant="soft"  size="2">
-                          <Shuffle className="h-4 w-4" />
-                          Surprise me
-                        </Button>
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Content>
-                        <DropdownMenu.Item
+              <header className="mb-7 border-b border-ui-border pb-5">
+                <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                  <div className="min-w-0">
+                    <h2 className="app-editorial-title text-3xl leading-none text-ui-text sm:text-4xl">
+                      Your Recipes
+                    </h2>
+                    <p className="mt-1.5 text-sm text-ui-muted">
+                      {recipes.length} recipe{recipes.length === 1 ? "" : "s"} in your collection
+                    </p>
+                    {onShowStartOptions && recipes.every((recipe) => recipe.status === "draft") && (
+                      <button
+                        type="button"
+                        onClick={onShowStartOptions}
+                        className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-ui-accent transition-colors duration-150 hover:text-ui-text"
+                      >
+                        Show start options
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
+                    <Menu.Root>
+                      <Menu.Trigger>
+                        <button
+                          type="button"
+                          data-comfort-hide
+                          className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-ui-border-strong bg-ui-surface-raised px-3 text-sm font-semibold text-ui-text transition-colors duration-150 hover:bg-ui-surface-subtle"
+                        >
+                          <Shuffle className="h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
+                          <span className="sm:hidden">Surprise</span>
+                          <span className="hidden sm:inline">Surprise me</span>
+                        </button>
+                      </Menu.Trigger>
+                      <Menu.Content>
+                        <Menu.Item
                           onClick={() => {
                             const random = recipes[Math.floor(Math.random() * recipes.length)];
                             selectRecipe(random.id);
@@ -1025,8 +1480,8 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
                         >
                           <Shuffle className="h-4 w-4" />
                           Just surprise me
-                        </DropdownMenu.Item>
-                        <DropdownMenu.Item
+                        </Menu.Item>
+                        <Menu.Item
                           onClick={() => {
                             setSurpriseByQuery("");
                             setSurpriseByOpen(true);
@@ -1034,145 +1489,104 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
                         >
                           <Target className="h-4 w-4" />
                           Surprise me by…
-                        </DropdownMenu.Item>
-                      </DropdownMenu.Content>
-                    </DropdownMenu.Root>
-                  )}
-                  <Button
-                    variant="solid"
-                    size="2"
-                    onClick={() => {
-                      onOpenSidebar();
-                      window.dispatchEvent(new CustomEvent("mychelin:create-recipe"));
-                    }}
-                    className="md:hidden"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    New
-                  </Button>
+                        </Menu.Item>
+                      </Menu.Content>
+                    </Menu.Root>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenSidebar();
+                        window.dispatchEvent(new CustomEvent("mychelin:create-recipe"));
+                      }}
+                      className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover md:hidden"
+                    >
+                      <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="truncate">Add recipe</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </header>
 
-              {/* Book folders */}
               {books.length > 0 && (
-                <div className="mb-6">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-[#6b6b6b]">
-                      <BookOpen className="h-4 w-4 text-[#800020]" />
+                <section className="mb-8">
+                  <div className="mb-3 flex items-center justify-between gap-3 border-b border-ui-border pb-2">
+                    <h3 className="flex min-w-0 items-center gap-2 text-xs font-semibold text-ui-muted">
+                      <BookOpen className="h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
                       Books
                     </h3>
                     <button
+                      type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent("mychelin:create-book"))}
-                      className="text-xs font-medium text-[#800020] hover:text-[#800020]"
+                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-ui-accent transition-colors duration-150 hover:bg-ui-accent-muted"
                     >
-                      + Create Book
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      Create book
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    {books.map((book) => {
-                      const bgMap: Record<string, string> = {
-                        amber: "from-[#800020]/5 to-[#800020]/10",
-                        rose: "from-[#800020]/10 to-[#f6f2eb]",
-                        emerald: "from-[#800020]/10 to-[#f6f2eb]",
-                        sky: "from-[#800020]/10 to-[#f6f2eb]",
-                        violet: "from-[#800020]/10 to-[#f6f2eb]",
-                        slate: "from-[#800020]/10 to-[#f6f2eb]",
-                      };
-                      const bgClass = bgMap[book.coverColor] || "from-[#800020]/5 to-[#800020]/10";
-                      return (
-                        <div
-                          key={book.id}
-                          className="group relative flex flex-col items-center gap-2 rounded-2xl border border-[#800020]/10 bg-gradient-to-br p-4 shadow-[0_12px_32px_rgba(60,43,25,0.07)] ring-1 ring-white/70 text-center transition-all hover:border-[#800020]/30 hover:shadow-md cursor-pointer"
-                          style={{ backgroundImage: `linear-gradient(to bottom right, var(--tw-gradient-stops))` }}
-                          onClick={() => handleOpenBook(book.id)}
-                        >
-
-                          <div className={`flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br ${bgClass} text-2xl`}>
-                            {book.coverEmoji}
-                          </div>
-                          <span className="text-sm font-semibold text-neutral-800 group-hover:text-[#521224] truncate w-full">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {books.map((book) => (
+                      <button
+                        key={book.id}
+                        type="button"
+                        onClick={() => handleOpenBook(book.id)}
+                        className="group flex min-w-0 items-center gap-3 rounded-lg border border-ui-border bg-ui-surface-raised p-3 text-left transition-[border-color,background-color] duration-150 hover:border-ui-border-strong hover:bg-ui-surface-subtle"
+                      >
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ui-surface-subtle text-xl" aria-hidden="true">
+                          {book.coverEmoji}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-ui-text group-hover:text-ui-accent">
                             {book.title}
                           </span>
-                          <span className="text-[10px] text-neutral-400">
-                            {book.recipeCount} recipe{book.recipeCount !== 1 ? "s" : ""}
+                          <span className="mt-0.5 block text-xs text-ui-muted">
+                            {book.recipeCount} recipe{book.recipeCount === 1 ? "" : "s"}
                           </span>
-                        </div>
-                      );
-                    })}
-                    {/* Create book card */}
-                    <button
-                      onClick={() => window.dispatchEvent(new CustomEvent("mychelin:create-book"))}
-                      className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#800020]/15 bg-white/50 p-4 text-center transition-all hover:border-[#800020]/30 hover:bg-[#800020]/5"
-                    >
-                      <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#800020]/5 text-2xl text-[#800020]/45">
-                        +
-                      </div>
-                      <span className="text-sm font-medium text-neutral-400">New Book</span>
-                    </button>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" />
+                      </button>
+                    ))}
                   </div>
-                </div>
+                </section>
               )}
 
-              {/* All recipes card grid */}
-              <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-[#6b6b6b]">
-                <ChefHat className="h-4 w-4 text-[#800020]" />
-                All Recipes
-              </h3>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {recipes.map((recipe) => (
-                  <article
-                    key={recipe.id}
-                    className="group flex flex-col rounded-2xl border border-[#800020]/10 bg-white/80 p-0 text-left shadow-[0_14px_42px_rgba(60,43,25,0.08)] ring-1 ring-white/70 backdrop-blur transition-all hover:-translate-y-0.5 hover:border-[#800020]/25 hover:shadow-[0_22px_55px_rgba(60,43,25,0.14)]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => selectRecipe(recipe.id)}
-                      className="flex flex-1 flex-col text-left"
-                    >
-                      <div className="flex h-36 items-center justify-center rounded-t-2xl bg-gradient-to-br from-[#800020]/10 via-[#f6f2eb] to-white">
-                        {recipe.imageUrl ? (
-                          <img src={recipe.imageUrl} alt={recipe.title} className="h-full w-full rounded-t-2xl object-cover" />
-                        ) : (
-                          <ChefHat className="h-10 w-10 text-[#800020]/45" />
-                        )}
-                      </div>
-                      <div className="flex flex-1 flex-col p-4 pb-3">
-                        <h3 className="font-semibold text-neutral-800 group-hover:text-[#521224]">{recipe.title}</h3>
-                        {recipe.cuisine && (
-                          <span className="mt-1 w-fit rounded-full bg-[#800020]/5 px-2 py-0.5 text-xs font-medium text-[#800020]">{recipe.cuisine}</span>
-                        )}
-                        {recipe.description && (
-                          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-neutral-500">{recipe.description}</p>
-                        )}
-                        {(recipe.prepTime || recipe.cookTime) && (
-                          <div className="mt-auto flex gap-3 pt-3 text-[11px] text-neutral-400">
-                            {recipe.prepTime && <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" />{recipe.prepTime}m prep</span>}
-                            {recipe.cookTime && <span className="inline-flex items-center gap-1"><Utensils className="h-3 w-3" />{recipe.cookTime}m cook</span>}
-                          </div>
-                        )}
-                      </div>
-                    </button>
-                    {onCookRecipe && recipe.status !== "draft" && (
-                      <div className="px-4 pb-4">
-                        <button
-                          type="button"
-                          onClick={() => onCookRecipe(recipe.id)}
-                          className="flex min-h-10 w-full items-center justify-center gap-2 rounded-full bg-[#17131f] px-4 text-sm font-semibold text-white transition hover:bg-[#800020]"
-                        >
-                          <ChefHat className="h-4 w-4" />
-                          Cook with me
-                        </button>
-                      </div>
-                    )}
-                  </article>
-                ))}
-              </div>
+              {inHousehold && (
+                <section className="mb-8">
+                  <HouseholdSharedRecipes onCookRecipe={onCookRecipe} />
+                </section>
+              )}
+
+              <section>
+                <div className="mb-3 flex items-center justify-between gap-3 border-b border-ui-border pb-2">
+                  <h3 className="flex min-w-0 items-center gap-2 text-xs font-semibold text-ui-muted">
+                    <ChefHat className="h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
+                    All recipes
+                  </h3>
+                  <span className="shrink-0 text-xs font-medium text-ui-muted">
+                    {recipes.length} total
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {recipes.map((recipe) => (
+                    <RecipeLibraryCard
+                      key={recipe.id}
+                      recipe={recipe}
+                      onSelect={() => selectRecipe(recipe.id)}
+                      bookTitles={bookTitlesForRecipe(books, recipe.id)}
+                      onCook={
+                        onCookRecipe && recipe.status !== "draft"
+                          ? () => onCookRecipe(recipe.id)
+                          : undefined
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
             </>
           )}
         </div>
         {createBookModalEl}
-      {shareModalEl}
-      {surpriseByModal}
+        {shareModalEl}
+        {surpriseByModal}
       </div>
     );
   }
@@ -1183,7 +1597,9 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
     savingCuisine ||
     savingPrepTime ||
     savingCookTime ||
-    savingYield;
+    savingYield ||
+    pendingStepSaves > 0 ||
+    pendingIngredientSaves > 0;
 
   // Progressive disclosure — badges show how many fields in each collapsed
   // tier have content. Helps users see at a glance that there's data tucked
@@ -1213,32 +1629,8 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
     selectedRecipe.nostalgiaRating,
   ].filter((v) => v !== null && v !== undefined && v !== "").length;
 
-  const handleSaveNow = async () => {
-    // Blur whatever is currently focused, then explicitly flush every
-    // editable detail field. This catches controls such as comboboxes where
-    // selection does not behave like a plain input blur.
-    const active = document.activeElement as HTMLElement | null;
-    if (active && typeof active.blur === "function") active.blur();
-
-    await Promise.all([
-      handleBlur("title"),
-      handleBlur("description"),
-      handleBlur("cuisine"),
-      handleBlur("prepTime"),
-      handleBlur("cookTime"),
-      handleBlur("yield"),
-    ]);
-    addToast("Changes saved", "success");
-  };
-
-  const handleSaveAndLock = async () => {
-    await handleSaveNow();
-    setRecipeEditMode(false);
-  };
-
-
   return (
-    <div className="relative flex-1 overflow-y-auto bg-surface">
+    <div className="relative flex-1 overflow-y-auto bg-ui-bg">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-4 md:gap-7 md:py-6">
         {/* ─── Core tier — always visible ──────────────── */}
 
@@ -1259,11 +1651,11 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
             />
           }
           subtitle={
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/75">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ui-night-text">
               {recipeEditMode ? (
-                <span className="rounded-full bg-[#f7c86a]/95 px-2.5 py-1 font-semibold text-[#17131f]">Editing</span>
+                <span className="text-sm font-semibold text-ui-action">Editing</span>
               ) : (
-                <span className="rounded-full bg-black/35 px-2.5 py-1 font-semibold text-white">Reading mode</span>
+                <span className="text-sm font-semibold text-ui-action-text">Reading mode</span>
               )}
               {selectedRecipe.cuisine && <span>{selectedRecipe.cuisine}</span>}
               {(selectedRecipe.prepTime || selectedRecipe.cookTime) && (
@@ -1273,19 +1665,32 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
           }
           actions={
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <RecipeFlagControls
+                flags={selectedRecipe.recipeFlags ?? []}
+                savingFlag={savingRecipeFlag}
+                onToggle={handleToggleRecipeFlag}
+              />
               {recipeEditMode && (
                 <RecipeSaveStatus
                   isSaving={anyFieldSaving}
                   updatedAt={selectedRecipe.updatedAt}
-                  onSaveNow={handleSaveNow}
                   compact
                 />
               )}
+              <button
+                type="button"
+                onClick={() => setShowShareModal({ type: "recipe", id: selectedRecipe.id, name: selectedRecipe.title })}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
+                aria-label="Share recipe"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Share
+              </button>
               {recipeEditMode ? (
                 <button
                   type="button"
                   onClick={handleSaveAndLock}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-semibold text-[#17131f] shadow-sm transition hover:bg-[#fff7e8]"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
                 >
                   <Check className="h-3.5 w-3.5" />
                   Save and lock
@@ -1294,7 +1699,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
                 <button
                   type="button"
                   onClick={() => setRecipeEditMode(true)}
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-semibold text-[#17131f] shadow-sm transition hover:bg-[#fff7e8]"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
                 >
                   <PencilLine className="h-3.5 w-3.5" />
                   Edit
@@ -1306,10 +1711,14 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
             id: String(p.id),
             url: p.blobUrl,
             sortOrder: p.sortOrder ?? 0,
+            source: p.source,
+            sourcePhotoId: p.sourcePhotoId,
           }))}
           coverUrl={selectedRecipe.imageUrl}
           onUpload={handlePhotoUpload}
           onRemove={handlePhotoRemove}
+          onBeautify={handlePhotoBeautify}
+          beautifyingId={beautifyingPhotoId}
           readOnly={!recipeEditMode}
           onSetCover={async (photoUrl) => {
             if (!selectedRecipe) return;
@@ -1343,80 +1752,75 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
           />
         )}
 
-        {/* Empty-state CTAs — fast ways to populate a fresh recipe.
-            Compact pill-buttons on mobile so they don't eat half
-            the viewport when the keyboard is up. Hidden once the
-            recipe has ingredients or instructions. */}
-        {(selectedRecipe.ingredients?.length ?? 0) === 0 &&
+        {/* Empty-state CTAs keep the three creation routes one tap away. */}
+        {!selectedRecipeLoading &&
+          (selectedRecipe.ingredients?.length ?? 0) === 0 &&
           (selectedRecipe.instructions?.length ?? 0) === 0 && (
             <div className="flex flex-col gap-2 sm:grid sm:grid-cols-3 sm:gap-3">
-              {/* Capture from conversation */}
               <button
-                onClick={() => setShowCaptureModal(true)}
-                className="group flex w-full items-center gap-3 rounded-xl border border-[#800020]/15 bg-gradient-to-br from-[#800020]/5 to-white px-3 py-2.5 text-left shadow-sm transition-all hover:border-[#800020]/30 hover:shadow-md sm:flex-col sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
+                type="button"
+                onClick={() => setShowScratchpadModal(true)}
+                className="group flex w-full items-center gap-3 rounded-xl border border-ui-border bg-ui-surface-raised px-3 py-2.5 text-left transition-[border-color,box-shadow] hover:border-ui-border-strong hover:shadow-md sm:flex-col sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
               >
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-[#800020]/10 text-[#800020] transition-transform group-hover:scale-110 sm:h-10 sm:w-10 sm:rounded-xl">
-                  <Mic2 className="h-4 w-4 sm:h-5 sm:w-5" />
-                </div>
-                <div className="flex flex-1 items-center gap-2 min-w-0 sm:flex-col sm:items-start sm:gap-0">
-                  <h3 className="text-sm font-semibold text-[#241017]">
-                    Live conversation capture
-                  </h3>
-                  <span className="rounded-full bg-[#800020]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#521224]">
-                    AI
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ui-accent-muted text-ui-accent sm:h-10 sm:w-10 sm:rounded-xl">
+                  <PencilLine className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2 sm:block">
+                    <span className="text-sm font-semibold text-ui-text">Write or paste recipe</span>
+                    <span className="text-xs text-ui-muted sm:ml-0 sm:mt-2 sm:block">
+                      Local
+                    </span>
                   </span>
-                  <p className="mt-0.5 hidden text-xs text-neutral-600 leading-relaxed sm:block">
-                    Talk with a parent or grandparent while Mychelin translates the gist and suggests follow-up questions.
-                  </p>
-                </div>
+                  <span className="mt-0.5 hidden text-xs leading-relaxed text-ui-muted sm:block">
+                    Type naturally, paste OCR text, or drop in rough notes.
+                  </span>
+                </span>
               </button>
 
-              {/* Import from URL */}
               <button
+                type="button"
                 onClick={() => {
                   setPasteMode("url");
                   setShowPasteModal(true);
                 }}
-                className="group flex w-full items-center gap-3 rounded-xl border border-[#800020]/15 bg-gradient-to-br from-[#800020]/5 to-white px-3 py-2.5 text-left shadow-sm transition-all hover:border-[#800020]/30 hover:shadow-md sm:flex-col sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
+                className="group flex w-full items-center gap-3 rounded-xl border border-ui-border bg-ui-surface-raised px-3 py-2.5 text-left transition-[border-color,box-shadow] hover:border-ui-border-strong hover:shadow-md sm:flex-col sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
               >
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-[#800020]/10 text-[#800020] transition-transform group-hover:scale-110 sm:h-10 sm:w-10 sm:rounded-xl">
-                  <Link2 className="h-4 w-4 sm:h-5 sm:w-5" />
-                </div>
-                <div className="flex flex-1 items-center gap-2 min-w-0 sm:flex-col sm:items-start sm:gap-0">
-                  <h3 className="text-sm font-semibold text-[#241017]">
-                    Import from URL
-                  </h3>
-                  <span className="rounded-full bg-[#800020]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#521224]">
-                    AI
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ui-accent-muted text-ui-accent sm:h-10 sm:w-10 sm:rounded-xl">
+                  <Link2 className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2 sm:block">
+                    <span className="text-sm font-semibold text-ui-text">Import from link</span>
+                    <span className="text-xs text-ui-muted sm:ml-0 sm:mt-2 sm:block">
+                      AI
+                    </span>
                   </span>
-                  <p className="mt-0.5 hidden text-xs text-neutral-600 leading-relaxed sm:block">
-                    Paste a recipe page link and we&apos;ll pull out the ingredients and steps.
-                  </p>
-                </div>
+                  <span className="mt-0.5 hidden text-xs leading-relaxed text-ui-muted sm:block">
+                    Paste a recipe page, blog post, or video URL.
+                  </span>
+                </span>
               </button>
 
-              {/* Paste from anywhere */}
               <button
-                onClick={() => {
-                  setPasteMode("paste");
-                  setShowPasteModal(true);
-                }}
-                className="group flex w-full items-center gap-3 rounded-xl border border-[#800020]/15 bg-gradient-to-br from-[#800020]/5 to-white px-3 py-2.5 text-left shadow-sm transition-all hover:border-[#800020]/30 hover:shadow-md sm:flex-col sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
+                type="button"
+                onClick={() => setShowCaptureModal(true)}
+                className="group flex w-full items-center gap-3 rounded-xl border border-ui-border bg-ui-surface-raised px-3 py-2.5 text-left transition-[border-color,box-shadow] hover:border-ui-border-strong hover:shadow-md sm:flex-col sm:items-start sm:gap-3 sm:rounded-2xl sm:p-4"
               >
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-[#800020]/10 text-[#800020] transition-transform group-hover:scale-110 sm:h-10 sm:w-10 sm:rounded-xl">
-                  <ClipboardPaste className="h-4 w-4 sm:h-5 sm:w-5" />
-                </div>
-                <div className="flex flex-1 items-center gap-2 min-w-0 sm:flex-col sm:items-start sm:gap-0">
-                  <h3 className="text-sm font-semibold text-[#241017]">
-                    Paste text
-                  </h3>
-                  <span className="rounded-full bg-[#800020]/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#521224]">
-                    AI
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ui-accent-muted text-ui-accent sm:h-10 sm:w-10 sm:rounded-xl">
+                  <Mic2 className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2 sm:block">
+                    <span className="text-sm font-semibold text-ui-text">Live conversation</span>
+                    <span className="text-xs text-ui-muted sm:ml-0 sm:mt-2 sm:block">
+                      AI
+                    </span>
                   </span>
-                  <p className="mt-0.5 hidden text-xs text-neutral-600 leading-relaxed sm:block">
-                    Use notes from a message, cookbook OCR, or a family call.
-                  </p>
-                </div>
+                  <span className="mt-0.5 hidden text-xs leading-relaxed text-ui-muted sm:block">
+                    Record a family recipe while Mychelin helps you ask follow-up questions.
+                  </span>
+                </span>
               </button>
             </div>
           )}
@@ -1431,7 +1835,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
 
         {/* Source URL attribution */}
         {selectedRecipe.sourceUrl && (
-          <div className="flex items-center gap-1.5 rounded-lg border border-[#800020]/15 bg-[#800020]/5 px-3 py-2 text-sm text-[#521224]">
+          <div className="flex items-center gap-1.5 text-sm text-ui-text">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
@@ -1441,10 +1845,34 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
               href={selectedRecipe.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium underline underline-offset-2 hover:text-[#241017]"
+              className="font-medium underline underline-offset-2 hover:text-ui-text"
             >
               {(() => { try { return new URL(selectedRecipe.sourceUrl).hostname.replace(/^www\./, ""); } catch { return selectedRecipe.sourceUrl; } })()}
             </a>
+          </div>
+        )}
+
+        {/* Recipe / Cooking Card view toggle (kill switch: COOKING_CARD_ENABLED) */}
+        {COOKING_CARD_ENABLED && !recipeEditMode && (
+          <div className="flex justify-center">
+            <div className="inline-flex rounded-lg bg-ui-surface-subtle p-1" role="tablist" aria-label="Recipe view mode">
+              {(["recipe", "card"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === mode}
+                  onClick={() => setViewMode(mode)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize transition-colors ${
+                    viewMode === mode
+                      ? "bg-ui-action text-ui-action-text shadow-sm"
+                      : "text-ui-muted hover:text-ui-text"
+                  }`}
+                >
+                  {mode === "recipe" ? "Recipe" : "Card"}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -1454,27 +1882,104 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
           onScaleChange={setIngredientScale}
         />
 
-        {/* Ingredients */}
-        <IngredientList
-          ingredients={selectedRecipe.ingredients ?? []}
-          recipeId={selectedRecipe.id}
-          onAdd={addIngredient}
-          onUpdate={updateIngredient}
-          onDelete={deleteIngredient}
-          scale={ingredientScale}
-          readOnly={!recipeEditMode}
-        />
+        {babyFit && (viewMode !== "card" || recipeEditMode) && <BabyFitNote fit={babyFit} />}
+        {babyVersion && babyVersion.version.mode !== "fits" && babyFit && (viewMode !== "card" || recipeEditMode) && (
+          <div className="space-y-3">
+            <Button variant="quiet" className="min-h-11" aria-expanded={showBabyVersion} onClick={() => setShowBabyVersion((open) => !open)}>
+              {showBabyVersion ? "Hide baby version" : "Show baby version"}
+            </Button>
+            {showBabyVersion && <BabyVersionPanel version={babyVersion.version} ageMonths={babyVersion.ageMonths} />}
+          </div>
+        )}
 
-        {/* Steps */}
-        <RecipeSteps
-          instructions={selectedRecipe.instructions ?? []}
-          recipeId={selectedRecipe.id}
-          onAdd={addInstruction}
-          onUpdate={updateInstruction}
-          onDelete={deleteInstruction}
-          ingredients={selectedRecipe.ingredients ?? []}
-          readOnly={!recipeEditMode}
-        />
+        {COOKING_CARD_ENABLED && viewMode === "card" && !recipeEditMode ? (
+          <CookingCard
+            recipe={selectedRecipe}
+            scale={ingredientScale}
+            onStartCooking={() => setShowCookWithMe(true)}
+          />
+        ) : (
+          <>
+            {/* Ingredients */}
+            <IngredientList
+              ingredients={selectedRecipe.ingredients ?? []}
+              recipeId={selectedRecipe.id}
+              onAdd={addIngredient}
+              onUpdate={updateIngredient}
+              onDelete={deleteIngredient}
+              scale={ingredientScale}
+              readOnly={!recipeEditMode}
+              loading={selectedRecipeLoading}
+              onPendingSavesChange={setPendingIngredientSaves}
+            />
+
+            {/* Steps */}
+            <RecipeSteps
+              instructions={selectedRecipe.instructions ?? []}
+              recipeId={selectedRecipe.id}
+              onAdd={addInstruction}
+              onUpdate={updateInstruction}
+              onDelete={deleteInstruction}
+              ingredients={selectedRecipe.ingredients ?? []}
+              readOnly={!recipeEditMode}
+              loading={selectedRecipeLoading}
+              onPendingSavesChange={setPendingStepSaves}
+            />
+          </>
+        )}
+
+        {/* Attempts & versions — the improvement loop sits directly after
+            the core recipe so the next cook is one glance away. */}
+        <div className="space-y-3">
+          <div className="space-y-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-ui-text">
+                Attempts & versions
+              </h2>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:shrink-0 sm:items-center sm:justify-end">
+              <button
+                onClick={() => setShowCookWithMe(true)}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-ui-action px-3 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-accent"
+              >
+                <ChefHat className="h-3.5 w-3.5" />
+                Cook with me
+              </button>
+              <button
+                onClick={() => setShowCookAlong(true)}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-ui-border-strong bg-ui-surface-raised px-3 text-xs font-semibold text-ui-accent transition-colors hover:bg-ui-accent-muted"
+              >
+                <PencilLine className="h-3.5 w-3.5" />
+                Log cook
+              </button>
+            </div>
+          </div>
+
+          <AttemptHistory
+            recipeId={selectedRecipe.id}
+            refreshKey={versionTimelineKey}
+            onNextTrySaved={() => {
+              void loadNextTry();
+              addToast("Next try saved", "success");
+            }}
+            onPromoted={() => {
+              setVersionTimelineKey((k) => k + 1);
+              qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
+              qc.invalidateQueries({ queryKey: ["recipes"] });
+              addToast("Attempt promoted to version", "success");
+              promptVersionFeedback();
+            }}
+          />
+
+          <VersionTimeline
+            key={versionTimelineKey}
+            recipeId={selectedRecipe.id}
+            onCompare={(baseId, compareId) =>
+              setCompareVersions({ base: baseId, compare: compareId })
+            }
+            onVersionSelect={(version) => setViewingVersion(version)}
+          />
+        </div>
 
         {/* ─── Library info tier — collapsed by default ───── */}
         <CollapsibleSection
@@ -1501,6 +2006,9 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
               savingCookTime={savingCookTime}
               savingYield={savingYield}
             />
+            {selectedRecipe && (
+              <DishTypeEditor recipeId={selectedRecipe.id} editable={recipeEditMode} />
+            )}
             <BookSelector
               currentBookId={selectedRecipe.bookId ?? null}
               onSave={handleBookChange}
@@ -1550,63 +2058,8 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
           </div>
         </CollapsibleSection>
 
-        {/* Version History */}
-        <div className="space-y-3">
-          <div className="rounded-2xl border border-neutral-200 bg-white/85 p-3 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-4">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-500">
-                Refinement
-              </p>
-              <h2 className="text-base font-semibold text-neutral-900">
-                Attempts & versions
-              </h2>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:shrink-0 sm:items-center sm:justify-end">
-              <button
-                onClick={() => setShowCookWithMe(true)}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#17131f] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#800020]"
-              >
-                <ChefHat className="h-3.5 w-3.5" />
-                Cook with me
-              </button>
-              <button
-                onClick={() => setShowCookAlong(true)}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#800020]/15 bg-[#800020]/10 px-3 text-xs font-semibold text-[#800020] transition-colors hover:bg-[#800020]/15"
-              >
-                <PencilLine className="h-3.5 w-3.5" />
-                Log cook
-              </button>
-            </div>
-          </div>
-
-          <AttemptHistory
-            recipeId={selectedRecipe.id}
-            refreshKey={versionTimelineKey}
-            onNextTrySaved={() => {
-              void loadNextTry();
-              addToast("Next try saved", "success");
-            }}
-            onPromoted={() => {
-              setVersionTimelineKey((k) => k + 1);
-              qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
-              qc.invalidateQueries({ queryKey: ["recipes"] });
-              addToast("Attempt promoted to version", "success");
-              promptVersionFeedback();
-            }}
-          />
-
-          <VersionTimeline
-            key={versionTimelineKey}
-            recipeId={selectedRecipe.id}
-            onCompare={(baseId, compareId) =>
-              setCompareVersions({ base: baseId, compare: compareId })
-            }
-            onVersionSelect={(version) => setViewingVersion(version)}
-          />
-        </div>
-
         {/* Share + Delete */}
-        <div className="border-t border-neutral-200 pt-6 pb-20 md:pb-6 space-y-3">
+        <div className="border-t border-ui-border pt-6 pb-20 md:pb-6 space-y-3">
           {/* Fork button — shown when current user is not the owner */}
           {user && selectedRecipe.userId !== user.id && (
             <RecipeForkButton
@@ -1620,7 +2073,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
           )}
           <button
             onClick={() => setShowShareModal({ type: "recipe", id: selectedRecipe.id, name: selectedRecipe.title })}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm font-medium text-neutral-700 transition-colors hover:border-[#800020]/30 hover:bg-[#800020]/5"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm font-medium text-ui-text transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="18" cy="5" r="3" />
@@ -1631,9 +2084,19 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
             </svg>
             Share Recipe
           </button>
+          {HOUSEHOLDS_ENABLED && user && selectedRecipe.userId === user.id && (
+            <button
+              onClick={() => void toggleHouseholdShare()}
+              disabled={shareHouseholdBusy}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm font-medium text-ui-text transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted disabled:opacity-50"
+            >
+              <Users className="h-4 w-4" aria-hidden="true" />
+              {isHouseholdShared ? "Shared with household — tap to unshare" : "Share with household"}
+            </button>
+          )}
           <button
             onClick={handleDelete}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-100"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-danger-soft px-4 py-3 text-sm font-medium text-ui-danger transition-colors hover:bg-ui-danger-soft"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="3 6 5 6 21 6" />
@@ -1660,6 +2123,15 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
       {showCookWithMe && selectedRecipe && (
         <CookWithMeSession
           recipe={selectedRecipe}
+          nextTry={
+            nextTry
+              ? {
+                  notes: nextTry.notes,
+                  ingredientCount: nextTry.ingredients.length,
+                  stepCount: nextTry.instructions.length,
+                }
+              : null
+          }
           onClose={() => setShowCookWithMe(false)}
           onComplete={() => {
             setVersionTimelineKey((k) => k + 1);
@@ -1672,6 +2144,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
       {showCookAlong && selectedRecipe && (
         <CookAlongCapture
           recipeId={selectedRecipe.id}
+          recipeTitle={selectedRecipe.title}
           onClose={() => setShowCookAlong(false)}
           onComplete={(mode) => {
             setVersionTimelineKey((k) => k + 1);
@@ -1728,8 +2201,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
         />
       )}
 
-      {/* Paste-recipe modal — paste text from anywhere, AI extracts
-          and PATCHes the current recipe. */}
+      {/* Link/text import modal — fetches a URL or extracts copied text, then PATCHes the current recipe. */}
       {showPasteModal && selectedRecipe && (
         <PasteRecipeModal
           recipeId={selectedRecipe.id}
@@ -1738,8 +2210,17 @@ export function RecipeView({ onOpenSidebar, onCookRecipe }: RecipeViewProps) {
           onRecipeUpdated={() => {
             qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
             qc.invalidateQueries({ queryKey: ["recipes"] });
-            addToast(pasteMode === "url" ? "Recipe imported from URL!" : "Recipe extracted from pasted text!", "success");
+            addToast(pasteMode === "url" ? "Recipe imported from link!" : "Recipe extracted from pasted text!", "success");
           }}
+        />
+      )}
+
+      {showScratchpadModal && selectedRecipe && (
+        <ManualRecipeScratchpadModal
+          initialTitle={selectedRecipe.title === "Untitled recipe" ? "" : selectedRecipe.title}
+          saveLabel="Save to recipe"
+          onClose={() => setShowScratchpadModal(false)}
+          onCreateRecipe={handleScratchpadRecipeUpdate}
         />
       )}
 

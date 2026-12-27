@@ -1,13 +1,18 @@
 "use client";
 
-import { useState, useCallback, useMemo, useRef } from "react";
-import { Button } from "@radix-ui/themes";
-import { PlusIcon } from "@radix-ui/react-icons";
-import { ClipboardList, Trash2 } from "lucide-react";
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import { Button } from "@/components/ui";
+import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { SaveIndicator } from "@/components/ui/SaveIndicator";
 import { IngredientTypeahead } from "@/components/ui/IngredientTypeahead";
 import type { Ingredient } from "@/db/schema";
 import { formatScaledQuantity } from "./ServingScaler";
+import {
+  createIngredientAutosave,
+  ingredientAutosaveValues,
+  type IngredientAutosaveField,
+  type IngredientAutosaveSnapshot,
+} from "@/lib/ingredient-autosave";
 
 const UNIT_OPTIONS = [
   "",
@@ -48,21 +53,25 @@ interface IngredientListProps {
   onUpdate: (
     recipeId: number,
     ingredientId: number,
-    data: Partial<Ingredient>
+    data: Partial<Ingredient>,
+    options?: { keepalive?: boolean }
   ) => Promise<void>;
   onDelete: (recipeId: number, ingredientId: number) => Promise<void>;
   scale?: number;
   readOnly?: boolean;
+  loading?: boolean;
+  /** Called with the number of ingredient saves pending (debounced or in flight). */
+  onPendingSavesChange?: (count: number) => void;
 }
 
 const fieldBase =
-  "rounded-lg border border-neutral-300 bg-neutral-50 px-2 py-1.5 text-sm outline-none transition focus:border-[#800020]/45 focus:ring-1 focus:ring-[#800020]/10 focus:bg-white placeholder:text-neutral-400";
+  "rounded-lg border border-ui-border-strong bg-ui-surface-subtle px-2 py-1.5 text-sm outline-none transition focus:border-ui-accent focus:ring-1 focus:ring-ui-focus-soft focus:bg-ui-surface-raised placeholder:text-ui-muted";
 const editNameFieldBase =
-  "h-11 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-3 text-[15px] font-medium text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-[#800020]/45 focus:ring-1 focus:ring-[#800020]/10 sm:h-10 sm:text-sm";
+  "h-11 w-full min-w-0 rounded-lg border border-ui-border bg-ui-surface-raised px-3 text-[15px] font-medium text-ui-text outline-none transition placeholder:text-ui-muted focus:border-ui-accent focus:ring-1 focus:ring-ui-focus-soft sm:h-10 sm:text-sm";
 const editAmountFieldBase =
-  "h-10 w-full rounded-lg border border-neutral-200 bg-white px-2.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-[#800020]/45 focus:ring-1 focus:ring-[#800020]/10";
+  "h-10 w-full rounded-lg border border-ui-border bg-ui-surface-raised px-2.5 text-sm text-ui-text outline-none transition placeholder:text-ui-muted focus:border-ui-accent focus:ring-1 focus:ring-ui-focus-soft";
 const editDetailFieldBase =
-  "h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-800 outline-none transition placeholder:text-neutral-400 focus:border-[#800020]/45 focus:ring-1 focus:ring-[#800020]/10";
+  "h-10 w-full rounded-lg border border-ui-border bg-ui-surface-raised px-3 text-sm text-ui-text outline-none transition placeholder:text-ui-muted focus:border-ui-accent focus:ring-1 focus:ring-ui-focus-soft";
 
 type IngredientDraft = {
   name: string;
@@ -135,11 +144,19 @@ function parseQuantityUnitToken(token: string): {
   return quantity !== null ? { quantity } : null;
 }
 
-function parseIngredientLine(rawLine: string): IngredientDraft | null {
-  let line = rawLine
-    .replace(/^\s*(?:[-*]|\d+[.)])\s+/, "")
+function stripIngredientListPrefix(rawLine: string): string {
+  return rawLine
+    .trimStart()
+    .replace(/^(?:[-*•‣◦▪▫‒–—])\s*/, "")
+    .replace(/^(?:\(?\d{1,3}\)?[.)])\s*/, "")
+    .replace(/^\d{1,3}\s*[-:]\s+/, "")
+    .replace(/^[A-Za-z][.)]\s+/, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function parseIngredientLine(rawLine: string): IngredientDraft | null {
+  let line = stripIngredientListPrefix(rawLine);
   if (!line) return null;
 
   let notes: string | undefined;
@@ -261,7 +278,7 @@ function formatReadOnlyIngredientAmount(ingredient: Ingredient, scale: number): 
   const hasQuantity = quantity !== null && quantity !== undefined && String(quantity) !== "";
   const unit = ingredient.unit
     ? displayUnit(ingredient.unit, ingredient.quantity ?? undefined)
-    : hasQuantity ? "units" : undefined;
+    : undefined;
 
   if (ingredient.approximate) {
     const quantityText = ingredient.quantityText?.trim();
@@ -297,6 +314,8 @@ export function IngredientList({
   onDelete,
   scale = 1,
   readOnly = false,
+  loading = false,
+  onPendingSavesChange,
 }: IngredientListProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [isBulkAdding, setIsBulkAdding] = useState(false);
@@ -310,6 +329,95 @@ export function IngredientList({
     quantityText: "",
   });
   const [savingId, setSavingId] = useState<number | null>(null);
+  // "<ingredientId>:<field>" of the focused input, so a debounced save +
+  // refetch never swaps that input out from under the user's typing.
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<IngredientAutosaveSnapshot>({
+    pending: 0,
+    hasUnsaved: false,
+    errorIds: [],
+  });
+  const onUpdateRef = useRef(onUpdate);
+  useEffect(() => {
+    onUpdateRef.current = onUpdate;
+  }, [onUpdate]);
+  // Ingredient field autosave: debounced + blur saves, one merged PATCH per
+  // ingredient, serialized per ingredient, flushed with keepalive on
+  // pagehide / hidden / unmount. See lib/ingredient-autosave.
+  const [autosave] = useState(() =>
+    createIngredientAutosave({
+      send: ({ recipeId: rid, ingredientId, patch, keepalive }) =>
+        onUpdateRef.current(rid, ingredientId, patch as Partial<Ingredient>, {
+          keepalive,
+        }),
+      onChange: setSaveState,
+    })
+  );
+
+  useEffect(() => {
+    onPendingSavesChange?.(saveState.pending);
+    return () => onPendingSavesChange?.(0);
+  }, [saveState.pending, onPendingSavesChange]);
+
+  useEffect(() => {
+    const flush = () => void autosave.flush();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [autosave]);
+
+  // Flush when switching recipes, leaving edit mode or unmounting.
+  useEffect(() => {
+    return () => {
+      void autosave.flush();
+    };
+  }, [autosave, recipeId, readOnly]);
+
+  // Warn before leaving only while an ingredient is unsaved or saving.
+  useEffect(() => {
+    if (!saveState.hasUnsaved) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      void autosave.flush();
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [saveState.hasUnsaved, autosave]);
+
+  const editField = useCallback(
+    (
+      ingredient: Ingredient,
+      field: IngredientAutosaveField,
+      value: string | number | null,
+      immediate: boolean
+    ) => {
+      autosave.track(ingredient.id, recipeId, ingredientAutosaveValues(ingredient));
+      if (immediate) void autosave.blur(ingredient.id, recipeId, field, value);
+      else autosave.edit(ingredient.id, recipeId, field, value);
+    },
+    [autosave, recipeId]
+  );
+
+  const fieldHandlers = (
+    ingredient: Ingredient,
+    field: IngredientAutosaveField,
+    normalize: (raw: string) => string | number | null
+  ) => ({
+    onFocus: () => setFocusedField(`${ingredient.id}:${field}`),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+      editField(ingredient, field, normalize(e.target.value), false),
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+      setFocusedField(null);
+      editField(ingredient, field, normalize(e.target.value), true);
+    },
+  });
   const addingRef = useRef(false);
   const formRef = useRef<HTMLDivElement>(null);
   const parsedBulkIngredients = useMemo(
@@ -370,26 +478,6 @@ export function IngredientList({
     }
   }, [bulkSaving, bulkText, onAdd, recipeId]);
 
-  const handleFieldBlur = useCallback(
-    async (
-      ingredient: Ingredient,
-      field: keyof Ingredient,
-      value: string | number | boolean | null
-    ) => {
-      const current = ingredient[field];
-      if (String(current ?? "") === String(value ?? "")) return;
-      setSavingId(ingredient.id);
-      try {
-        await onUpdate(recipeId, ingredient.id, {
-          [field]: value,
-        } as Partial<Ingredient>);
-      } finally {
-        setSavingId(null);
-      }
-    },
-    [onUpdate, recipeId]
-  );
-
   const toggleApproximate = useCallback(
     async (ingredient: Ingredient) => {
       const next = !ingredient.approximate;
@@ -405,33 +493,33 @@ export function IngredientList({
 
   if (readOnly) {
     return (
-      <section className="rounded-2xl border border-neutral-200 bg-white p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-neutral-800">Ingredients</h3>
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#800020]/10 px-1.5 text-xs font-medium text-[#800020]">
-              {ingredients.length}
-            </span>
-          </div>
+      <section>
+        <div className="mb-3">
+          <h3 className="text-sm font-semibold text-ui-text">Ingredients</h3>
         </div>
 
-        {ingredients.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-400">
+        {loading ? (
+          <div className="space-y-3" role="status" aria-label="Loading ingredients">
+            <div className="h-4 w-2/3 animate-pulse rounded bg-ui-surface-subtle" />
+            <div className="h-4 w-1/2 animate-pulse rounded bg-ui-surface-subtle" />
+          </div>
+        ) : ingredients.length === 0 ? (
+          <p className="text-sm text-ui-muted">
             No ingredients yet
           </p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-4">
             {ingredients.map((ing) => {
               const amount = formatReadOnlyIngredientAmount(ing, scale);
               return (
-                <li key={ing.id} className="flex items-start gap-3 rounded-xl border border-neutral-100 bg-neutral-50/60 px-3 py-2.5">
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#800020]/45" />
+                <li key={ing.id} className="flex items-start gap-3">
+                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-ui-accent" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                      <span className="font-medium text-neutral-800">{ing.name}</span>
-                      {amount && <span className="text-sm text-[#521224]">{amount}</span>}
+                      <span className="font-medium text-ui-text">{ing.name}</span>
+                      {amount && <span className="text-sm text-ui-text">{amount}</span>}
                     </div>
-                    {ing.notes && <p className="mt-0.5 text-xs text-neutral-500">{ing.notes}</p>}
+                    {ing.notes && <p className="mt-0.5 text-xs text-ui-muted">{ing.notes}</p>}
                   </div>
                 </li>
               );
@@ -443,13 +531,11 @@ export function IngredientList({
   }
 
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+    <section className="rounded-2xl border border-ui-border bg-ui-surface-raised p-5">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold text-neutral-800">Ingredients</h3>
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#800020]/10 px-1.5 text-xs font-medium text-[#800020]">
-            {ingredients.length}
-          </span>
+          <h3 className="text-sm font-semibold text-ui-text">Ingredients</h3>
+          <span className="text-sm text-ui-muted">· {ingredients.length}</span>
         </div>
         {!isBulkAdding && (
           <button
@@ -458,7 +544,7 @@ export function IngredientList({
               setIsAdding(false);
               setIsBulkAdding(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-600 transition hover:border-[#800020]/30 hover:text-[#800020]"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-ui-border bg-ui-surface-raised px-2.5 py-1 text-xs font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
           >
             <ClipboardList className="h-3.5 w-3.5" />
             Paste list
@@ -471,14 +557,19 @@ export function IngredientList({
           {ingredients.map((ing) => {
             const actionControls = (
               <>
-                <SaveIndicator isSaving={savingId === ing.id} />
+                <SaveIndicator
+                  isSaving={
+                    savingId === ing.id ||
+                    (autosave.isDirty(ing.id) && !saveState.errorIds.includes(ing.id))
+                  }
+                />
 
                 <button
                   type="button"
                   className={`flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border text-base font-semibold transition ${
                     ing.approximate
-                      ? "border-[#800020]/25 bg-[#800020]/10 text-[#800020]"
-                      : "border-neutral-200 bg-white text-neutral-500 hover:border-[#800020]/20 hover:text-[#800020]"
+                      ? "border-ui-border bg-ui-accent-muted text-ui-accent"
+                      : "border-ui-border bg-ui-surface-raised text-ui-muted hover:border-ui-border-strong hover:text-ui-accent"
                   }`}
                   onClick={() => toggleApproximate(ing)}
                   aria-label={
@@ -497,8 +588,11 @@ export function IngredientList({
 
                 <button
                   type="button"
-                  className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-red-100 bg-white text-red-600 transition hover:border-red-200 hover:bg-red-50"
-                  onClick={() => onDelete(recipeId, ing.id)}
+                  className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-ui-border bg-ui-surface-raised text-ui-danger transition hover:border-ui-border hover:bg-ui-danger-soft"
+                  onClick={() => {
+                    autosave.discard(ing.id);
+                    onDelete(recipeId, ing.id);
+                  }}
                   aria-label="Remove ingredient"
                   title="Remove ingredient"
                 >
@@ -510,34 +604,30 @@ export function IngredientList({
             const nameInput = (
               <input
                 defaultValue={ing.name}
-                onBlur={(e) =>
-                  handleFieldBlur(ing, "name", capitalize(e.target.value.trim()))
-                }
+                {...fieldHandlers(ing, "name", (v) => capitalize(v.trim()))}
                 className={editNameFieldBase}
                 placeholder="ingredient"
               />
             );
 
+            const showAmountText =
+              !ing.approximate &&
+              (!!ing.quantityText || focusedField === `${ing.id}:quantityText`);
+
             return (
               <li
                 key={ing.id}
-                className="group rounded-xl border border-neutral-100 bg-neutral-50/50 p-3"
+                className="group rounded-xl border border-ui-border bg-ui-surface-raised p-3"
               >
                 {ing.approximate ? (
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(150px,0.8fr)_auto] sm:items-center">
                     {nameInput}
                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:contents">
                       <input
-                        key={`qt-${ing.id}-${ing.quantityText ?? ""}`}
+                        key={`qt-${ing.id}`}
                         defaultValue={ing.quantityText ?? ""}
-                        onBlur={(e) =>
-                          handleFieldBlur(
-                            ing,
-                            "quantityText",
-                            e.target.value || null
-                          )
-                        }
-                        className={`${editAmountFieldBase} italic text-neutral-700`}
+                        {...fieldHandlers(ing, "quantityText", (v) => v || null)}
+                        className={`${editAmountFieldBase} text-ui-text`}
                         placeholder="a handful, agak-agak, to taste"
                       />
                       <div className="flex shrink-0 items-center justify-end gap-1.5">
@@ -549,20 +639,16 @@ export function IngredientList({
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_72px_92px_auto] sm:items-center">
                     {nameInput}
                     <div className="grid grid-cols-[64px_minmax(82px,1fr)_auto] items-center gap-2 sm:contents">
-                      {scale !== 1 && ing.quantity ? (
-                        <span className="flex h-10 w-full items-center justify-center rounded-lg border border-[#800020]/10 bg-white px-2 text-center text-sm font-medium tabular-nums text-[#800020]">
+                      {scale !== 1 && ing.quantity && focusedField !== `${ing.id}:quantity` ? (
+                        <span className="flex h-10 w-full items-center justify-center rounded-lg border border-ui-border bg-ui-surface-raised px-2 text-center text-sm font-medium tabular-nums text-ui-accent">
                           {formatScaledQuantity(ing.quantity, scale)}
                         </span>
                       ) : (
                         <input
                           defaultValue={ing.quantity ?? ""}
-                          onBlur={(e) =>
-                            handleFieldBlur(
-                              ing,
-                              "quantity",
-                              e.target.value ? parseFloat(e.target.value) : null
-                            )
-                          }
+                          {...fieldHandlers(ing, "quantity", (v) =>
+                            v ? parseFloat(v) : null
+                          )}
                           className={`${editAmountFieldBase} text-center tabular-nums`}
                           placeholder="qty"
                         />
@@ -570,9 +656,9 @@ export function IngredientList({
                       <select
                         defaultValue={ing.unit ?? ""}
                         onChange={(e) =>
-                          handleFieldBlur(ing, "unit", e.target.value || null)
+                          editField(ing, "unit", e.target.value || null, true)
                         }
-                        className={`${editAmountFieldBase} text-neutral-700`}
+                        className={`${editAmountFieldBase} text-ui-text`}
                       >
                         <option value="">unit</option>
                         {UNIT_OPTIONS.filter(Boolean).map((u) => (
@@ -587,44 +673,44 @@ export function IngredientList({
                     </div>
                   </div>
                 )}
-                <div className={`mt-2 grid gap-2 ${!ing.approximate && ing.quantityText ? "sm:grid-cols-2" : ""}`}>
-                  {!ing.approximate && ing.quantityText && (
+                <div className={`mt-2 grid gap-2 ${showAmountText ? "sm:grid-cols-2" : ""}`}>
+                  {showAmountText && (
                     <label className="block">
-                      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+                      <span className="mb-1 block text-xs font-semibold text-ui-muted">
                         Amount text
                       </span>
                       <input
                         defaultValue={ing.quantityText ?? ""}
-                        onBlur={(e) =>
-                          handleFieldBlur(
-                            ing,
-                            "quantityText",
-                            e.target.value.trim() || null
-                          )
-                        }
+                        {...fieldHandlers(ing, "quantityText", (v) => v.trim() || null)}
                         className={editDetailFieldBase}
                         placeholder="~100g, a handful, to taste"
                       />
                     </label>
                   )}
                   <label className="block">
-                    <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400">
+                    <span className="mb-1 block text-xs font-semibold text-ui-muted">
                       Prep note
                     </span>
                     <input
                       defaultValue={ing.notes ?? ""}
-                      onBlur={(e) =>
-                        handleFieldBlur(
-                          ing,
-                          "notes",
-                          e.target.value.trim() || null
-                        )
-                      }
+                      {...fieldHandlers(ing, "notes", (v) => v.trim() || null)}
                       className={editDetailFieldBase}
                       placeholder="cut into quarters, minced, optional"
                     />
                   </label>
                 </div>
+                {saveState.errorIds.includes(ing.id) && (
+                  <p className="mt-2 text-xs text-ui-danger" role="alert">
+                    Not saved —{" "}
+                    <button
+                      type="button"
+                      className="font-semibold underline"
+                      onClick={() => void autosave.retry(ing.id)}
+                    >
+                      retry
+                    </button>
+                  </p>
+                )}
               </li>
             );
           })}
@@ -632,7 +718,7 @@ export function IngredientList({
       )}
 
       {isBulkAdding && (
-        <div className="mb-3 rounded-lg border border-[#800020]/15 bg-[#800020]/5 p-3">
+        <div className="mb-3 rounded-lg border border-ui-border bg-ui-accent-muted p-3">
           <textarea
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
@@ -640,25 +726,24 @@ export function IngredientList({
 2 tbsp light soy sauce, 300 g yellow noodles
 a handful coriander`}
             rows={5}
-            className="w-full resize-y rounded-lg border border-[#800020]/15 bg-white px-3 py-2 text-sm leading-relaxed text-neutral-800 outline-none transition focus:border-[#800020]/45 focus:ring-1 focus:ring-[#800020]/10 placeholder:text-neutral-400"
+            className="w-full resize-y rounded-lg border border-ui-border bg-ui-surface-raised px-3 py-2 text-sm leading-relaxed text-ui-text outline-none transition focus:border-ui-accent focus:ring-1 focus:ring-ui-focus-soft placeholder:text-ui-muted"
             autoFocus
           />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
-              size="1"
-              variant="solid"
+              size="sm"
+              variant="primary"
               onClick={handleBulkAdd}
               disabled={parsedBulkIngredients.length === 0 || bulkSaving}
             >
-              <PlusIcon className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               {bulkSaving
                 ? "Adding..."
                 : `Add ${parsedBulkIngredients.length || ""} ingredient${parsedBulkIngredients.length === 1 ? "" : "s"}`.trim()}
             </Button>
             <Button
-              size="1"
-              variant="soft"
-              color="gray"
+              size="sm"
+              variant="secondary"
               onClick={() => {
                 setBulkText("");
                 setIsBulkAdding(false);
@@ -667,7 +752,7 @@ a handful coriander`}
               Cancel
             </Button>
             {parsedBulkIngredients.length > 0 && (
-              <span className="text-xs text-[#521224]">
+              <span className="text-xs text-ui-text">
                 Preview: {parsedBulkIngredients.slice(0, 3).map(formatIngredientDraftPreview).join(", ")}
                 {parsedBulkIngredients.length > 3 ? "..." : ""}
               </span>
@@ -680,7 +765,7 @@ a handful coriander`}
         <div
           ref={formRef}
           onBlur={handleFormBlur}
-          className="rounded-lg border border-neutral-200 bg-neutral-50 p-3"
+          className="rounded-lg border border-ui-border bg-ui-surface-subtle p-3"
         >
           {/* Name first, full width — with typeahead */}
           <div className="mb-2">
@@ -713,7 +798,7 @@ a handful coriander`}
                 setDraft((d) => ({ ...d, quantityText: e.target.value }))
               }
               placeholder="e.g. a handful, agak-agak, to taste"
-              className={`mb-3 w-full italic ${fieldBase}`}
+              className={`mb-3 w-full ${fieldBase}`}
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleAdd();
                 if (e.key === "Escape") setIsAdding(false);
@@ -738,11 +823,11 @@ a handful coriander`}
                 onChange={(e) =>
                   setDraft((d) => ({ ...d, unit: e.target.value }))
                 }
-                className={`flex-1 ${fieldBase} ${!draft.unit ? "text-neutral-400" : "text-neutral-900"}`}
+                className={`flex-1 ${fieldBase} ${!draft.unit ? "text-ui-muted" : "text-ui-text"}`}
               >
                 <option value="">Select unit...</option>
                 {UNIT_OPTIONS.filter(Boolean).map((u) => (
-                  <option key={u} value={u} className="text-neutral-900">
+                  <option key={u} value={u} className="text-ui-text">
                     {u}
                   </option>
                 ))}
@@ -758,8 +843,8 @@ a handful coriander`}
             }
             className={`mb-3 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
               draft.approximate
-                ? "border-[#800020]/30 bg-[#800020]/5 text-[#800020]"
-                : "border-neutral-200 bg-white text-neutral-400 hover:border-neutral-300 hover:text-neutral-500"
+                ? "border-ui-accent bg-ui-accent-muted text-ui-accent"
+                : "border-ui-border bg-ui-surface-raised text-ui-muted hover:border-ui-border-strong hover:text-ui-muted"
             }`}
           >
             <span className="text-xs leading-none">≈</span>
@@ -767,13 +852,12 @@ a handful coriander`}
           </button>
 
           <div className="flex gap-2">
-            <Button size="1" variant="solid" onClick={handleAdd}>
+            <Button size="sm" variant="primary" onClick={handleAdd}>
               Add
             </Button>
             <Button
-              size="1"
-              variant="soft"
-              color="gray"
+              size="sm"
+              variant="secondary"
               onClick={async () => {
                 if (draft.name.trim()) {
                   await handleAdd();
@@ -787,15 +871,15 @@ a handful coriander`}
         </div>
       ) : (
         <Button
-          size="2"
-          variant="soft"
+          size="md"
+          variant="secondary"
           className="w-full"
           onClick={() => {
             setIsBulkAdding(false);
             setIsAdding(true);
           }}
         >
-          <PlusIcon className="mr-1 h-4 w-4" />
+          <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
           {ingredients.length === 0 ? "Add ingredients" : "Add ingredient"}
         </Button>
       )}

@@ -2411,3 +2411,661 @@ Checks:
 - Added an Amount text edit field when a precise ingredient still has parsed quantityText, so hidden imported amount text can be cleared.
 - Updated the in-app changelog.
 - Validation: targeted npx eslint passed; npm run build passed; git diff --check passed.
+
+## 2026-07-09 - Create Recipe Entry-Point IA Cleanup
+- Collapsed duplicate raw-text creation paths into "Write or paste recipe" across sidebar, mobile FAB, onboarding, and empty-draft recipe CTAs.
+- Kept "Import from link" as the URL/video route, with Link/Text tabs inside the import modal for fallback when extraction is blocked.
+- Added empty-draft support for the scratchpad parser so it can PATCH the current draft instead of creating a second recipe.
+- Updated in-app changelog copy. Validation: targeted npx eslint passed with existing img warnings; npm run build passed; git diff --check passed.
+
+## 2026-07-09 - Production Deploy: Create Recipe Entry-Point Cleanup
+- Deployed current create-recipe entry-point IA cleanup to production with `npx vercel --prod` from repo root.
+- Vercel deployment: `dpl_8zy8JyPZqoKaURbgKYb6rk5knRYe`, generated URL `https://mychelin-ggmw5ic7z-brianylms-projects.vercel.app`.
+- Alias confirmed on `https://mychelin-sg.vercel.app`; production inspect shows status Ready.
+- Smoke checks: `curl -I https://mychelin-sg.vercel.app` returned HTTP 200; `curl -I https://mychelin-sg.vercel.app/app` returned HTTP 200.
+- Note: Vercel CLI exited with `Error: Not authorized` after deploy output, but `vercel inspect` confirmed the deployment is Ready and aliased to production.
+
+## 2026-07-10 - Recipe Parser Bullets, Save Flow, and Private Planning Flags
+- Parser: expanded list-prefix cleanup for hyphens, Unicode bullets/dashes, and numbered prefixes in manual scratchpad and ingredient paste-list parsing.
+- Parser: likely section headers inside pasted recipes are skipped without switching out of the active ingredient/step mode, so steps after mid-method headers continue parsing.
+- Recipe edit flow: removed the separate Save now button from RecipeSaveStatus; edit mode now has quiet 30s autosave plus Save and lock as the main explicit CTA.
+- Planning flags: added per-user recipe_flags table, runtime ensure helper, migration 0027_recipe_flags.sql, API/store wiring, recipe header/card flag UI, and meal-planner flag-first prioritization. New recipes default to the New flag; Try soon is manual.
+- Validation: parser smoke test passed; targeted npx eslint passed with existing img warnings; npx tsc --noEmit passed; npm run build passed; git diff --check passed.
+
+## 2026-07-10 - Recipe Flag Label Tweak
+- Changed the visible newly_added recipe flag label to New while keeping the stored key stable as newly_added.
+- Note: recipe flag options are currently centralized in `app/src/lib/recipe-flags.ts`; there is no user-facing flag customization screen yet.
+
+
+## 2026-07-19 - Hallmark UI system and first uplift
+
+- Installed the official Nutlope Hallmark skill at `/home/cluser/.codex/skills/hallmark` and added `DESIGN.md`, Hallmark preflight/log metadata, and a validated repo-local `.codex/skills/mychelin-ui` playbook.
+- Kept Tailwind and native CSS variables as the implementation layer. Borrowed SGDS token/accessibility/documentation structure without adding `@govtechsg/sgds`, Bootstrap/Sass assumptions, government branding, or a second runtime design system.
+- Added shared spacing, motion, z-index, accent-ink, and stronger-muted tokens; solidified the warm paper canvas; added global focus-visible and reduced-motion behavior; clipped accidental horizontal overflow; and removed the undeclared Satoshi fallback.
+- Reworked the landing process section from three equal cards into a divider-led sequence, replaced the fake phone/card-stack carousel with unframed product evidence and explicit controls, optimized the hero through `next/image`, improved low-contrast footer/label text, and removed decorative landing chrome.
+- Flattened nested Create recipe cards in the sidebar and changed the fresh-recipe entry choices into a one-tap task list, with Write or paste recipe first as the common route.
+- Deliberately did not install SGDS runtime, Zenas, or Epicure as UI dependencies. Impeccable CLI and Chrome DevTools MCP were not executed because their third-party npm launchers require explicit approval to access local environment/browser data; Hallmark already covers the immediate anti-slop audit need.
+- Remaining UI/performance follow-ups: scope the global Radix Themes stylesheet away from public pages, and audit the older recipe-library card/gradient/transition patterns as a separate low-risk slice.
+- Files touched for this uplift: `DESIGN.md`, `.hallmark/`, `.codex/skills/mychelin-ui/`, `app/src/app/globals.css`, `app/src/components/LandingPage.tsx`, `app/src/components/layout/sidebar/SidebarToolbar.tsx`, `app/src/components/recipes/RecipeView.tsx`, and `MEMORY.md`.
+- Validation: repo skill validator passed; targeted ESLint passed with zero errors and three pre-existing raw-`img` warnings in RecipeView; `npx tsc --noEmit` passed; production build completed; `git diff --check` passed; headless Chrome visual checks passed at 320, 375, 390, 414, 768, and 1440px with no horizontal overflow.
+- Deploy note: not deployed; local dev verification only.
+
+## 2026-07-19 - Full Mychelin kitchen workbench UI uplift
+
+- Established commit `7465297` (`chore: checkpoint current Mychelin product state`) as the pre-uplift rollback point.
+- Extended the Hallmark/Agrippa design-system work across the active product: shared Button/PageHeader/SectionHeader/Skeleton/CollapsibleSection/FilterBar patterns; solid global header; persistent desktop sidebar; common mobile drawer and five-part bottom navigation; one-tap Create recipe routes; and semantic canvas, focus, reduced-motion, and zero-letter-spacing rules.
+- Reworked Library and Books into scannable record rows with title/ingredient/cuisine/note search, visible filters/sorts, flags, last-cooked evidence, and calmer recipe reading/editing hierarchy.
+- Flattened capture/import/conversation, Cook with me, multi-dish timers, attempts/versions, Activity, Planner, Shopping, Fridge, onboarding, Profile, pilot feedback, and Admin Analytics into divider-led operational layouts with kitchen-friendly controls.
+- Standardized active auth/reset, search, sharing, calendar, book, Add to book, Log cook, version comparison/details, and suggested-refinement dialogs with solid surfaces, Lucide controls, 44px actions, labels, and visible focus. Existing permissions, autosave, capture, timer, and version behavior were preserved.
+- Improved recipe editor ergonomics: 44px ingredient/step controls, Lucide drag handle, same-row desktop ingredient editing, clearer mobile measurement fields, and mobile-safe rating rows.
+- Screenshot-driven landing corrections preserve both cooks at tablet width and keep the complete hero plus next-section hint visible on a 320x568 short phone. Service-worker cache advanced from `mychelin-v11` to `mychelin-v12`.
+- Updated the in-app changelog, `app/UI-SYSTEM-AUDIT.md` implementation status, and ROADMAP mobile-PWA progress.
+- Validation passed: full `npm run lint`, `npx tsc --noEmit`, final `npm run build`, `node --check public/sw.js`, and `git diff --check`.
+- Temporary Playwright Chromium visual checks passed for landing at 320x568, 375x812, 414x896, 768x1024, and 1440x900, plus auth at 320x568, 375x812, 768x1024, and 1440x900. Sharp dimension/entropy checks confirmed every frame was nonblank. Authenticated synthetic-data checks also covered Library at 320x640, 375x812, 414x896, and 768x1024 plus recipe detail at 375x812 and 1440x1000; those captures caught and verified a tablet list breakpoint fix, removal of the duplicate Library FAB, and the shorter mobile Shop label. The synthetic QA account and cascaded records were removed afterward (0 remaining).
+- `npm run smoke:privacy` could not reach its assertions locally because the documented Edge-runtime `bcryptjs` `setImmediate` limitation makes local email signup return 500. No auth/API code changed in this uplift.
+- Production deployment `dpl_AdDre3cvWJ5jCyZbumsJafvGZhFc` reached Ready and was aliased to `https://mychelin-sg.vercel.app`; the deployed product commit is `ce06587`. The live root returned HTTP 200.
+- Production `smoke:privacy` passed every isolation assertion across private/shared recipes, books, photos, attempts, versions, meal plans, shopping, inventory, user preferences, notifications, activity, pilot data, and admin gating. Production `smoke:pilot` passed all 42 core-loop assertions from capture through planning, shopping, cooking, version promotion, and feedback. Synthetic `privacy-smoke-*`, `pilot-smoke-*`, and UI-audit users were removed and verified at 0 remaining.
+- Follow-ups: pilot-test the refreshed workflows with real users, consider a centralized focus-trapped Dialog/WorkflowDialog only after pilot feedback, and measure Radix Themes public-page bundle cost before changing runtime dependencies.
+
+## 2026-07-19 - Production UI uplift rollback
+
+- B reported that the broad workbench uplift looked worse and made the app feel slower and less stable. The release changed 54 files in one pass and visually verified only landing, auth, Library, and recipe detail; API smoke tests did not cover the other changed UI workflows.
+- Identified a concrete performance regression: the global recipe store switched from `/api/recipes` to `/api/recipes?planner=1`, adding ingredient and last-cooked aggregation work to initial app loading. The persistent sidebar also reduced usable width and introduced another Books request across every app view.
+- Rolled the `mychelin-sg.vercel.app` production alias back from deployment `dpl_AdDre3cvWJ5jCyZbumsJafvGZhFc` to the prior Ready deployment `dpl_AwWumTMyaKuMJDB9WUBSNijx7ku3` from 2026-07-10. Vercel inspection confirmed the alias and the live root returned HTTP 200.
+- Reverted product commit `ce06587` in Git while retaining this audit trail. No schema or user-data rollback was involved.
+- Production privacy smoke completed against the restored deployment. The subsequent pilot smoke was blocked by the expected signup rate limiter after the privacy run; do not bypass that safeguard.
+- Next UI work must be delivered in small preview-tested slices with per-surface interaction and request-timing gates. Conversation-capture implementation remains paused until the restored UI is confirmed.
+
+### Repository alignment after rollback
+
+- Restored app/src/app/globals.css and app/src/components/LandingPage.tsx exactly to commit 34471a0, removing the earlier July 19 Hallmark runtime styling that had never shipped before the broad uplift.
+- Returned the Create recipe sidebar and empty-recipe entry points to the earlier compact card treatment while preserving the newer Write or paste recipe, Import from link, Live conversation, and Ask Mychelin behavior. Recipe flags and the 30-second autosave / Save and lock flow remain intact.
+- Validation: focused ESLint passed with zero errors and four existing raw-img warnings; npx tsc --noEmit passed; npm run build passed; git diff --check passed. Full-repository ESLint still reports 35 pre-existing errors in untouched legacy files and is not a clean baseline gate.
+- Production alias inspection still resolves mychelin-sg.vercel.app to Ready deployment dpl_AwWumTMyaKuMJDB9WUBSNijx7ku3; live root returned HTTP 200. Synthetic privacy-smoke-*, pilot-smoke-*, and ui-audit-* account count was verified at 0.
+
+## 2026-07-19 - UI uplift design lock and Phase 0 baseline
+
+- B approved preserving the current font roles, rounded navigation, dark active-tab pills, restrained corner system, warm paper/white/burgundy surfaces, object-level cards, current landing composition, and minimal motion.
+- Created and pushed the isolated `ui-uplift` branch. Configured a separate branch-scoped Preview JWT secret; production auth credentials were not reused.
+- Established authenticated staging at `https://mychelin-ui-uplift.vercel.app` on deployment `dpl_HckhkTdL5BBdxLfEre5WXsEWHZbd`. Password signup/session checks passed and synthetic users were removed.
+- Production Lighthouse baseline: mobile performance 59, accessibility 89, LCP 9.6s, TBT 610ms, transfer 2,825 KiB; desktop performance 94, accessibility 85, LCP 1.6s. Mobile LCP is dominated by the raw hero image.
+- Authenticated production API warm medians were roughly 291-468ms, while several independent routes showed 3.8-5.6s cold samples. Future phases must avoid hidden-view eager requests.
+- Added `app/UI-BASELINE.md` and marked the original broad sequence in `app/UI-SYSTEM-AUDIT.md` as superseded. No runtime UI code changed.
+
+## 2026-07-19 - UI uplift Phase 1 landing performance and accessibility
+
+- Kept the approved landing composition intact while replacing the raw hero image with responsive `next/image` delivery, restoring browser zoom, making carousel targets 44px, hiding inactive carousel content from assistive technology, and correcting measured footer/carousel contrast failures.
+- Deployed the isolated `ui-uplift` branch to `https://mychelin-ui-uplift.vercel.app` on deployment `dpl_22MoWzajmg2zWNRdbJ16fAq6J1yK`. Production was not changed and remains pinned to July 10 deployment `dpl_AwWumTMyaKuMJDB9WUBSNijx7ku3`.
+- Lighthouse mobile improved from performance 59 / accessibility 89 / LCP 9.6s / transfer 2,825 KiB to 74 / 100 / 4.0s / 462 KiB. Desktop improved from performance 94 / accessibility 85 / LCP 1.6s to 99 / 100 / 0.8s.
+- Responsive comparisons at 320x568, 375x812, 414x896, 768x1024, and 1440x900 showed no structural composition change. Focused ESLint, TypeScript, production build, `git diff --check`, and deployed password login/session smoke passed.
+- Signup smoke later met the intended signup rate limit after repeated probes; a directly seeded synthetic user then verified login and `/api/auth/me` at 200/200. All synthetic test users were deleted and verified at zero.
+- Follow-up: do not scope out global Radix CSS or trim shared JavaScript until the owning authenticated surfaces are in phase and can be regression-tested together.
+
+## 2026-07-19 - UI uplift Phase 2 authenticated shell and navigation
+
+- Refined only the authenticated shell: preserved the approved rounded Mychelin header, fonts, warm paper/white/burgundy palette, and dark active-tab pills while replacing translucent blur with faster solid surfaces and restrained shadows.
+- Renamed the primary Recipes destination to Library, standardized header and desktop-nav controls at 44px, kept the five-part mobile bottom nav at 64px, and collapsed the tablet wordmark to the tree mark so labeled navigation fits without wrapping or a stray hamburger.
+- Made the mobile Library drawer keyboard-safe: focus moves to its close control, Escape closes it, focus returns to the opener, body scroll is locked while open, and hidden drawer controls are not interactive.
+- Stopped mounting the mobile-only RecipeSidebar on unrelated closed views. Production-mode QA measured zero hidden `/api/books` requests after navigating to Activity; explicitly opening Library from Activity correctly triggered one Books request.
+- Scoped focus-visible and reduced-motion behavior to `.mychelin-app-shell`; removed shell/FAB backdrop blur and replaced the hand-drawn FAB icon with Lucide while preserving the existing create-recipe routes.
+- Commit `ae0f192` deployed Ready to Preview `dpl_CvwiBgYXAzy9HeZGgBhdJV1BCcQd` at `https://mychelin-ui-uplift.vercel.app`. Production was not changed and remains Ready on July 10 deployment `dpl_AwWumTMyaKuMJDB9WUBSNijx7ku3`.
+- Preview QA passed password login and `/api/auth/me` at 200/200. Browser checks at 320x568, 375x812, 414x896, 768x1024, and 1440x900 found zero horizontal overflow, no page/console errors, correct mobile/desktop breakpoints, 44px-or-larger shell targets, visible 2px keyboard focus, and working drawer focus/Escape return.
+- Focused ESLint, `npx tsc --noEmit`, `npm run build`, and `git diff --check` passed. Vercel also completed its production-mode Preview build successfully.
+- Synthetic QA cleanup removed one test user and three recipes; users, recipes, and related usage events were verified at zero remaining.
+- Phase 3 first follow-up: fix the pre-existing cramped/clipped New action in the narrow-mobile Library header, then audit Library list/card hierarchy without broadening the accepted shell phase.
+
+## 2026-07-19 - UI uplift Phase 3 Library staging candidate
+
+- Refined only the Library surface: made `Add recipe` explicit and fully visible at 320px, kept Surprise as the secondary action, tightened recipe cards into stable solid records, and retained the existing fonts, flags, warm palette, and object-level card model.
+- Reframed Books as a secondary compact section, removed the duplicate oversized New Book tile, and kept Create book as the single secondary action. Book detail now uses the same recipe record treatment and 44px back/share/add controls.
+- Reworked sidebar recipe rows as semantic controls with persistent mobile Cook/options actions, long-title truncation, ingredient-match evidence, 44px section/book controls, and reliable drawer focus handoff.
+- Reworked global recipe search as a focus-trapped solid dialog with body-scroll lock, Escape/focus return, abortable debounced requests, skeleton loading, explicit error state, and a layer above the mobile create FAB.
+- Deduplicated `/api/books` through a user-scoped React Query key shared by Library and sidebar. Removed eager fetching of every book's recipes; a book recipe request now occurs only when that book is opened.
+- Commit `15a9f0c` deployed Ready to Preview `dpl_5V5knsGYBTKG8JnYK4XWvDySw6Uu` at `https://mychelin-ui-uplift.vercel.app`. Production was not changed and remains on July 10 deployment `dpl_AwWumTMyaKuMJDB9WUBSNijx7ku3`.
+- Local and deployed authenticated browser checks passed at 320x568, 375x812, 414x896, 768x1024, and 1440x900: zero horizontal overflow or console errors; 44px mobile controls; correct drawer/search focus return; ingredient evidence; one initial Books request; zero eager book-recipe requests; and one book-recipe request after explicit open.
+- Focused ESLint passed with zero errors and three raw-`img` optimization warnings; `npx tsc --noEmit`, `npm run build`, and `git diff --check` passed. A corrupt ignored `.next/dev` declaration created during concurrent dev/type checking was isolated under `/tmp` before standalone TypeScript was rerun.
+- Synthetic staging QA cleanup was verified at zero remaining users, recipes, books, ingredients, flags, memberships, and usage events.
+- Next phase after B accepts this staging candidate: recipe reading/editing hierarchy, kept separate from Library so it remains independently reversible.
+
+## 2026-07-21 - Meal plan randomisation packet refreshed after UI uplift staging
+
+- Reframed the meal-plan randomisation/blockout idea against the current shipped/staged baseline: production remains pinned to the restored July 10 deployment, the broad July 19 workbench uplift remains rolled back, and `ui-uplift` Phases 1-3 are staged only.
+- Added `docs/work-packets/meal-plan-randomisation.md` as the next Planner implementation packet: timeframe-aware randomisation for slot/day/week/month, explicit open/locked/blocked/eating-out slot states, pre-randomise review for multi-slot scopes, simple recipe weighting using flags/last-cooked evidence, and preservation of shopping-list/calendar/cook-from-plan behavior.
+- Next step: B product review. If accepted, implement as a small Planner-only preview slice with schema/user-isolation checks before any production deploy.
+
+## 2026-07-22 - UI uplift next-phases proposal and Slice A token/primitive foundation
+
+- Added `docs/work-packets/ui-uplift-next-phases.md`: full-repo UI enhancement proposal sequenced as Slice A (token/primitive foundation) → B (Phase 4 recipe detail hierarchy) → C (planner + randomisation) → D (capture flows) → E (operational surfaces) → F (deferred watch list). Awaiting B review/sequencing against the meal-plan packet and Phase 3 acceptance.
+- Slice A implemented on `ui-uplift`: exposed the full `--ui-*` token set through `@theme inline` in `app/src/app/globals.css` (border-strong, accent-muted, action/action-hover/action-text, focus/focus-soft, success/warning/danger/info + -soft variants); removed the stale undeclared `"Satoshi"` font fallback from the landing-content stack.
+- Token-ized shared primitives with no intended visual change: `Alert.tsx` (semantic tone tokens), `CollapsibleSection.tsx`, `Combobox.tsx`, and the `RecipeResultRow.tsx` badge now consume `ui-*` tokens instead of hardcoded Tailwind palette colors and `#800020`/`neutral-*` literals.
+- Added `components/ui/IconButton.tsx` (44px targets, required `aria-label`, secondary/tertiary/quiet/danger variants, loading/disabled states) and `components/ui/Dialog.tsx` (solid overlay shell, focus trap with return, Escape close, body scroll lock, labelled header/footer, mobile full-height option). Exported both from `components/ui/index.ts`; nothing adopts them yet, so zero regression risk.
+- Verified the body radial-gradient only shows on the public landing page: `.mychelin-app-shell` paints solid `--ui-bg` over it on all authenticated screens, so no scoping change was needed.
+- Validation: focused ESLint passed with zero errors; `npx tsc --noEmit` passed; production build passed; `git diff --check` passed.
+- Preview deployment `dpl_MnsP7NE2821VsUdN6nuuBc2xhiaX` reached Ready and the stable staging alias `https://mychelin-ui-uplift.vercel.app` was re-pointed to it (it had still been on the 3-day-old Phase 3 deployment). Production untouched — `mychelin-sg.vercel.app` remains on the July 10 deployment. Both aliases returned HTTP 200.
+- Changes are uncommitted on `ui-uplift` pending B's review; commit on request.
+- Follow-ups: B reviews the proposal; Phase 3 acceptance still gates Slice B; conversation-capture work remains paused until B confirms the staged UI.
+
+## 2026-07-22 - Phase 3 sidebar token-ization and Slice B attempt-salience revision
+
+- Reviewed the staged Phase 3 Library surfaces against the landing page's burgundy/warm-paper token language. The serif "Library" title, warm `rgba(60,43,25,…)` shadows, and burgundy tints were already aligned; the sidebar files still hardcoded theme values.
+- Token-ized Phase 3 surfaces with no intended visual change (all replaced literals already equal the token values): 28 `#800020` sites in `RecipeSidebar.tsx`, 8 in `SidebarToolbar.tsx`, `text-[#521224]` → `text-accent-dark` in `RecipeListItem.tsx`, plus all `neutral-*`/`stone-*` text and border colors in the four sidebar files now use `ui-accent`, `ui-text`, `ui-muted`, `ui-border`, and `ui-surface-*` tokens.
+- Fixed the last stale `"Satoshi"` reference: `LandingPage.tsx` root div had an inline `fontFamily: "'Satoshi', system-ui, sans-serif"` that the globals.css fix did not cover. Satoshi no longer appears anywhere in `app/src`.
+- Left for Slice B: migrating the hand-rolled `RecipeSearchModal` shell onto the new `Dialog` primitive (grouped with the recipe-page dialog standardization), and `RecipeLibraryCard` (already token-ized).
+- Updated `docs/work-packets/ui-uplift-next-phases.md` Slice B per B's feedback: attempts and next-try notes are the improvement loop and must stay salient — active next try visible near the recipe top, attempt history directly reachable (not collapsed), one-tap promote-to-version, and Cook With Me surfaces the active next-try at session start. Only heritage metadata and ratings move into progressive disclosure.
+- Validation: focused ESLint passed with zero errors (one pre-existing raw-`img` warning in `RecipeListItem.tsx`); `npx tsc --noEmit` passed; production build passed; `git diff --check` passed.
+
+## 2026-07-22 - Meal-plan randomisation packet tightened for product review
+
+- Improved `docs/work-packets/meal-plan-randomisation.md` with concrete implementation guidance: proposed data model (add `state` to `meal_plans`, nullable `recipe_id`, default existing rows to `locked`), exact API surface (`POST /api/meal-plans/randomise`), recipe scoring algorithm, file starting points, UI placement, a 10-step smoke-test scenario, and expanded product-trap checks.
+- Marked all open implementation questions as "proposed defaults for B confirmation" rather than unresolved.
+- No code change; document-only. Validation: `git diff --check` passed.
+
+## 2026-07-22 - Meal-plan randomisation packet rev 3
+
+- Second tightening pass on `docs/work-packets/meal-plan-randomisation.md`: fixed a heading swallowed during the Starting points insertion; added undo mechanics (implicit-open slots, randomise creates rows, undo = batch delete of created rows, no server undo log), skip-clears-recipe decision, scope = currently viewed planner range, double-submit protection, one-request/one-batch-insert performance gate, `meal_plan_randomised` usage event with sanitized properties, changelog convention, and aria-live/state-not-color-alone accessibility notes.
+- No code change; document-only. Validation: `git diff --check` passed.
+
+## 2026-07-22 - Slice B recipe detail hierarchy (staging candidate)
+
+- B accepted Phase 3; Slice B proceeded per `docs/work-packets/ui-uplift-next-phases.md` with the attempt-salience revision.
+- Re-hierarchied `RecipeView.tsx`: Attempts & versions (Cook with me / Log cook actions, AttemptHistory, VersionTimeline) now sits directly after core recipe steps, before the collapsed Library info and Heritage tiers. NextTryPanel remains directly under the cover header.
+- Cook With Me now surfaces the active private next try at session start: dismissible banner with the saved notes plus ingredient/step tweak counts, so last cook's improvement plan shapes the current session.
+- Token-ized RecipeView end to end: all `#800020`/`#17131f`/`#521224`/`#241017`/`neutral-*`/`amber-*`/`red-*` literals replaced with `ui-*` tokens (NextTryPanel amber → warning palette, flag badges, empty-state CTAs, source-URL strip, share/delete rows). Intentional `#f7c86a` Cook With Me accent and `#fff7e8` hover tint retained.
+- Deleted dead `capture/RecipeReview.tsx` (285 lines, unimported); `RecipeCaptureReview.tsx` remains the single live review component used by PasteRecipeModal and ConversationCapture.
+- Migrated the in-file Surprise-me-by modal onto the new `Dialog` primitive (focus trap, Escape, scroll lock, focus return).
+- Validation: focused ESLint passed with zero errors (two pre-existing raw-`img` warnings in RecipeView); `npx tsc --noEmit` passed; production build passed; `git diff --check` passed.
+
+## 2026-07-22 - Landing hero mobile quality fix and attempt card declutter
+
+- B reported the landing hero looked blurrier on mobile after the Phase 1 next/image move. Root cause: `object-fit: cover` on a tall phone viewport shows only a narrow vertical slice of the 2752x1536 original, so the browser upscales that slice; the optimizer's default quality made it worse.
+- Generated `public/images/hero-family-table-mobile.jpg` — a 1100x1536 portrait crop around the two cooks (matches the old object-position 84% 44% framing) at JPEG quality 92.
+- Hero now uses art direction via `getImageProps` + `<picture>`: portrait crop for viewports under 640px, original wide image for 640px+, `quality: 90` on both. Mobile object-position changed to `center 44%` since the crop already frames the subjects. Responsive `sizes: 100vw` behavior retained; no layout/composition change.
+- Decluttered attempt cards in `AttemptHistory.tsx`: rating pills became quiet inline notes, "Saved as a version" replaces the emerald promoted tag, duplicate promote button inside the next-time box removed, Delete demoted from danger-styled to quiet, header copy now explains the model ("every cook is an attempt; keep a note for next time; promote the ones worth keeping into a version"). "Use next time" (was "Save as next try") remains the single emphasized action; Promote to version stays available for all unpromoted attempts as a quiet action.
+- Token-ized AttemptHistory as touched (accent/danger/surface tokens).
+- Validation: focused ESLint passed with zero errors; `npx tsc --noEmit` passed; production build passed; `git diff --check` passed.
+
+## Loading Animations
+
+`app/src/components/ui/LoadingAnimation.tsx` holds the app's loading animations (hand-drawn inline SVG + CSS keyframes). As of 2026-07-27 the loader picks a **random variant per mount** when no `variant` prop is passed — variants are deliberately NOT tied to actions right now.
+
+The variants were designed with specific processing actions in mind. Keep this mapping for the day we want to tie them back to contexts:
+
+| Variant | Designed for | Default label |
+|---|---|---|
+| `ignition` | general loading (original wok) | "Firing up the wok..." |
+| `hei-burst` | search | "Finding wok hei..." |
+| `steamer` | default page loads | "Steaming..." |
+| `rolling-dough` | general / form prep | "Rolling things out..." |
+| `simmering-pot` | AI draft / thinking waits | "Simmering..." |
+| `chopping-board` | URL import / paste extraction | "Chopping things up..." |
+| `teh-tarik` | AI draft / brewing | "Pulling the teh tarik..." |
+| `satay` | app boot / slow saves | "Fanning the coals..." |
+| `rempah` | transcription / conversation capture | "Pounding the rempah..." |
+
+To pin a variant at a call site: `<LoadingAnimation variant="chopping-board" />`.
+
+## Regression Testing
+
+Added 2026-07-27 after a run of prod regressions (Plan nav blocked by a view-switch effect, mobile hero crop cutting off a subject, slow cold-isolate schema migrations).
+
+- **Unit tests**: Vitest in `app/` (`npm test`). Covers `ServingScaler` yield parsing/scaling, the fork-lineage recursive CTE (`src/lib/recipe-lineage.ts`, tested against the old JS walk as reference), and the planner logged-meals merge (`src/lib/planner-logged-meals.ts`).
+- **Post-deploy smoke**: `app/scripts/regression-smoke.mjs` (`npm run smoke:regression`) — synthetic user + recipe against the live domain, asserts recipe detail shape, logged cooks in the meal-plans payload, versions endpoint, landing hero; cleans up after itself.
+- **Deploy gate**: `npm run deploy` at repo root (`scripts/deploy.sh`) — dirty-tree guard → typecheck → lint → unit tests → build → `vercel --prod` → re-alias `mychelin-sg.vercel.app` → regression smoke. This is THE deploy path; bare `vercel --prod` skips every gate.
+- **CI**: `.github/workflows/test.yml` runs typecheck + lint + unit tests + build on every push/PR. No browser E2E yet (deferred).
+
+## Planner Randomize + Block-a-Meal
+
+Added 2026-07-27. Meal planner supports: per-slot dice re-roll, a "Randomize week/month" button (fills empty, unblocked breakfast/lunch/dinner slots — snacks stay manual), and per-slot block ("eating something else") via the `meal_plan_blocks` table. Blocking a slot deletes its plans (which is what keeps blocked slots out of the shopping list — no plans, nothing to buy); planning in a blocked slot lifts the block. Pick weighting (`src/lib/planner-randomize.ts`): try_soon/newly_added flags first, then least-recently-cooked; no repeats until the pool is exhausted. `GET /api/meal-plans` returns `{ plans, attempts, blocks }`.
+
+Updated 2026-07-27 (slice 2): pre-randomise review dialog (`RandomizeReviewDialog`) for day/week/month scopes — mark slots Fill/Eating out before the roll; "Randomize day" in the month day-planner; one-step undo banner for the last roll. The packet (`docs/work-packets/meal-plan-randomisation.md`) has an addendum recording the shipped model vs the original state-column proposal.
+
+## Slice D — Capture Flows
+
+Added 2026-07-30. The three capture modals (PasteRecipeModal, AiDraftRecipeModal, ManualRecipeScratchpadModal) now sit on `WorkflowDialog` (`src/components/ui/WorkflowDialog.tsx`: Dialog + shared `WorkflowProcessing` / `WorkflowError` step bodies; error technical details are collapsed, copy is user-first). Content-loss guarantees: pasted/typed text is backed up to localStorage on every keystroke (`src/lib/capture-draft-storage.ts`) and restored on reopen; URL import that finds no recipe hands the scraped page text to Text mode instead of discarding it; a failed draft-save PATCH stays on the error step instead of close-and-delete. ConversationCapture remains paused/untouched. Acceptance: no pasted text or prompt is lost on extraction failure, save failure, or accidental close.
+
+## Cooking Card View
+
+Added 2026-07-30. Recipes have a Recipe/Card toggle (remembered per user): the card is a read-only visual timeline — verb-extracted step titles (`cooking-card-verbs.ts`, lexicon is easily extended), strict explicit timer chips, heat chips from `[heat:x]` tags, scaled sticky-left ingredient rail with mise-en-place checkboxes (reset on view switch), dot-matrix ingredient×step alignment (`matchIngredientsForStep` as-is), PNG (`html-to-image`) + markdown export with watermark, and analytics via the new allowlisted `POST /api/usage-events`. Rollback: single commit behind `COOKING_CARD_ENABLED` in `src/lib/feature-flags.ts`. Known deviation: Start Cooking opens Cook With Me unscaled. Deploy gate: preview alias first, prod after B accepts.
+
+## AI Photo Beautify + Shareable Recipe Card
+
+Added 2026-07-30 (packet: `docs/work-packets/ai-recipe-image-card.md`). User photos can be repainted as painterly illustrations (Gemini image model, hero style) — auto on share for the cover photo, or per-photo via the gallery Beautify button. Generated variants are `recipe_photos` rows with `source="generated"` (originals untouched, still the cover source). The public `/shared/[token]` recipe page is now a recipe card (AI hero + static cooking-card table + signup CTA with printed URL + "Save as image" PNG export) behind `SHARED_RECIPE_CARD_ENABLED`. Export clone technique shared via `src/lib/export-node-png.ts`.
+
+## Live Conversation — Dialect Fix, Card Lifecycle, Consent
+
+Added 2026-07-30. Diagnosis: OpenAI Realtime transcription used to kill the dialect-strong Gemini chunk path when it connected, so Hokkien sessions were transcribed by the weakest model for the job — and OpenAI API has no free tier. Now: `CONVERSATION_REALTIME_ENABLED` (default false) gates OpenAI off; the Gemini chunk recorder always runs the full session and accumulates a canonical backup transcript (`backupSegmentsRef` + `conversation-transcript.ts`) used for naming/extraction, while live captions stay whatever's fastest. A final assist call on the canonical transcript fires at the naming step. Question cards: ≤3 visible + Show more + per-card dismiss (`question-cards.ts`); answered cards auto-resolve via the existing assist poll. Consent: first-recording-per-device warm checkpoint (`mychelin:voice-consent-v1`); no raw audio stored. Modal migrated to WorkflowDialog. Cost guardrails: OpenAI flag-off = $0 (user to hard-cap/delete the key in OpenAI Billing → Limits); Gemini stays free while the AI Studio project has no billing account.
+
+## 2026-08-03 - First Recipe Guided Mission packet grilled to ready
+
+- Grilled `docs/work-packets/first-recipe-guided-mission.md` with B; all open questions locked to ready-for-first-pass status.
+- Decisions: (1) sample recipe = reuse the 3 existing starter recipes (no synthetic sandbox in v1); (2) entry = optional "Cook your first dish" dashboard card post-onboarding (onboarding untouched); (3) dismissible + resumable until the first attempt is recorded; (4) only a recipe is required before Cook With Me — plan/shopping steps are optional with skip; (5) completion screen celebrates + shows "1 of N meals this week" + next actions (save as version / plan next meal / done); (6) rhythm = surface existing attempt-based weekly progress only, no new tracking/schema.
+- Grounding found: onboarding already copies a starter recipe into the library; `starter-recipes.ts` holds 3 real dishes; `weeklyCookingGoal` progress already counts completed cook-with-me attempts (`ProfileView`); attempts post to `/api/recipes/[id]/attempts`. The mission is the second half of the loop (recipe → optional plan/shop → Cook With Me → attempt → rhythm), guidance over existing surfaces, not new capture.
+- Packet now includes a v1 definition of done, implementation starting points, acceptance criteria, a 2-user smoke-test scenario, and product trap checks (e.g. no silent starter-recipe creation for non-starter onboarding paths; dismissal must stay resumable).
+- Document-only change; `git diff --check` passed. Implementation is the next step, preview-first on the ui-uplift alias.
+
+## 2026-08-03 - First Recipe Guided Mission v1 implemented (gated, preview-first)
+
+- Implemented the grilled packet `docs/work-packets/first-recipe-guided-mission.md` as a gated slice on `ui-uplift` behind `FIRST_COOK_MISSION_ENABLED` (`src/lib/feature-flags.ts`, default true — preview only; prod unchanged).
+- New `src/components/mission/FirstCookMissionCard.tsx` (post-onboarding dashboard card; "Not now" hides for the session only — resumable until first attempt, per the locked decision) and `src/components/mission/FirstCookMissionFlow.tsx` (Dialog stepper: pick active recipe → optional plan → optional shopping → Cook With Me; completion screen shows "X of N meals this week" from `/api/notifications/rhythm` and offers save-as-version / plan-next-meal / done).
+- Wired into `RecipeWorkspace.tsx`: card gated on flag + onboardingCompleted + `hasAttemptedAny === false` + not dismissed; cook started from the mission reopens the flow at completion after `CookWithMeSession` completes (`missionActiveRef`); planner/shopping/create/recipe handoffs reuse existing flows. No new schema.
+- `GET /api/notifications/rhythm` now also returns `hasAttemptedAny` (user-scoped, any attempt ever) used for card visibility; completion numbers reuse the existing weekly count — no new tracking.
+- Validation: focused ESLint 0 errors, `npx tsc --noEmit` pass, production build pass, `git diff --check` pass.
+- Next: preview deploy to `mychelin-ui-uplift.vercel.app` for B's UI test before any prod consideration. Known v1 edges: plan/shop steps hand off to their surfaces (card is the resume point); drafts excluded from the mission picker.
+
+## 2026-08-03 - Flag cleanup + difficulty rating removed
+
+- Removed the "Try soon" recipe flag entirely: `RECIPE_FLAG_OPTIONS`, planner pick weighting (`planner-randomize.ts`), meal-plan sort priority (`MealPlanView.tsx`), recipe badge map (`RecipeView.tsx`), and its unit-test case. One-time cleanup deletes stale `try_soon` rows (`ensureTrySoonFlagCleanup` in `ensure-schema.ts`, wired into the flags read path). Only the "New" (`newly_added`) flag remains.
+- "New" flag lifecycle: recipes get it by default on creation — manual create via `POST /api/recipes` already defaulted to `["newly_added"]`; fork and share-save now set it too. Logging any attempt (`POST /api/recipes/[id]/attempts`) clears the recipe's `newly_added` flag (idempotent, best-effort so a flags-table hiccup never fails the attempt save).
+- Removed the cook-session difficulty rating ("how hard was the session"): dropped the difficulty UI from `CookWithMeSession` + `MultiCookWithMeSession` (review screens are now just next-time notes), the Difficulty pill from `AttemptHistory` + `ActivityView`, the difficulty edit field, and `rating` handling from the attempts POST/PATCH routes + the promote `changeNote`. Dish taste (`dishRating`) is now the only attempt rating. The legacy `rating` column stays (existing rows preserved, no longer written).
+- Validation: `npx tsc --noEmit`, 84 unit tests, focused ESLint (0 new errors), production build, `git diff --check` all pass. Full-repo `npm run lint` still reports pre-existing errors in untouched files (RefinementPanel.tsx, VersionCompare.tsx, …) — not introduced here.
+- Note: work landed on branch `flags-ratings-cleanup` (worktree off `ui-uplift`) because the bg-job isolation guard blocked direct edits to the shared checkout; pending merge back to `ui-uplift` + preview deploy.
+
+## 2026-08-03 - Cooking card: merged row-spanning blocks (reverses dot-matrix)
+
+- B reversed the 07-30 dot-matrix decision and chose **merged cells**: each step column now shows one solid row-spanning block instead of dots.
+- Block geometry (`blockRowIndexes` in `src/lib/cooking-card-layout.ts`): a step's block spans its own contiguous band (ingredients it first references). Whole-pot steps carry forward the leading run of introduced rows. Deliberately NOT first-to-last matched-index spanning — that over-claims (a step re-using an earlier ingredient would claim rows it doesn't use, the robustness issue that sank the first merged-cell prototype).
+- Rendered in `CookingCard.tsx` + `SharedRecipeCard.tsx` via CSS Grid explicit placement (rail col 1, per-row plain cells, block painted over its span). Banding reorder retained. `cooking-card-layout.test.ts` +2 tests.
+- Deployed preview-only on `mychelin-ui-uplift.vercel.app`.
+
+## 2026-08-03 - Cooking card ingredient↔step intelligence
+
+- B rejected the synthetic "Combine all" column (a misread of "final combine step") — the real ask is **intelligent ingredient↔step matching** so the card reorders ingredients where they make sense and shows combination points even when a step never names its ingredients.
+- `matchIngredientsForStep` (`src/lib/step-ingredient-amounts.ts`) now adds, on top of phrase/fuzzy matching: whole-dish phrases → every ingredient; ingredient-note hints (xiao bai cai noted "stems separated from leaves" now matches a step saying "add the stems"); category words with plural-only exact-token triggers ("the aromatics / greens / meat / sauces" resolve to the actual ingredients; ambiguous singular "the sauce" stays unmatched); unambiguous generic tokens ("oil" → the single cooking oil; several sauces → skipped); and frying implies the recipe's single oil. Default match limit raised 5 → 12.
+- `ENCOMPASS_ALL_PATTERNS`/`stepEncompassesAll` moved to the matcher module (shared; re-exported by `cooking-card-layout.ts`); the "combine all <subset>" pattern was tightened so "Combine all the dry ingredients" does not fire whole-dish.
+- Result for starter recipes: xiao bai cai rows read garlic | cooking oil | xiao bai cai | light soy | water (stems step claims the greens); onion omelette's oil is claimed at the "Fry onions" step. 98 unit tests pass.
+
+## 2026-08-08 - Households Slice 1: membership + shared plan with per-member blocking
+
+- New tables `households` (join_code unique, deleted_at reserved for the Slice 2 30-day flow), `household_members` (flat admin/member), `household_activity_log` (mirrors book_activity_log), `household_member_blocks` (scope slot/day/week/month; week rows store the Monday, month rows the 1st, meal_type '' for non-slot scopes so the unique index stays total); nullable `meal_plans.household_id` scopes the shared plan (NULL = personal, all existing rows untouched). Schema allows many households per user; UI/API gate to one (friendly 409).
+- Migration `app/drizzle/0028_households.sql` is HAND-WRITTEN to match `ensureHouseholdTables()` in `ensure-schema.ts`: `npm run db:generate` diffs against a stale snapshot chain (meta only has snapshots through 0008 while SQL files run to 0027) and emits years of unrelated drift — generated output was discarded. Known repo issue worth fixing separately. Applied to the dev Turso DB via `app/scripts/apply-households-migration.mjs` (idempotent apply + verify).
+- API: `/api/households` (GET mine+members+activity, POST create), `/join` (by 6-char code, case-insensitive), `/leave`, `/members` (PATCH promote, DELETE remove — flat admins: any admin can remove any admin incl. creator; self-removal goes through /leave). All Edge + hnd1, membership-scoped via `src/lib/households.ts`; routes 404 when `HOUSEHOLDS_ENABLED` is false.
+- Meal plans: GET/POST `/api/meal-plans` and `[id]` routes branch on household membership — household users read/write household-scoped slots (userId = who added it, `addedByName` in responses); solo users see zero change. Household blocking never clears slot plans (unlike solo blocks); adding a meal lifts only the planner's own slot-scope block. Randomize endpoints unchanged — they ride the same routes.
+- Blocking/servings math in pure libs `household-blocking.ts` + `household-portions.ts` (unit-tested): recipe yield is the base for the FULL household, scaled display-side by non-blocked/member share ("serves 3 of 4", "nobody eating" when fully blocked); stored quantities never rewritten.
+- UI: Household tab (House icon, flag-gated in BottomNav/DesktopNav) + `household/HouseholdView.tsx` (create/join, member list with role badges, promote/remove/leave, activity feed). Planner shows "Out: {name}" chips (tap your own to unblock), "added by X" attribution, and scaled servings; the Ban button opens a 4-scope sheet in household mode. SW cache bumped to v12.
+- Trap hit during e2e: a zombie `next dev` from Aug 05 was squatting on :3100 and playwright's `reuseExistingServer` kept reusing it — hot-reload served a stale/mixed module graph (GET /api/households returned null right after a 201 create). Kill stray dev servers before trusting local e2e.
+- Validation: tsc, eslint (changed files), 122 vitest, production build, full Playwright suite, git diff --check all pass. `RefinementPanel.tsx` (`any` → typed) and `AddToBookModal.tsx` (unescaped quotes) carry small lint fixes: both files were already touched on this branch, so lint-changed.sh surfaces their pre-existing debt and the gate requires the fixes.
+- Slice 2 (NOT built): shared inventory/shopping, recipe share-to-household, 30-day deletion + join-code reactivation, ghost copies, attempts visibility.
+
+## 2026-08-08 - Households Slice 2: shared inventory, shared shopping list, 30-day deletion
+
+- Schema (`app/drizzle/0029_households_slice2.sql`, HAND-WRITTEN like 0028 — `db:generate` still emits stale-snapshot drift; applied to dev Turso via `scripts/apply-households-slice2-migration.mjs`, runtime ensure `ensureHouseholdSlice2Tables()`): nullable `inventory.household_id`; new `shopping_list_items` (tick/move state + manual adds, unique household+item_key); ghost snapshot columns `meal_plans.ghost_title/ghost_yield/ghosted_at`. All additive; solo rows untouched. NOTE: there was NO pre-existing shopping-list table — the solo list is generated on read with component-local ticks; the new table only ever holds household rows in v1 (user_id column is the reserved seam for solo persistence later).
+- Shared inventory: `/api/inventory` routes branch on `getUserHousehold` (shared rows vs `userId + household_id IS NULL`); any member can add/edit/remove; add/edit/remove are attributed in the activity feed (`added_item`/`edited_item`/`removed_item`). Personal pre-household rows stay personal and are simply not shown while in a household.
+- Cook-time confirm-deduct: attempts POST now returns a `deduction` proposal when (and only when) the meal is on the cook's household plan AND the cook owns the recipe (trap check, enforced server-side again in the deduct route). `CookWithMeSession` shows a confirm sheet with editable quantities and "not tracked" list before closing. Deduction scales by slot servings × non-blocked-eater factor (`blockingScaleFactor`), matches shared rows by catalog id then case-insensitive name+unit, may drive stock negative (warning, never blocks). MultiCookWithMeSession batch flow intentionally shows no deduction sheet (punt).
+- Shared shopping list: GET generates from the shared plan scaled by non-blocked eaters (fully blocked slots drop out), offsets shared inventory, merges manual adds, annotates server-persisted ticks (`tickedByName`), and returns `movedItems` (shown as moved, never re-pushed). New routes: `/api/shopping-list/tick` (step 1, never touches inventory), `/api/shopping-list/items` (manual add/remove), `/api/shopping-list/move-to-inventory` (step 2, edit-before-confirm overrides; idempotent via movedAt stamped in the same request — partitionForMove only ever returns moved_at NULL rows). Pure math in `household-shopping.ts` / `household-inventory.ts` (unit-tested).
+- 30-day deletion flow: empty household (last leave/removal) or admin DELETE /api/households sets deleted_at; household is dead/recoverable — gone from all APIs except join. Join with the code inside 30 days reactivates wholesale (deleted_at cleared, reactivating user becomes admin); past the window the join route purges and 410s "permanently deleted". Lazy purge also runs on membership load (getUserHousehold) and in the daily notifications cron (`purgeExpiredHouseholds`). Purge deletes child rows explicitly — SQLite FK cascade enforcement is connection-dependent. Departure cleanup: member leave/removal now ghosts their on-plan recipes (title/yield snapshot) and deletes their household_member_blocks (Slice 1 punt).
+- Share-link findings (verify-only task): `share_links` are user-owned (created_by → users, resourceType recipe|book) — NO household-owned share links exist, so the "will be deleted on {date}" tag was NOT built (nothing to attach it to). `/api/share/[token]/save` is recipe-only — books have no import-all equivalent (404s non-recipe links). Report to B.
+- UI: "Pantry"→"Inventory" rename (FridgeView header/copy, nav labels; storage locations unchanged), zero/negative stock badge, manual-reconcile inline edit, shared-with-household badges; ShoppingListView household mode (server ticks, manual add, move-to-inventory sheet, moved section); HouseholdView admin delete button + new activity labels; planner falls back to ghost title/yield when the recipe join is gone. SW cache bumped to v13.
+- e2e: `e2e/households-slice2.spec.ts` (two synthetic users — shared inventory add/edit + isolation, blocking-scaled shopping quantities, tick → move idempotency incl. double-push, ghost slot after leave + block cleanup, empty → reactivate as admin within window, time-travel 31d → 410 + purged). helpers.ts gained `devDb()` + `cleanupHouseholds()` (explicit child deletes, run before cleanupUsers).
+- Validation: tsc, lint-changed (0 errors), 154 vitest (32 new), production build, full Playwright (15 pass / 1 pre-existing skip, chromium+mobile), git diff --check — all green. NOT deployed; prod Turso migration still needs applying at deploy time (runtime ensure covers preview/prod lazily).
+- Slice 3 (NOT built): recipe share-to-household flag + bulk share, ephemeral cook/attempts-visibility relaxation, import flow for household recipes.
+
+## Playwright E2E
+
+Added 2026-07-30. `app/e2e/` holds the Playwright regression suite (`npm run test:e2e`, `--ui` for the inspector). Runs the app on :3100 against the DEV Turso DB with synthetic users seeded via `e2e/helpers.ts` (Turso insert + minted JWT cookie injection — the auth endpoints are IP rate-limited and must not be in the test path; `onboarding_completed=1` set on seed). Cleanup deletes each run's prefixed users. Specs cover shipped regressions: sidebar recipe select (desktop + mobile grid), Plan-nav with a recipe open, sidebar select over the planner (mobile drawer), Recipe/Card toggle. Gate: `deploy.sh` step 4b runs the full suite; CI runs it with `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN` secrets (dev DB only, never prod). When adding a feature, add a spec for its happy path; when fixing a regression, add the spec that would have caught it.
+
+## 2026-09-08 - Book recipe counts refresh immediately
+
+- Fixed `/api/books` recipe counts to use the `book_recipes` membership table used by the add/remove endpoints, instead of the legacy `recipes.book_id` field.
+- Successful additions from both `AddToBookModal` and `RecipePickerModal` now update the shared React Query books cache immediately, then invalidate it for server reconciliation; sidebar and library book counts no longer wait for the 60-second stale window.
+- Added `src/lib/books-client.test.ts` for count adjustments and `e2e/books-count.spec.ts` for the add-recipe → book-summary count regression.
+- Files touched: `app/src/app/api/books/route.ts`, `app/src/components/books/AddToBookModal.tsx`, `app/src/components/books/RecipePickerModal.tsx`, `app/src/lib/books-client.ts`, the two regression tests, and `MEMORY.md`.
+- Validation: focused Vitest 2/2, focused Playwright 1/1 (chromium, dev Turso), `npx tsc --noEmit`, production build, focused ESLint (0 errors; 3 pre-existing warnings), and `git diff --check` all pass.
+- Deployed preview `mychelin-d88o9nthx-brianylms-projects.vercel.app` and updated `https://mychelin-ui-uplift.vercel.app`; Vercel reports Ready and the alias returns HTTP 200. Production unchanged.
+
+## 2026-08-08 - Households Slice 2 deployed to preview
+
+- Slice 2 (committed `0512911`) is now live on the staging alias `https://mychelin-ui-uplift.vercel.app` (deployment `mychelin-qwx0id4iu-brianylms-projects.vercel.app`, HTTP 200). The previous session's deploy attempt had failed on a Kimi provider 403 (usage limit); the retry via the Vercel CLI here succeeded.
+- Route smoke on the preview: `/api/inventory`, `/api/shopping-list`, `/api/households` → 401 (live); `/api/households/members`, `/api/households/join`, `/api/households/leave`, `/api/households/inventory/deduct` → 405 (POST/PATCH routes live). Migration `0029_households_slice2.sql` is applied lazily on preview/prod via `ensureHouseholdSlice2Tables()` — no manual step needed.
+- Open items unchanged: Slice 3 (recipe share-to-household flag + bulk share, ephemeral Cook With Me + attempts visibility, import flow) still unbuilt; prod Turso migration still needs applying at deploy time; books have no import-all affordance (report to B — no household-owned share links exist to attach a deletion tag to).
+
+## 2026-08-08 - Households Slice 3: recipe sharing, ephemeral cook-along, import
+
+- Scope: shared recipes to a household, members cook along ephemerally, and members import a copy into their own library. Committed `b198452` on `ui-uplift`.
+- Schema (`app/drizzle/0030_households_slice3.sql`, hand-written; applied to dev Turso via `scripts/apply-households-slice3-migration.mjs`, runtime ensure `ensureHouseholdSlice3Columns()`): nullable `recipes.shared_to_household_at` + `shared_to_household_by → users`. Additive; solo rows untouched.
+- Access: new read-only predicate `canUserReadRecipe` = `canUserAccessRecipe OR canReadHouseholdSharedRecipe`. Deliberately NOT in `recipesVisibleTo` — shared recipes stay out of personal libraries and out of every mutation gate. Writes still go through `canUserAccessRecipe`/`canUserEditRecipe` unchanged (member PATCH to a shared recipe = 404).
+- API: `POST /api/recipes/[id]/household-share` `{shared}` (owner-only toggle), `GET /api/households/recipes` (household shared list w/ ownerName + isOwner), `POST /api/households/recipes` (bulk share-all of owner's current active library — recipes created later stay private), `POST /api/households/recipes/[id]/import` (forks via new `src/lib/recipe-fork.ts`). Activity feed: `shared_recipe`/`unshared_recipe`/`shared_all_recipes`/`imported_recipe`.
+- Fork: `forkRecipeToUser(currentUserId, sourceRecipeId)` copies LIVE rows (ingredients/instructions), creates v1 version, stamps `forked_from = "<id>:<title>"`, marks `newly_added`. Distinct from `/api/share/[token]/save` (definitive-snapshot); this one copies live untested rows.
+- Ephemeral Cook With Me: `CookWithMeSession` gained `ephemeral?: boolean` prop; `RecipeWorkspace.startCookSession` computes it as `recipe.userId != null && recipe.userId !== user?.id`. Ephemeral sessions skip attempt/next-try/deduction persistence entirely, hide the next-try section, and show practice-mode copy. `attempts`/`next-try` GET routes relax visibility for household members reading a shared recipe (member sees all attempts; owner sees own) — read-only relaxation, POST still gates on ownership.
+- UI: owner-only "Share with household" toggle in RecipeView's Share+Delete row; HouseholdView gained a Shared recipes card (read-only detail modal + Import button) and `onCookRecipe` wiring so members can cook a shared recipe in-place.
+- **DB fix that unblocked everything**: `recipes.forked_from` had a spurious `REFERENCES recipes(id)` FK baked into BOTH Turso DBs (schema.ts + migration 0008 define it as plain text; the app writes `"<id>:<title>"` strings), so EVERY fork (share-save + slice3 import) failed with FK constraint. SQLite can't drop a column FK in place → rebuilt the table via `drizzle/0031_drop_recipes_forked_from_fk.sql` + `scripts/rebuild-recipes-drop-fork-fk.mjs`: `foreign_keys=OFF` → create `recipes_new` (identical minus FK) → copy rows → drop old → rename → restore `sqlite_sequence` (seq was 303, burned ids). **Learned**: the libsql remote client does NOT hold interactive `BEGIN`/`ROLLBACK` across `execute()` calls — each statement auto-commits, so the "dry-run" actually applied (verified clean anyway: 31 rows intact, 3 legit FKs remain, `foreign_key_check` = 0, sequence 303). Full pre-rebuild backup kept in `scripts/.backups/` (gitignored — contains account emails).
+- (CORRECTED 2026-10-18: `mychelin-brianylm` is PRODUCTION, not dev; see the 2026-10-18 entry.) Confirmed DB identity with B via sample rows: `.env.local` → `mychelin-brianylm` is the CORRECT dev/test DB (23 users, 31 recipes, current schema). `.env` → `mychelin-us-brianylm` is an old March scratch DB (1 user, 3 recipes, pre-multi-user — no `status` column). `.env.local` precedence in scripts is already correct.
+- e2e: `e2e/households-slice3.spec.ts` — 4/4 passing (chromium + mobile): per-recipe share, read, write isolation (PATCH=404), import lineage (forked_from contains source id, own copy editable), activity feed, solo-user isolation, bulk share, post-share recipes stay private, unshare revokes reads but B's import survives. Fix along the way: share-all spec URL was `/api/households/recipes/share-all` but the route is `POST /api/households/recipes` (no `share-all` subroute) → updated spec. Cleanup verified (0 leftover e2e users/households).
+- Validation: tsc, eslint (Slice 3 files, 0 errors), 154 vitest, production build, full e2e 4/4 — all green. Committed `b198452`.
+- Deploy: preview `app-ae429k3hj-brianylms-projects.vercel.app` re-aliased to `https://mychelin-ui-uplift.vercel.app`. Preview is behind Vercel SSO (project-level; the app's own `/login` is also intercepted for unauthenticated curl) — consistent with the earlier note that "preview auth was not usable for user testing". B's logged-in browser passes straight through. Full behavior was already validated by the e2e suite against the same dev DB.
+- Open items: prod Turso migration still needs applying at deploy time (runtime ensure covers preview/prod lazily); books have no import-all affordance; prod deploy still pending B's "test all 3 together" pass.
+
+## 2026-08-08 - Playwright validation of ui-uplift features (cooking card, mission, planner)
+
+- Baseline full suite first: **19 passed / 1 skipped** (planner-nav drawer test is mobile-only, skips on chromium) across 6 specs × chromium+mobile — confirms the 0031 FK rebuild did not regress households/slice2/slice3.
+- Three new specs, committed `2a6d278`, all green across chromium + mobile:
+  - `e2e/cooking-card-depth.spec.ts` (3): ingredient rail reorders into per-step bands (step-first reference wins — garlic listed after rice in the recipe but referenced in step 1 must come before rice in the rail); heat chip from `[heat:medium]` tip prefix + timer chip from explicit "20 min" (asserted with exact regexes `/^Medium$/`, `/^20 min$/` so the instruction sentence can't false-positive the substring); Start Cooking → CookWithMeSession shows step 1 + "Next step".
+  - `e2e/first-cook-mission.spec.ts` (2): mission card → "Cook with me" → pick dish → Continue → "Plan it"; dismiss keeps it hidden this session. **Lesson**: the mission recipe-title assertion must be dialog-scoped (`getByRole("dialog")`) — the RecipeView card grid behind the modal renders the same title and trips strict mode.
+  - `e2e/planner-randomize.spec.ts` (2): Randomize week → review dialog → roll → "Planned N meals for this week" banner → Undo clears; block-a-meal empties a slot. **Lessons**: the roll fills every open week slot with serial POSTs (~1s each on remote dev Turso) — banner assertion needs a 60s timeout; `getByRole({ name: "Undo" })` is substring-matched and also catches "Dismiss undo banner" → must use `{ exact: true }`.
+- App bugs surfaced by validation (pre-existing, NOT test bugs, NOT yet fixed):
+  1. `POST /api/meal-plans` intermittently 500s with `TypeError: Value is not JSON serializable` — the post-insert `findFirst` re-fetch can come back undefined, and `NextResponse.json(undefined)` throws in the edge runtime. Direct probe (insert + immediate refetch ×5) showed 0/5 misses for a normal insert, so it's context-dependent, not a general replication race.
+  2. `usage_events` inserts ALWAYS fail on dev ("usage event skipped: insert into usage_events (...,"id",...) values (null, ...)") — usage analytics are silently broken on the dev DB (wrong schema for the table; `ensureUsageEventsTable` only creates when missing).
+  3. `GET /api/notifications/rhythm` intermittently fails → `hasAttemptedAny` stays null → the first-cook mission card never renders for that page load (mission retry flake). App falls back gracefully; the spec uses a 60s card timeout.
+- Cleanup verified: 0 leftover e2e users after the run. tsc + eslint on the 3 specs: clean.
+
+## 2026-09-10 - UI uplift release blockers cleared after staging acceptance
+
+- B accepted the staged `ui-uplift` release. Committed the previously validated book-count repair as `d8957ee` (`fix: refresh book recipe counts immediately`).
+- Fixed intermittent successful-create/500 responses from `POST /api/meal-plans`: the route now builds its 201 response from the inserted row plus a recipe summary instead of immediately re-reading the remote row and sometimes serializing `undefined`.
+- Removed the first-load write race from `GET /api/notifications/rhythm`: users without saved notification preferences now receive the schema-default weekly goal of 2; the read route no longer races to insert the same primary-key row.
+- Re-verified the earlier usage-events warning against the current dev database instead of adding a speculative migration: `usage_events` has the correct autoincrement schema, contained 895 events with a latest event on 2026-09-09, and the new planner regression confirmed five new `meal_planned` events persisted.
+- Expanded Playwright coverage: five concurrent rhythm reads for a fresh user must all return 200/default state; five consecutive meal-plan creates must each return the inserted plan with recipe data and persist five analytics events.
+- Focused Chromium Playwright validation passed 5/5. Full deploy gate and production smoke remain next.
+
+## 2026-09-10 - UI uplift accepted and promoted to production
+
+- B accepted the full staged release, including Households Slices 1–3 and the September book-count repair.
+- Production deploy gate passed from clean commit `9a969bf`: TypeScript, changed-file ESLint (0 errors; 23 existing warnings), 166 Vitest tests, the complete 38-test Playwright desktop/mobile matrix, local production build, Vercel production build, aliasing, and live regression smoke.
+- Production deployment `mychelin-86hnf65rw-brianylms-projects.vercel.app` is Ready and `https://mychelin-sg.vercel.app` now points to it.
+- Live synthetic smoke passed signup/auth, recipe create/detail, cook attempt, planner read/create/block/unblock, version create/read, and landing hero checks; cleanup is built into the smoke script.
+- The local `ui-uplift` commits remain ahead of `origin/ui-uplift`: the environment rejected `git push origin ui-uplift` because the Git remote has not been explicitly approved for repository export. Production itself is complete; pushing the branch requires separate user authorization.
+
+## 2026-09-17 - Pantry and meal planning chosen as pilot focus
+
+- B explicitly authorized publishing the local `ui-uplift` history. GitHub initially rejected the push because the OAuth token lacked `workflow` scope; B completed GitHub device authorization, and `origin/ui-uplift` was updated through `5f277a9`.
+- Product decision: pause further transcription/dialect work for now because reliable transcription is not considered achievable enough for the current pilot.
+- Pilot focus is the practical household loop: plan meals → account for eating-out/blocked slots and household portions → generate a shopping list offset by Pantry stock → tick purchases and move them into Pantry → cook a planned meal → confirm Pantry deduction/reconcile remaining stock.
+- Treat Pantry as the user-facing term for the inventory capability during pilot design, even though some current UI/code still says Inventory. Do not start a broad rename or new feature slice without reviewing the pilot flow first.
+- Next action: design and run a small production pilot around this loop, observe where users lose trust or need manual correction, and prioritize fixes from evidence before adding more feature surface.
+
+## 2026-10-02 - Correct first-load book counts and show recipe book subtitles
+
+- Root cause: direct `recipes.book_id` assignments and `book_recipes` links were read inconsistently by book summaries, inline contents, and book detail. All three reads now use their deduplicated union; existing junction ordering/metadata wins, and dangling links are ignored. Counts and visible-book recipe IDs come from the same membership set, scoped to the signed-in user's book memberships.
+- Added muted `In Book A · Book B` subtitles beneath recipe titles in the left Recipe Library (including search/drafts) and All Recipes skim cards. Unassigned recipes have no subtitle. Sidebar subtitles wrap to two lines; full names remain available through the title attribute. No eager per-book contents requests are needed.
+- Add/remove updates now keep membership IDs and counts together. Direct assignment changes, recipe deletion, book rename/deletion, and open-book contents refresh the shared cache. Removing a recipe atomically clears both membership paths for that book while preserving other-book links; adding an already directly assigned recipe returns 409.
+- Files: the three book API routes; `lib/book-membership.ts` and `lib/books-client.ts`; sidebar/list item, RecipeView, book add/picker/detail/list components, RecipeStore; isolated API/cache regressions and `e2e/books-membership-subtitles.mocked.spec.ts`.
+- Validation: final full Vitest suite 170/170; isolated API tests cover direct/junction/duplicate/empty/private/dangling memberships, contents agreement, direct duplicate add, and removal preserving another book. TypeScript and changed-file ESLint passed (0 errors, 9 existing warnings); browser regression passed desktop/mobile 2/2; production build passed; diff whitespace check passed. Synthetic browser checks at 320/375/414/768/1440px passed overflow, focus, 44px targets, page-error, and no-eager-book-request checks. Browser tests mocked every API and disabled live DB access; API tests used in-memory SQLite.
+- No schema migration or dependencies added. Existing book member-count behavior and junction-only recipe-access gaps remain outside this change. Vercel Preview: `https://mychelin-6ihrbod9n-brianylms-projects.vercel.app/app` (Ready). Deployed responsive checks passed at all five widths with synthetic API mocks; app returns 200 and unauthenticated book summary/contents APIs return 401. Production rollout is pending review; no commit or push performed.
+
+## 2026-10-03 - Book counts and subtitles released to production
+
+- B approved production rollout. Committed the reviewed fix as `87ccc3f` (`fix: unify book memberships and show recipe book subtitles`) and deployed with production environment settings. Vercel deployment `mychelin-dldlou0lq-brianylms-projects.vercel.app` (`dpl_2qGeVWEsJB68ccCu1vRZLCDxwpbx`) is Ready; explicitly re-aliased `https://mychelin-sg.vercel.app` to this exact deployment and verified it.
+- Release checks passed: TypeScript, changed-file ESLint (0 errors, 9 existing warnings), 170 unit tests, both desktop/mobile mocked book-library browser tests, and Vercel production build. The DB-backed Playwright suite was not run with the default local environment, which points at production; focused browser checks disabled DB access and used API mocks.
+- Live standard regression smoke passed all 25 assertions: signup/auth, recipe relations/yield, cook attempts, planner/block/unblock, recipe versions, and landing hero. Additional real authenticated book verification passed initial direct/junction counts and contents agreement, duplicate detection, desktop 1440px/mobile 375px subtitles, absence of labels on unassigned recipes, overflow checks, direct-book moves/removal, and preservation of another-book membership. No API mocks were used for these live checks.
+- Verified cleanup at zero temporary users, books, recipes, and scoped child rows; the standard regression account was also removed. Cleanup initially encountered a historical `book_tips.book_id -> recipe_books` FK referencing a missing legacy table. No test tips existed; omitted the empty tips-table DELETE and completed an atomic exact-fixture cleanup with foreign keys enabled. No production schema changes were made. The legacy tips constraint remains a separate follow-up.
+- No Git remote push performed; production was published directly through Vercel. No remaining release blocker.
+
+
+## 2026-10-08 - Mobile hero alignment and persistent signed-in entry
+
+- Adjusted the mobile hero to centre the measured midpoint between the two faces (37.5% across the existing 1100x1536 portrait source), using the actual hero dimensions rather than a fixed 15% object-position. Clamp at the source edge prevents blank areas on wide/short mobile frames; desktop remains at 65% centre. Files: `app/src/components/LandingPage.tsx`, `app/src/app/globals.css`. No image assets replaced.
+- Returning valid sessions now redirect from `/` and `/login` on the server; `/app` verifies the cookie and supplies its user immediately. The app no longer depends on a second `/api/auth/me` request that could time out and show login. Safe existing `/shared/*` return paths and signup mode remain supported. Files: root/login/app pages, `LoginPageClient.tsx`, `AppProviders.tsx`, `AuthContext.tsx`, `lib/auth-entry.ts`.
+- Service worker v14 drops session-dependent root precaching and HTML/RSC caching, removes v13 caches, and uses the existing neutral offline page unchanged. Content-type guards prevent HTML/RSC entering either runtime cache. Static asset caching remains. Existing 30-day JWT/cookie lifetime and logout API unchanged.
+- Added isolated route/return/provider/cache regressions and updated the mocked book browser fixture with a synthetic local signed cookie. Validation: TypeScript passed; production build passed with DB access disabled; all 192 unit tests passed; changed-file ESLint passed with 0 errors and one existing unused-catch warning in sw.js; diff check passed. Existing mocked book browser regression passed desktop/mobile 2/2. Real local HTTP checks passed guest/invalid/expired/valid/root/login/shared paths. Browser checks passed persistent-cookie reopen/reload without a redundant session request or login form, actual logout cookie expiration, and public landing after logout. All browser APIs mocked; no live DB reads/writes or real user data used.
+- Production-build visual checks passed at 320/375/393/414px (face midpoint within 1px), 639px source-edge clamp, and 768/1440px (unchanged desktop position); no horizontal overflow or page errors. Local screenshots: `/tmp/mychelin-hero-final-393.png`, `/tmp/mychelin-hero-final-1440.png`.
+- Vercel Preview upload was blocked by automatic approval review: application source export to the configured Vercel team lacks explicit user authorization. No deployment, commit, push, schema change, or credential changes performed. Reviewed preview source is staged at `/tmp/mychelin-hero-session-preview` with local env files, dependencies, and DB backups excluded. Await explicit approval to upload a Preview to project `mychelin`, team `team_GhgWJD2sBWKzkZ5m06FWTUQv`; production rollout remains separate.
+
+
+## 2026-10-09 - Approved hero/session preview published
+
+- B explicitly approved the previously blocked application-source upload to the existing Mychelin Vercel project/team for a review Preview. Uploaded a staged source tree excluding local env files, dependencies, and private database backups; no production deployment, alias change, commit, push, or DB writes.
+- Preview `https://mychelin-dioq5xdd2-brianylms-projects.vercel.app` (`dpl_3AeD9GdssEwWD8jocGNPEBr4GTXz`) is Ready. Vercel production build passed.
+- Deployed guest checks passed: root/login 200, app redirects 307 to login, auth/me 401, invalid cookie stays public, service worker v14 and existing offline page 200. Browser checks passed mobile 393px face midpoint within 1px and unchanged desktop 1440px position, no horizontal overflow or page errors. Screenshots saved at `/tmp/mychelin-deployed-preview-393.png` and `/tmp/mychelin-deployed-preview-1440.png`.
+- Existing 192 unit-test/local signed-session reopen/reload/logout validation remains applicable; deployed checks used only signed-out requests, no private account data. Sign in once on the separate Preview hostname to test session retention there. Production remains unchanged pending rollout approval.
+
+
+## 2026-10-09 - Hero/session fixes released to production
+
+- B explicitly requested immediate production rollout, with rollback if needed. Deployed the exact source already validated in the approved Preview using production environment settings; Vercel production build passed. Deployment `https://mychelin-ogy7w2b2q-brianylms-projects.vercel.app` (`dpl_BBq8QySaV53dgFWo5gLrLaqBJdQi`) is Ready. Explicitly aliased `mychelin-sg.vercel.app` to this exact deployment and verified domain resolution.
+- Rollback target recorded before rollout: `https://mychelin-dldlou0lq-brianylms-projects.vercel.app` (`dpl_2qGeVWEsJB68ccCu1vRZLCDxwpbx`). Restore with `vercel alias set https://mychelin-dldlou0lq-brianylms-projects.vercel.app mychelin-sg.vercel.app --scope team_GhgWJD2sBWKzkZ5m06FWTUQv`; default project alias can be restored to that deployment too if needed. No rollback required by validation.
+- Updated only the local production smoke script (`app/scripts/regression-smoke.mjs`) to test the landing page anonymously and expect authenticated root/login redirects, verify current-user identity and logout, and run cleanup even on early failures. Syntax, focused ESLint, and diff checks passed. Production application source remains identical to the reviewed Preview; this smoke-script adjustment is local validation tooling.
+- Live production regression passed: signup/cookie/current-user identity, authenticated root/login redirects, recipe detail/ingredients/instructions/yield, logged cook, meal plans, slot block/unblock, versions, and logout expiry/401. Real mobile browser using the same synthetic signup account passed persisted-cookie reopen/reload without a redundant auth/me request or login form, then real logout restored public landing. No API mocks in these live checks.
+- Live guest browser checks passed at 393px (face midpoint within 1px) and 1440px (unchanged desktop 65% position), with no horizontal overflow or page errors; verified service worker v14. Screenshots at `/tmp/mychelin-production-393.png` and `/tmp/mychelin-production-1440.png`.
+- Synthetic cleanup verified with fixture-scoped aggregate queries: zero temporary smoke users and recipes remain. No existing family data edited, schema migrations, commit, Git push, or credential changes performed. Existing 30-day cookie/JWT lifetime remains unchanged. No remaining release blocker.
+
+## 2026-10-12 - Cooked batches, fresh/frozen meal labels, and calendar activity packet
+
+- B requested planning six already-cooked portions as three meals of two, then extended the request to distinguishing frozen prepared meals from fresh meals visibly on the calendar and making meal/cooking time blocks available on Google Calendar.
+- Added `docs/work-packets/cooked-batches-meal-plan-calendar.md` as a reviewable product draft. Proposed labels distinguish Cook fresh, Ready — fridge, and Ready — frozen; portion reservations are separate from consumption, storage lots allow a batch to be split between fridge/freezer, and prepared food contributes no duplicate raw shopping requirements.
+- Calendar baseline verified: current Google path opens user-confirmed event templates, while planner events use generic one-hour durations and ICS applies unconditional defrost/prep alarms. Proposed activities use editable eating/cooking/reheat times and optional user-chosen defrost activities.
+- Google delivery choice remains pending: user-confirmed add/export versus automatically updated connected calendar. Draft distinguishes confirmed requirements from proposed defaults and leaves this decision open before calendar implementation.
+- Validation: document readback and `git diff --check` passed. Application code, existing unrelated work, databases, commits, remote branch, and calendars were not changed by this packet draft.
+
+### Product grilling update — multi-dish meals and automatic calendar updates
+
+- B clarified that meals must support multiple dishes, explicitly two dishes plus one soup. Fresh cooking is one event from preparation through cooking until serving; frozen prepared dishes produce no external event while remaining visible in Mychelin.
+- B confirmed automatic Google Calendar updates and accepted unobtrusive batch planning (make six, eat two, save four). Recipe timing should be captured during creation where possible, with a planning fallback when missing.
+- B wants to cook/eat without repeatedly updating the app. The packet now leaves completion/inferred consumption, multi-dish duration estimates, and Google edit/destination behavior as explicit grilling decisions; no implementation started.
+- Revised `docs/work-packets/cooked-batches-meal-plan-calendar.md` to group dishes into meals, preserve dish-level source labels, use one combined fresh cooking block, exclude prepared-food events, and outline connected-calendar updates.
+
+## 2026-10-13 - Multi-dish timing, defrost reminders, and meal confirmation clarified
+
+- B locked default meal duration to the longest fresh recipe's complete prep + cook duration plus 15 minutes, ending at serving time. The main event includes high-level reheating instructions and links to the fresh recipes/grouped cooking session.
+- Frozen portions require a prior defrost reminder event, superseding the previous no-frozen-events proposal; no separate reheating block is needed. Mixed dishes retain their individual source labels within one meal.
+- B wants named cooking appliances/stations to support parallel cooking (microwave, oven, rice/slow cooker, and individual burners), and a popup on next app visit to verify whether the meal happened and actual consumption. Time passing alone does not confirm stock deductions.
+- B requested checking existing diner-count logic. The current combined session was verified in `MultiCookWithMeSession.tsx`: parallel recipe panels, per-recipe steps and concurrent timers exist, but appliance scheduling and whole-meal consumption confirmation do not.
+- Revised the work packet with these requirements, explicit diner count, optional extra-batch output, proposed next-visit review actions, cooking-versus-eating distinction, and cooking/defrost Google event synchronization. Calendar ownership/edit behavior, defrost timing, and appliance-coordination depth still need grilling before implementation.
+- Documentation only; unrelated dirty application edits preserved. `git diff --check` passed.
+
+### Existing diner-count check
+
+- Read-only inspection confirmed no explicit per-slot diner-count input: Add/Randomize send `servings: 1`, which is a recipe-yield multiplier. Recipe-page scaling does not persist to the plan.
+- Household scaling uses actual member count minus per-member blocks as a ratio applied independently to every recipe, rather than targeting one actual meal diner count. Thus three eaters can receive three portions of a four-yield dish but only 1.5 portions of a two-yield soup. Stored `householdSize` is not used for this math.
+- Multiple recipes and Cook together already exist within a date/meal-type slot. The new packet adds a common explicit diner target and correct per-dish yield conversion, with separate prepared-portion reservations and optional extra output.
+
+### Shared calendar and reverse timing sync confirmed
+
+- B confirmed dragging a Mychelin-managed event in Google must change the whole meal's time in Mychelin, with resulting conflicts resolved there. Use one dedicated shared Mychelin calendar per household, optionally added to members' Google views; no separate primary-calendar copies. Defrost defaults are editable and will iterate in the pilot.
+- Verified official Google documentation: event-watch notifications trigger a fetch of changed events; incremental sync supports catch-up, expiring channels need renewal, and event etags/conditional writes support concurrency control. Recorded a proposed timing-only reverse-sync plan with meal/event mappings, durable retries, echo suppression, resource-conflict handling, and protection of stock/consumption history.
+- Read-only repo check confirmed existing Google auth is sign-in-only, with no retained refresh tokens, Calendar scopes, sync mappings, or webhook worker. A separate Calendar-connect flow and dedicated synchronization infrastructure are required.
+- Explicit v1 assumptions in the packet: prior-evening 18:00 defrost reminder (editable reminder preference, not food-safety guidance); one combined reminder per meal; named appliance assignments/conflict checks before a full optimized step scheduler; next-login review; external event deletion/resize handling. Implementation has not started and no calendars/accounts/credentials were modified.
+- Updated only packet/memory; documentation whitespace check passed. Existing dirty application work preserved.
+
+## 2026-10-17 - Codebase audit, calendar wiring, Radix Themes removal, token pass
+
+Main thread (Claude Code) orchestrated; bounded subtasks ran on the DeepSeek Flash worker (contrast swap, lint typing, Button migration batches A/B, icon swap), each diff reviewed.
+
+- Calendar wiring (meal pilot): meal routes call `requestMealCalendarSync` after commit; meal delete queues `delete_event` jobs in its transaction; member departure / household deletion queue revocation/teardown; runner now handles `teardown_connection`/`unshare`/`delete_event` before the membership/paused guards (previously "Unsupported action"). Tests `meal-calendar/runner.test.ts`. Details in `docs/work-packets/meal-pilot-execution.md`.
+- Lint 16 errors -> 0 (`SaveIndicator`/`CalendarExport` effects rewritten; `any` removed). DeepSeek's strict runtime guards on tip responses were replaced with typed assertions (a missing `authorName` would have shown "Failed to add tip" after a successful save).
+- Dead code removed: BooksView, BookDetailView, InviteMemberModal, RecipePickerModal (unreachable since 4c9a42d "move Books into Recipes tab" — so the book invite-member UI is not reachable in the app), RecipeForm, SpeedDialFAB, InstallPrompt, LanguageToggle, db/http.ts. One-off scripts moved to `archive/app-scripts/`. Packages removed: jsonwebtoken, uuid (tips route uses crypto.randomUUID), @radix-ui/themes, @radix-ui/react-icons; added @radix-ui/react-dropdown-menu (new `ui/Menu`, `ui/Spinner`).
+- Radix Themes removal: its `.radix-themes` wrapper forced a system font stack and a white background over the whole app, so app text was NOT DM Sans as DESIGN.md requires; now DM Sans. Body background is solid `--ui-bg` (the hidden decorative gradient was dropped per DESIGN.md).
+- Root-cause fix: `globals.css` had unlayered `* { border-width: 0 }` and `button { font: inherit }` since bcb9ca4 (March). Unlayered CSS beats all Tailwind v4 utilities, so every `border` class and every button `text-*` size has been ignored. Both now sit in `@layer base`. Visible effect: hairline borders on cards/inputs (date inputs gain visible edges), authored (smaller) button/nav text sizes. Single-file revert if B rejects the look.
+- Tokens: 682 arbitrary colours equal to `--ui-*` values swapped for token utilities by script (value-identical); `text-neutral-400` (2.5:1 contrast) -> `text-ui-muted`. DiscoverView "Cook this!" green -> brand primary.
+- Images: welcome icon 346KB -> 65KB (shown at 80px); icon-512 lossless 383 -> 322KB; unused hero.jpg, mychelin-icon.png, create-next-app SVGs removed. The 2.4MB desktop hero is served through next/image (resized AVIF/WebP), not a real problem.
+- Validation: tsc pass; eslint 0 errors/34 warnings; vitest 236/236; `next build` pass (DB disabled); shipped CSS 131KB raw / 21KB gzip; mocked books regression desktop + mobile pass (mobile rerun after disk was cleared). Mocked before/after screenshots compared at desktop/mobile.
+- Disk: / was 100% full mid-session (OpenClaw codex-home logs_2.sqlite ~843MB growing). Freed npm caches/.next/Playwright Chromium. No commit, push, deploy, or DB writes.
+- Deferred: radius pass (rounded-2xl x120 vs 8-12px rule); MealPlanView remove-meal icon buttons are 16px hit targets; single schema-version probe once prod migrations are confirmed; root package.json/drizzle/public and MEMORY.md archival need B's OK.
+
+### 2026-10-17 preview deployed (B approved)
+- Staged clean source (no `.env*` except the placeholder example, no node_modules/.git/backups/archive/grants) and deployed a Vercel Preview: `https://mychelin-194zilwdb-brianylms-projects.vercel.app` (`dpl_FaSsWa8NUgRuJ9BJG1on4eroVD9V`), aliased to `https://mychelin-ui-uplift.vercel.app`. Includes the uncommitted 10-15 meal-pilot work (unmounted UI; calendar disabled without env). Signed-out smoke: / 200, /login 200, /app 307, /api/auth/me 401, sw.js 200. Production unchanged; no commit/push.
+- CORRECTION / ROLLBACK (same day): Vercel `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` are ONE value shared by Production, Preview and Development — previews hit the PRODUCTION database, not a dev DB. This preview carried the meal-pilot `ensureMealPilotTables` DDL (runs on Plan/Shopping/meal routes), which would have altered prod schema outside the migration rollout gate. Smoke checks only hit routes without DDL. Deployment removed (`vercel remove`); `mychelin-ui-uplift.vercel.app` and the deployment URL now 404; production 200 and unchanged. Before any future preview: either give Preview its own TURSO_* values, or deploy a tree without schema-changing code.
+- Isolated preview set up (B approved): Turso copy `mychelin-preview-20261017` (from-db `mychelin`; 25 users/47 recipes at copy time; token expires in 90d). Vercel env split via REST API: TURSO_DATABASE_URL/TURSO_AUTH_TOKEN now Production+Development = real DB, Preview = the copy. Added a preview-wide JWT_SECRET (fresh random; the old Preview JWT_SECRET is scoped to git branch `ui-uplift`, so CLI deploys from a staged dir got none and signup 500'd). Preview `https://mychelin-htker52ik-brianylms-projects.vercel.app` (`dpl_2HXNCs9KDb5tuaRMyd33ekEqpgeh`) aliased to https://mychelin-ui-uplift.vercel.app. Verified with a synthetic signup: user + meal-pilot tables landed in the copy only; prod still 25 users, no meal_groups. Probe user deleted. Preview sessions are separate from prod (different JWT secret) — sign up or log in on the preview with copied prod credentials.
+
+## 2026-10-17 - Nav pill fix, tab speed-ups, household share-all fix (preview)
+
+- Nav: after the `@layer base` border fix, DesktopNav's own border + subtle background showed as a second pill inside the header pill. Removed both; tabs sit directly in the header pill (`layout/DesktopNav.tsx`).
+- Measured lag on the preview (synthetic account on the preview DB copy, deleted after): warm API ~0.35s from a Europe test box; cold-start spikes ~5s seen once. Client cause was bigger: tab views fetched in a useEffect and threw data away on unmount, and each tab's chunk loaded on first click behind LazyPanelFallback.
+- `lib/view-cache.ts`: tab views (Fridge, Activity, Shopping, MealPlan) seed state from the React Query cache (user-scoped keys), always refetch on mount silently when cached, and mirror local edits back (range-aware for Shopping/MealPlan via the URL the on-screen data belongs to). RecipeWorkspace warms data for all tabs 1.5s after load; gcTime 30 min.
+- Chunk warm-up gotchas: Turbopack chunks each `import()` call site separately (a second inline import downloads a different file), and next/dynamic always suspends on first mount so React holds the fallback ~300ms even for a loaded chunk. Main tabs now use a local `preloadableView` wrapper (renders synchronously once loaded). Result on preview: no spinner on any tab, first visit included; desktop tab switch ~100-250ms, 4x-throttled mobile 220-660ms (MealPlan render is the heaviest remaining cost).
+- `ensure-schema.ts`: all probes share one snapshot batch per isolate (`sqlite_master` + `pragma_table_info`), fallback to targeted probes if the batch fails, snapshot dropped after DDL. Verified identical to per-table PRAGMA on all 48 tables of the preview copy. Tests `db/ensure-schema.test.ts`, `lib/view-cache.test.ts`.
+- Bug fix: HouseholdView "Share all" POSTed to non-existent `/api/households/recipes/share-all`; now `POST /api/households/recipes`.
+- Noted, unchanged: planner/shopping week math treats Sunday as the day before next week (Sunday shows next Mon-Sun).
+- Validation: tsc, eslint 0 errors, vitest 242/242, next build, mocked books e2e desktop+mobile. Preview `https://mychelin-lr8x74wlw-brianylms-projects.vercel.app` (`dpl_HiSwxCXF3E88JqQCR8W1QKBn2PgB`) aliased to mychelin-ui-uplift.vercel.app; Preview env verified on the DB copy. Production unchanged; no commit/push.
+
+## 2026-10-17 - Nav reorganised: 4 tabs, Household + Cooking log in Profile (preview)
+
+- B approved: main nav is now Library, Plan, Shopping, Inventory (desktop + mobile). Activity ("Cooking log") and Household open from Profile rows and carry a "Profile" back bar (`ProfileSubpage` in RecipeWorkspace); the header avatar stays active on them. AppView ids unchanged.
+- Plan, Shopping and Inventory show a `SharedHouseholdChip` ("Shared with {name}") linking to household settings when in a household.
+- Shared household recipes moved from HouseholdView into `household/HouseholdSharedRecipes.tsx` (DeepSeek worker did the move; reviewed), mounted in Library as "From your household" (also under the empty-library state). HouseholdView keeps create/join, members, join code, leave/delete, activity, plus a pointer card to Library.
+- HouseholdView now writes the households tab-cache entry and clears all `["view", userId]` caches when membership changes, so tabs never paint personal data after joining (or shared data after leaving).
+- Earlier the same day: Create/Join now submit on Enter and show "Creating…/Joining…" (B's first create sat ~6s on a cold deploy with no feedback).
+- Validation: tsc, eslint 0 errors, vitest 242/242, next build, mocked books e2e desktop+mobile; two synthetic accounts on the preview copy verified nav, Library section with a shared recipe, chips on all three tabs, chip → household, Profile rows, back bars (desktop + 393px). Synthetic users/recipe removed. Preview `dpl_ErprEynCsZRfeskbgdLx73dih9QP` aliased to mychelin-ui-uplift.vercel.app. Production unchanged; no commit/push.
+
+## 2026-10-18 - Motion polish, Sunday planner fix, share previews, e2e DB (branch `ui-motion-polish`)
+
+- Design audit with agrippa-design-path v2 (motion lane, Better UI, pre-launch lanes). Site-wide reduced motion (was app-shell only); `transition-all` → named properties (31 sites, Flash worker); landing deck 500→300ms; "Try it now" 44px tap area.
+- Bug: `MealPlanView` getWeekDates/getMonthDates treated Sunday as a new week (`getDay()` 0), so every Sunday the planner opened next week and a month starting on Sunday lost its 1st. Now uses `mondayOfWeek` (lib/household-blocking). This was what failed the households e2e on Sundays. Slice-3 e2e text match made exact.
+- Share previews: `app/shared/[token]/layout.tsx` (edge, hnd1) `generateMetadata` — title, clipped description, first photo via `/_next/image?w=1200&q=75` (originals are 2-3MB; WhatsApp drops large images). No owner data. Unknown/deleted token → site defaults. Root layout: `metadataBase` + default OG (hero-family-table-mobile.jpg). `next.config` remotePatterns for `*.public.blob.vercel-storage.com`.
+- E2E DB: `mychelin-brianylm` (= `.env.local`, `TURSO_*` secrets) is PRODUCTION; CI e2e had been creating/deleting synthetic users there. New Turso DB `mychelin-e2e` built from prod's exact DDL (`.schema`, no rows) + ingredient catalog seed. CI uses `E2E_TURSO_*` secrets; `playwright.config.ts` refuses to run without them or against the prod URL; `e2e/helpers.ts` refuses prod too. `TURSO_*` secrets stay prod for db-migrate.yml. After schema changes, apply the DDL to `mychelin-e2e` as well.
+- Lint: cleared 8 pre-existing errors in CookingPrinciples/InviteMemberModal/RecipeForkButton (CI lints touched files in full).
+- Same day, follow-up (B chose: account #1 only, one shared DB): replaced `mychelin-e2e` with `mychelin-staging`, used by BOTH CI e2e (`E2E_TURSO_*` secrets) and Vercel Preview (Preview-scoped `TURSO_*`). Built by `app/scripts/seed-staging.mjs`: prod `.schema` DDL + account #1 only (32 recipes, 7 books, 24 plans, 11 photo links, 1 voice link...), email/password replaced with `owner@staging.mychelin.test`; share links, push subscriptions, notification jobs, reset tokens, analytics, feedback never copied; FK check passes. Re-run the script to reset. Old `mychelin-e2e` and the full-prod-copy `mychelin-preview-20261017` deleted.
+
+## 2026-10-18 - Meal pilot slice 1 screens connected (branch `meal-pilot`)
+
+- Planner: meal-group cards per slot (week grid + day view), grouped dishes hidden from the loose list, "Add a recipe" + "Meal"/"Plan a meal" open `MealComposerDialog` via `components/planner/useMealPilotPlanner.ts` (revision-checked create/add/edit/delete; a failed first dish switches the composer to add-dish so a retry never duplicates the meal). Day-view "Add meal" renamed "Add recipe".
+- Inventory: "Ready meals" (`fridge/ReadyMealsSection.tsx` + `planner/PreparedBatchList.tsx`) with Add cooked food (`PreparedBatchForm`).
+- Next-visit review: `planner/MealReviewController.tsx` in the app shell; once per visit (sessionStorage "Later"); one idempotency key per meal+answer reused on retry; ALREADY_CONFIRMED treated as done.
+- Bug fixed: `purgeHousehold` did not delete meal-pilot rows; `prepared_reservations.lot_id` is ON DELETE RESTRICT, so purging a household with reserved ready food threw (late join returned 500). Now deletes reservations → meal groups → lots → batches first. E2E proves it (failed without the fix). e2e helpers clean up in the same order.
+- Routing: F1 client fns, F2 day view, F3 PreparedBatchList (+1 correction: it had transiently installed @testing-library/react; pruned, test rewritten with renderToStaticMarkup), F4 e2e spec (+2 corrections: substring role-name matches; FK-safe cleanup) on the DeepSeek Flash worker; controller hook, week grid, review controller, Inventory mount, purge fix on the main thread.
+- Validation: tsc, lint, 249 unit tests, full e2e on mychelin-staging (47 pass before the cleanup fix; meal-pilot + households 22/22 after). Still not mounted: stations (slice 2), Google Calendar status/connect (slice 3). Day-view header buttons are 28px (pre-existing, below the 44px rule).
+
+
+## 2026-11-21 — Scratchpad prose fix shipped (release-2026-11-21)
+
+- Bug: a one-paragraph method in the natural-text scratchpad gave "Add at least one cooking step." The parser cut the line at commas, read the last fragment as a name-only ingredient, and dropped the rest.
+- Fix: `app/src/lib/manual-recipe-parser.ts` splits prose into sentences, rejects long name-only ingredients, adds verbs (blanch, emulsify, thicken, sear, sprinkle, drizzle, deglaze, poach). 3 tests in `manual-recipe-parser.test.ts`.
+- Release branch based on the live commit c278f7a (prod-2026-11-06b), not on release-2026-11-06, which lacks the local-fonts commit.
+- Checks: tsc, eslint, vitest 399/399, Vercel remote build, prod regression smoke all passed. Local Playwright e2e and local next build skipped (memory on the VPS; remote build is the build gate).
+- Deployed dpl_2Pgka2G7pHYh15seFa8LhnMYNQky; rollback target dpl_GU24xjXrUboUNJ76Pm8YDKQLL9pt. Tag prod-2026-11-21.
+- Trap: the smoke script on meal-pilot predates the age gate (no ageConfirmed) and fails signup with 400. Run the release branch's copy.
+
+## 2026-11-07 - Local UI verification production server and retry evidence
+
+- Updated `scripts/verify.sh` to finish an offline/local-only production build before starting Turso and `next start`; build/server heaps are 1280/512 MB, build and Playwright use one worker, and the local Chromium launch uses `--disable-dev-shm-usage` (`app/playwright.config.ts`). Existing CI behavior/config and application/auth code are unchanged.
+- The exit trap removes newly created `app/.next` directories while preserving pre-existing caches, plus its temporary DB. Removed `.verify` debug scripts/console logs and the baseline archive/probe after use. README documents lifecycle, evidence and known failures.
+- `scripts/verify-report.mjs` records JSON reporter counts, retry-only passes in `flaky`, total duration, and known-failure evidence. No Playwright specs are excluded (`KNOWN_FAILING=()`).
+- Exact requested capped UI command exited 0 in 400.146s: typecheck 11s, lint 49s (33 warnings/0 errors), 396 unit tests/49 files 37s, feature-map skipped (script absent), ports 0s, schema 2s, build 106s, DB 1s, server 4s, all 32 mobile tests 187s, JSON parsing 0s; flaky list empty. Seven synthetic screenshots are in `.verify/shots/`; `.verify/last.json` reports SHA `33969a43175fe7de856fc3838c96449244ec6480` with dirty worktree.
+- Privacy/pilot smokes each fail at signup (1s each): the failure is an artifact of Next's LOCAL Edge emulation (`EDGE_UNSUPPORTED_NODE_APIS` in next/dist/shared/lib/constants.js includes `setImmediate`, for which the sandbox defines a throwing stub, so bcryptjs's `typeof setImmediate === "function"` check picks it and throws). On Vercel's real Edge runtime `setImmediate` is undefined and bcryptjs falls back to scheduler/setTimeout, so prod signup is not implicated by this (not yet confirmed against prod). Reproduced BOTH commands (exit 1) on an untouched `git archive origin/release-2026-11-06` at that same SHA, built with the same offline/local env. Evidence: `.verify/logs/release-{build,privacy,pilot,server}.log`. Runner attempts both and classifies only the exact assertion plus that step's new matching server error as `known-failing`; other errors fail. Remaining local smoke assertions are blocked by this emulation artifact; no auth code changed.
+- Focused reporter/classifier and cleanup checks passed (retry detection, stale/different errors rejected, cache removal/preservation on success/failure). `git diff --check` passed; ports 3100/8317 empty after exit; pre-existing `app/.next` preserved. No installs, commits, pushes or deployments.
+- Resource limitation: `capped` reused the inherited 2 GiB scope, as expected. Scope memory peak reached 2 GiB (including parent processes/file cache), reclaim events occurred, but OOM/OOM-kill counts stayed zero. A strict isolated 1500 MB peak is not established by this run. One intermediate rerun received external SIGTERM during lint; final rerun completed.
+
+
+## 2026-11-07 - Feature map and useful verification screenshots
+
+- Added root `FEATURES.md`: 27 features mapped from B's words to exact navigation labels, fixture helpers/APIs, code, tables, tests and traps; includes unmounted Calendar/stations UI and the local-only verification boundary. `scripts/feature-map-check.mjs` enforces path existence, page/API/component coverage and unique ids without dependencies; a focused Vitest regression test covers missing paths, ancestor coverage, forbidden broad roots and duplicates. AGENTS.md gains the short verification section and updated test-suite trap; all other bytes preserved.
+- Corrected the earlier 2026-11-07 entry, README and verify.sh KNOWN_FAILING message: signup smoke failure is Next's LOCAL Edge emulation installing a throwing setImmediate stub that bcryptjs selects. Vercel real Edge leaves it undefined so bcryptjs falls back to scheduler/setTimeout; prod signup is not implicated (not yet confirmed against prod). No auth code changed.
+- `app/e2e/verify-screens.spec.ts` now waits for and dismisses the mission through its X button, keeps the shell mounted, delays meal seeding until after recipe/card captures, scrolls and centers asserted content inside its scroller, checks viewport inclusion, and captures every image with scale css. The unchanged app remains responsible for all rendering.
+- Reproduced the screenshot bug with a failing focused Playwright run: mission count 1 instead of 0, and recipe step viewport ratio 0. After the fix the focused spec passes without retries. Opened all seven 390px PNGs: landing hero, Library recipe card, ingredients plus both steps, cooking grid, planner day within Week mode with seeded dinner, shopping garlic/rice, and Profile & Settings.
+- Checks before final contract runs: feature-map OK (27 features, 210 paths); deliberately broken mapped path exits 1, then restore returns OK; checker Vitest passes; focused eslint and git diff --check pass. Final fast/UI contract results are recorded after this entry in `.verify/last.json` and `.verify/logs/`; screenshots in `.verify/shots/`. Privacy/pilot assertions beyond signup remain blocked by the documented local emulation artifact. No installs, auth changes, commits, pushes or deployments.
+- Unverified claims retained explicitly in the map: live dialect accuracy and the approximate production extra-index count (~25); no production data or shared staging writes were used.
+
+## 2026-11-21 — Conversation transcription fix (branch fix/transcription, uncommitted)
+
+- B report: ~1 min of English dictation came back as three Chinese words. Prod logs 14:07–14:09 SGT showed 5 chunk calls for ~13 expected, one Gemini 503, and the OpenAI fallback 429 "no credits".
+- Causes: client forced `language: "hokkien"`; Gemini 2.5 thinking tokens filled maxOutputTokens 1024 so JSON truncated to nothing; prod GOOGLE_API_KEY is free tier (2.5-flash 20 req/day, 3.5-flash 5/min); the canonical transcript preferred any Gemini text over fuller browser captions; the RMS speech gate could drop chunks.
+- Fix: `app/src/lib/gemini-transcribe.ts` (auto-language prompt, thinking off/minimal, 2048 tokens, model chain 3.5-flash-lite → 3.5-flash → 2.5-flash on 429/5xx, `code: "quota"` error); 10 s chunks; threshold 0.006 and fail-open when the meter isn't running; canonical picker uses captions when the AI backup is under half their weight; OpenAI transcription off by flag `CONVERSATION_OPENAI_FALLBACK_ENABLED` and refused server-side (realtime route too). B wants transcription to stay free.
+- Checks: 26 new/updated unit tests; real Gemini replay of synthetic English (clean + noisy) and Mandarin chunks through the lib; verify fast PASS, verify ui PASS (privacy/pilot known-failing). Preview deploy not done (blocked by permission check).
+- Risks: free-tier Gemini may use inputs to improve Google products; stays free only while billing is off on that Google project. Conversation assist/extraction still use paid DeepSeek first.
+- Same day, B: "ensure this entire setup stays free regardless". Added `app/src/lib/ai-cost-policy.ts` (FREE_AI_ONLY; paidProviderKey() returns "" for DEEPSEEK/MINIMAX/OPENAI keys) with a source-scan test that fails on any direct paid-key read or paid host outside listed files. Added `app/src/lib/gemini-free.ts` (model chain, thinking off/minimal, thought parts skipped, MAX_TOKENS treated as failure); conversation-assist, extract, draft-recipe, books analyze-principles and ai-extract now use it. Conversation assist throttled to one call per 20 s. AGENTS.md AI rule updated. Real free-tier extraction check: gemini-3.5-flash-lite, 13 ingredients / 7 steps, 1.6 s. verify fast PASS; verify ui PASS on retry (first retry lost the local server to an OOM kill from other sessions). Code cannot detect Google billing: keep billing off on the key's Google project. Prod keeps calling DeepSeek until this ships.
+- Later the same day B allowed DeepSeek ("we have credits there"): PREPAID_PROVIDER_KEYS = DEEPSEEK_API_KEY, so DeepSeek stays first for text; OpenAI and MiniMax remain blocked. Released to production per B ("then go live").
+
+## 2026-11-21 — Scratchpad finds ingredients in dictated steps (release-2026-11-21c)
+
+- B: the natural-text scratchpad parsed steps but no ingredients from dictated prose. The local parser only read one-ingredient-per-line lists (not a regression; before 623e6c7 the paragraph became one "ingredient").
+- Fix (B chose word list + AI button): with no ingredient list, `manual-recipe-parser.ts` builds one from the steps — measured mentions keep amounts (number/word number + unit + name), and names from `app/src/lib/ingredient-vocabulary.ts` (ingredient_catalog seed + ~300 extras + aliases, longest match first, unit words skipped when used as units) are added without amounts; generic repeats dropped. "Sort with AI" in the review step calls /api/capture/paste and rewrites the notes as Ingredients/Steps text with Undo. Also fixed "Cut the chicken into 4 pieces" being read as an ingredient.
+- Results: chicken rice paragraph 0 → 14 ingredients, duck pasta 0 → 11.
+- Checks: 28 parser/vocabulary tests (vocabulary test enforces catalog-seed sync); new e2e scratchpad-ai-sort (mocked AI); verify ui PASS.
+
+## 2026-11-21 — Onboarding review + stress-test fixes (release-2026-11-21d)
+
+- Source: tester onboarding review (6/10) and 11-minute stress test, both 21 Nov. Base prod-2026-11-21c.
+- Security: ingredient/instruction PATCH routes did `.set(body)`; a user could move a row into any recipe via `recipeId`. Now whitelisted (`lib/patch-fields.ts`).
+- Onboarding: closing an empty conversation/paste capture keeps the draft ("Untitled recipe", F1 draft model) instead of hard-deleting it; in-app confirm before discarding a spoken conversation; "Show start options" re-opens the welcome choices. Pilot checklist ticks from real actions (`lib/pilot-checklist.ts`: capture = live active recipe; shopping = list with items; goals = `weekly_goal_set` event). One dialog at a time after a cook (`afterLeftovers`). Loading skeletons instead of empty-state flashes; login form no longer waits on /api/auth/me. First-cook wizard plans tonight/tomorrow inline and passes mealPlanId to the cook.
+- Stress test: in-app ConfirmDialog/useConfirm; recipe delete optimistic with toasts; owner-only book delete. Batch randomise + undo routes (one household activity entry; undo only deletes the caller's own rows). Plan caches invalidated after cooking; "Tonight" only for today's dinner; deduction sheet skipped when nothing tracked. Step autosave (`lib/step-autosave.ts`: debounce, per-step order, keepalive flush on pagehide, beforeunload). Goal saves on tap. Log cook defaults to newest version. Local typo-tolerant search (`lib/recipe-search.ts`); debug queries only with ?debug=1. `?view=` URL sync (`lib/view-url.ts`). No "units" word without a unit; all step times kept.
+- Checks: verify ui PASS (38 Playwright, privacy/pilot known-failing local Edge setImmediate artifact).
+- Follow-ups: ingredient edits are still blur-only (docket mychelin-ingredient-autosave); parser duplicate/comma fixes wait on the uncommitted manual-recipe-parser WIP in the main checkout; login returnTo does not allow /app?view=; async capture packet docs/work-packets/async-capture.md needs B's decisions.
+
+## 2026-11-08 - Retry stale libsql HTTP connections in Node
+
+- Added `app/src/db/resilient-fetch.ts`: cross-fetch with exactly one retry for thrown ECONNRESET/EPIPE/UND_ERR_SOCKET or socket-close messages; Request bodies are cloned before the first attempt. HTTP responses and unrelated errors are never retried. `VERCEL=1` omits the fetch override.
+- Wired the option into `app/src/db/index.ts`, `app/src/db/ensure-schema.ts`, `app/src/app/api/admin/migrate-versions/route.ts`, and `app/e2e/helpers.ts`; added `app/src/db/resilient-fetch.test.ts` (22 cases, including native/cross-fetch Request bodies).
+- Validation: `tsc --noEmit -p .` passed; `VITEST_MAX_WORKERS=2 vitest run` passed (50 files, 418 tests); `git diff --check` passed. No build, Playwright, env-file reads, remote DB access, commit, push, or deployment. Transport behavior verified with injected fetches; no live Turso verification performed.
+
+
+## 2026-11-22 — Security batch 1 + Sunday week fix (release-2026-11-21e)
+
+- Source: three read-only security reviews (authorization, auth/uploads/AI, deps/ops) on 21 Nov.
+- Recipe PATCH (`api/recipes/[id]`) spread the body into `.set()`: any user could set `userId`/`bookId` to plant or steal recipes. Now `RECIPE_PATCH_FIELDS` whitelist (`lib/patch-fields.ts`); a non-null `bookId` needs owner/editor membership of that book.
+- next 16.1.6 → 16.4.6 (critical: request smuggling, Server Actions CSRF bypass, DoS); drizzle-orm ^0.45.4; `cross-fetch` declared; `npm audit --omit=dev` = 0. `eslint-plugin-react-hooks` pinned to 7.0.1 via overrides (7.1.1 adds React Compiler lint errors repo-wide; revisit separately).
+- Admin (`lib/admin-auth.ts`) now also requires `users.emailVerified` read from the DB. If B is locked out: sign in with Google once with the admin address.
+- Per-user AI limits (`lib/ai-rate-limit.ts`): `ai` 40/h + 400/day, transcription 240/h + 900/day, share beautify 10/h per token + 20/h per IP. Fails open if the limiter DB errors.
+- Uploads (`lib/upload-validation.ts`): magic-byte allowlist (jpeg/png/webp/heic/heif; webm/ogg/mp4/mpeg/aac/wav), 10 MB / 25 MB caps, server-built names, explicit contentType, `addRandomSuffix`.
+- Bug found by verify on a Sunday: Shopping list and view-cache week range jumped to NEXT week on Sundays (`getDay()` 0). Fixed with `lib/week-start.ts`; planner was already correct.
+- Checks: verify ui PASS on Sunday (38 Playwright).
+- Batch 2 (not done): account pre-hijack via Google linking, session revocation, SSRF in capture/url, household join codes, security headers, Google consent copy.
+
+## 2026-11-22 — Security batch 2 (release-2026-11-22)
+
+- `users.token_version` (drizzle/0034, additive, created at runtime by `ensureUserTokenVersionColumn`): JWT carries `tv`; `getCurrentUser` reads the user row and rejects a mismatch (missing `tv` = 0, so old cookies stay valid). Bumped by password change/reset and POST /api/auth/logout-all ("Sign out of all other devices" in Profile). Fails closed: a DB error reads as signed out.
+- Google linking to an unverified password account replaces the password hash and bumps the version (pre-hijack fix). Password-only users lose their password on first Google sign-in (B accepted 2026-11-22). Follow-up: verify email at sign-up.
+- Join codes 8 chars, rotate on leave/remove (not on delete), rate-limited, reactivation only by a former admin.
+- capture/url SSRF guard (`lib/safe-url.ts`), manual redirects. DNS rebinding not blockable on the edge.
+- Security headers in next.config.ts; CSP Report-Only (enforcing needs nonces).
+- `db/resilient-fetch.ts` now unpacks any Request-like and calls native fetch: cross-fetch rejected Next's Requests ("Only absolute URLs") and native fetch rejects cross-fetch's ("[object Request]").
+- Checks: verify ui PASS (38), preview smoke 34/34, logout-all probe (other device 401, this device 200).
+
+## 2026-11-24 — Email verification at sign-up (release-2026-11-24)
+
+- email_verification_tokens (drizzle/0035, runtime `ensureEmailVerificationTokensTable`): 24 h, single-use, SHA-256-hashed links (`lib/email-verification.ts`). Sign-up sends one; Profile shows a quiet notice with Resend (3/h per user, 10/h per IP).
+- `/verify-email` renders a "Confirm my email" button; only POST /api/auth/verify-email redeems the token (mail scanners that open links must not verify a squatter's account).
+- Password reset now also sets email_verified (keeps its token_version bump).
+- Dark until a real sender exists: `canEmailAnyAddress()` needs RESEND_API_KEY and RESEND_FROM_EMAIL. Prod and preview have no RESEND_FROM_EMAIL, so mail goes from onboarding@resend.dev, which (per Resend, unconfirmed here) only delivers to the account owner — password-reset emails likely reach only B. Docket: mychelin-email-sender-domain.
+- `clientEmailVerified()` reports the flag the same way in signup, login and /me (undefined while dark).
+- Checks: verify ui PASS (38), preview smoke 34/34 on 0dac73e; signup/resend/verify probes on 95ee9a2.
+
+## 2026-11-24 — Legal pages, support contact, health endpoint (release-2026-11-24b)
+
+- `/privacy` and `/terms` (draft for B's review, not legal advice) linked from the landing footer, sign-up ("By creating an account you agree…") and Profile → Help. `SUPPORT_EMAIL` = mychelin@googlegroups.com in `lib/legal.ts` (members-only Google Group: a contact address, not a Resend sender). Bump `LEGAL_UPDATED` when either page changes. DMCA agent still unset (on hold).
+- The notice states what the code does: no delete-my-account or export (handled by email), AI processing by Google free-tier Gemini and DeepSeek (China), data in Japan/US, share links and blob URLs open to anyone with the address, deleted recipes leave blob files.
+- `GET /api/health` (edge, `select 1`, 503 on DB failure). VPS monitor `~/chief/alerts/mychelin-health.sh` every 5 min via `cron-alert.sh` (curl only; 11 MB, 0.1 s CPU); DOWN after 2 failures, reminder every 6 h, RECOVERED once. Depends on the VPS: B to add an external uptime monitor (docket mychelin-external-uptime).
+- Follow-ups: docket mychelin-deletion-gap (account delete, export, delete blobs on recipe delete, purge rate-limit/usage rows).
+- Checks: verify ui PASS (38).
+
+## 2026-11-24 — Account deletion, data export, recipe blob clean-up, retention (branch deletion-gap, uncommitted)
+
+- POST `/api/account/delete` (edge; password, or exact email for authProvider "google"; 5/h per user) → `lib/account-deletion.ts`. Idempotent steps, users row last so a failed run can be retried. FK audit against the staging DDL is at the top of the file: NO ACTION refs (shared_to_household_by, changed_by, ticked_by/moved_by, book_recipes.added_by) are nulled/re-credited first; household rows that would cascade away from others are handed to a successor or set NULL; sole-member households are purged at once. usage_events kept with user_id NULL.
+- GET `/api/account/export` (edge, JSON attachment, one db.batch) → `lib/account-export.ts`; no hashes/tokens/googleSub/push keys/share tokens.
+- `lib/blob-cleanup.ts`: recipe DELETE collects blob URLs, deletes rows, then `del()`s files; URLs still used by another row (forks copy imageUrl) are kept; never throws.
+- `lib/retention.ts` runs in the dispatch cron: rate limits 2 d after window end, reset/verify links 7 d after use/expiry, usage_events > 12 months.
+- Leave now promotes the earliest-joined member when the last admin leaves (`promoteSuccessorAdmin`).
+- Profile “Your data” (`AccountDataSection`), `/account-deleted`, privacy/terms rewritten to match, FEATURES.md entry account-data.
+- Tests use `src/test/full-schema-db.ts` (drizzle-kit generated schema, FKs on, prod book_tips quirk). The delete suite also passed once against `.verify/cache/schema.sql`.
+- Risk: prod book_tips points at a missing recipe_books table; a legacy tip by a user would block their deletion (none writable today).
+
+## 2026-11-25 — Session read survives one transient DB error (release-2026-11-25)
+
+- Prod smoke on 24 Nov saw /api/auth/me return 401 right after signup while pages accepted the same cookie. Vercel logs: `schemaSnapshot: SERVER_ERROR: Server returned HTTP status 502` on a cold instance. Not replica lag (single Turso instance, aws-ap-northeast-1).
+- `getCurrentUser` now queries users directly; `ensureUserTokenVersionColumn` runs only on a "no such column … token_version" error. One retry after 150 ms on other errors; two failures still fail closed. `schemaSnapshot` no longer caches a failed batch.
+- Tests: `app/src/lib/auth-transient.test.ts` (5). Logs: `vercel logs --project mychelin --environment production --no-branch --no-follow --query "<text>"` under `capped` works for searching prod runtime logs.
+
+## 2026-11-25 — Ingredient autosave + paste-parser clean-up (release-2026-11-25b)
+
+- Shared autosave core `lib/autosave-queue.ts`; `lib/step-autosave.ts` is a wrapper (API unchanged); `lib/ingredient-autosave.ts` for name/quantity/unit/quantityText/notes. Debounce 800 ms, one PATCH per ingredient with only changed fields, ordered per row, keepalive flush on pagehide/hidden/unload/recipe switch/leaving edit mode, beforeunload warning, "Not saved — retry". Never saves an empty name.
+- Not covered: the add-ingredient form still saves on blur; the approximate toggle can double-send on fast taps.
+- Parser: prep fragments after a comma become notes ("1 onion, chopped"); `lib/ingredient-dedupe.ts` merges same name + same unit (no conversions) in the local parser and on AI paste/url results; Note:/Tip:/Enjoy lines go to unclassified; a final short verb-less, time-less, digit-less line moves to notes when there are 2+ steps.
+- The main checkout's uncommitted manual-recipe-parser draft (21 Nov) is superseded by what shipped; B may discard it.
+- Checks: verify ui PASS (38); 30 autosave + 41 parser tests.
+
+## 2026-11-26 — Reset-email error logging + combined admin lists (release-2026-11-26)
+
+- The Resend SDK returns a refused send as `{ error }` (no throw); `sendPasswordResetEmail` now logs `[email] Resend refused password reset email: <name> <message>` (never the link). `sendVerificationEmail` already handled it.
+- Prod sender is still the fallback `Mychelin <onboarding@resend.dev>` (no RESEND_FROM_EMAIL; B has no domain), which only delivers to the Resend account owner. B is fine keeping Resend meanwhile.
+- `adminEmails()` = union of ANALYTICS_ADMIN_EMAILS and ADMIN_EMAILS. B's address was added as ADMIN_EMAILS in Vercel on 2026-11-26 (it was already in ANALYTICS_ADMIN_EMAILS since June). Admin also needs email_verified: a completed password reset sets it.
+- Repo is public: never commit personal email addresses (older entries above already contain one).
+
+## 2026-11-12 - Baby foods S1 backend
+
+- Added baby_profiles/baby_foods to app/src/db/schema.ts, additive app/drizzle/0034_baby_foods.sql, and ensureBabyFoodsTables with probe/index coverage in ensure-schema tests. BABY_FOODS_ENABLED is true and gates every baby endpoint before session/DB access.
+- Added baby-starter-foods.ts (46 generic starter identities, typed groups/statuses, validation and missing-key helpers), baby-access.ts (owner or current live household membership), baby-foods-store.ts (atomic missing-only inserts and 300-item cap), and the profile, food collection/item and restore-starter API routes. No UI or authentication changes.
+- Added pure validation/access tests and an in-memory API suite covering atomic opt-in/rollback, idempotent concurrent opt-in and restore, retained edits, household sharing/revocation, non-member 404s, cap enforcement, deletion without FK enforcement, migration uniqueness/cascades, and feature-flag/auth behavior. Initial focused run: 32 tests passed; feature-map check passed. Required fast verification evidence: .verify/last.json and .verify/logs/. Its initial sandbox attempt was blocked by Node spawnSync git EPERM; retried with the subprocess permission required by the runner.
+- FEATURES.md now maps the backend under Profile & activity. Assumptions: first live household/own profile first, matching existing resolution; firstTriedAt uses YYYY-MM-DD or null; blank optional notes are empty strings; hold-back seasonings use the Other group and display by status (corrected in S2/S3); allergens are also marked on clearly identified hold-back items. The repeated starter item has separate group keys.
+- No .env files read, external DB access, migrations applied externally, installs, dev servers, commits, pushes or deployments. Remaining follow-up: S2/S3 UI and preview validation under the parent rollout gate. Existing untracked work packet preserved.
+
+
+### 2026-11-12 — Baby foods S2/S3 (Profile and editable list)
+- Corrected S1 food-group typing/validation and starter data: six groups, with Other for seasonings and ungrouped hold-back items. Nuts and identifiable protein foods retain their existing groups; starter keys and restore semantics are unchanged. Updated backend regression tests and the earlier S1 wording. No migration or rewriting of existing user rows is needed for this type/value addition.
+- Added `app/src/components/baby/` (shared React Query hook, Profile section, list/view, add/edit dialog and list rendering tests), connected only from `ProfileView.tsx`. Fresh accounts see the neutral Profile section; opt-in asks only birth month, then opens the list. Re-enabling a retained profile uses PATCH without another birth-month question. Shared access follows the existing API resolution. Disable retains data; confirmed deletion returns to Profile off state.
+- Added `app/e2e/baby-foods.spec.ts`: fresh-account isolation, birth-month validation, starter visibility, custom Never item add/edit/remove, persistent notes/date/allergen, API error and draft retention, restore preserving edits, disable/re-enable/delete, household access, responsive widths and keyboard focus. `verify-screens.spec.ts` adds a synthetic baby-foods screenshot; verify screenshot cleanup includes it. Service worker cache bumped v14 → v15, with its cache-pruning test fixture updated. FEATURES.md and packet group order updated.
+- Focused starter/API tests: 23 passed after reproducing the Other-group failures first; list component tests: 3 passed. TypeScript passed. Initial fast run found the cache-version test fixture needed the matching v15 bump (426 other tests passed); corrected it. Required complete verification evidence is `.verify/last.json`, step logs `.verify/logs/`, screenshot `.verify/shots/baby-foods.png`. UI verification uses schema DDL exported from this worktree plus the existing runtime-owned meal_plan_blocks unique index from ensure-schema.ts, supplied locally to avoid the normal staging schema request. The first UI run passed 33/35 tests: corrected the new test’s empty-library heading expectation (complete targeted flow then passed); the other failure exposed that missing index in the temporary fixture, with no planner application edits.
+- Assumptions: the Other section hides until it has an Offer item; Hold back/Never sections use status regardless of group; retained data is available on re-enable. Synthetic fixtures only. No dependencies, .env reads, remote database access, commits, pushes or deployments. Local services are owned and stopped by verify's cleanup trap. Production and external migration rollout are intentionally unverified under this task's constraints.
+- Final `bash scripts/verify.sh ui`: PASS at HEAD 962db149c4c069ed9680f2ab1ff0bc5731114dce (dirty worktree), 427 unit tests and all 35 mobile Playwright tests passed, zero flaky tests; production build/typecheck/lint/feature-map passed. Privacy/pilot smokes are classified by the unchanged runner as known-failing due to the previously reproduced local Edge setImmediate/bcrypt artifact. Opened the regenerated baby-foods screenshot and checked mobile layout; responsive/keyboard checks passed at 320/375/414/768/1280px. No application changes were made to address the local fixture’s planner index.
+
+## 2026-11-28 — Baby fit UI wiring
+- Added opt-in gated fit notes to recipe reading and cooking card, a portion banner at the matching Cook with me step, and a library summary/filter toggle. Added synthetic UI and E2E coverage; documented `/api/baby/fit` and rule traps in FEATURES.md.
+- Files: `app/src/components/baby/BabyFitNote.tsx`, its test, `RecipeView.tsx`, `CookWithMeSession.tsx`, `CookingCard.tsx`, `RecipeSidebar.tsx`, `sidebar/RecipeListItem.tsx`, `app/e2e/baby-foods.spec.ts`, `FEATURES.md`.
+- Checks: focused Vitest passed (4 files, 21 tests); capped `tsc --noEmit` passed; focused ESLint passed with only existing `<img>` warnings; `git diff --check` passed. `bash scripts/verify.sh fast` could not start because its report bootstrap hit `spawnSync git EPERM` (same result when run through `capped`).
+- Follow-up: E2E coverage is authored but not run by the requested validation commands. Full fast-verifier typecheck/lint/all-tests/feature-map sequence was blocked before its first step by the git spawn restriction.

@@ -127,6 +127,7 @@ async function main() {
       name: "Pilot Smoke",
       email: USER_EMAIL,
       password: PASSWORD,
+      ageConfirmed: true,
     },
   });
   assert(Boolean(user.cookie), "Pilot user receives auth cookie");
@@ -175,7 +176,8 @@ async function main() {
   assert(Boolean(mealPlan.id), "Meal plan create returns id");
   assert(mealPlan.recipe?.id === recipe.id, "Meal plan response includes recipe");
 
-  const mealPlans = await expectStatus(user, `/api/meal-plans?startDate=${PLAN_DATE}&endDate=${PLAN_DATE}`, 200);
+  // GET /api/meal-plans returns { plans, attempts, blocks }.
+  const mealPlans = (await expectStatus(user, `/api/meal-plans?startDate=${PLAN_DATE}&endDate=${PLAN_DATE}`, 200)).plans;
   assert(Array.isArray(mealPlans), "Meal-plan list returns array");
   assert(mealPlans.some((plan) => plan.id === mealPlan.id), "Meal-plan list includes planned meal");
 
@@ -188,7 +190,7 @@ async function main() {
     method: "POST",
     json: {
       mealPlanId: mealPlan.id,
-      rating: 4.5,
+      dishRating: 4.5,
       notes: "Synthetic pilot attempt",
       whatWorked: "The pilot onions softened properly.",
       nextTime: "Use a wider pan next time.",
@@ -197,7 +199,7 @@ async function main() {
     },
   });
   assert(Boolean(attempt.id), "Cook attempt create returns id");
-  assert(attempt.rating === 4.5, "Cook attempt preserves half-star rating");
+  assert(attempt.dishRating === 4.5, "Cook attempt preserves half-star rating");
 
   const promoted = await expectStatus(user, `/api/recipes/${recipe.id}/attempts/${attempt.id}/promote`, 201, {
     method: "POST",

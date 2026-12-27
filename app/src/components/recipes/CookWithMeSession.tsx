@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@radix-ui/themes";
+import { Button } from "@/components/ui";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   ChefHat,
-  Clock3,
   Minus,
   PencilLine,
   Plus,
@@ -16,16 +15,29 @@ import {
 } from "lucide-react";
 import type { RecipeWithRelations } from "@/store/RecipeStore";
 import { playTimerAlarm, primeTimerAlarm } from "@/lib/timer-alarm";
-import { detectStepTimerSeconds } from "@/lib/step-timers";
+import { detectAllStepTimerSeconds, detectStepTimerSeconds } from "@/lib/step-timers";
 import { encodeHeatInTip, HEAT_CONFIG, HEAT_LEVELS, parseHeatFromTip, type HeatLevel } from "@/lib/instruction-heat";
 import { HeatChip } from "./HeatChip";
 import { matchIngredientsForStep } from "@/lib/step-ingredient-amounts";
+import { requestLeftovers } from "@/lib/leftovers-prompt";
+import { useBabyFitFor, useBabyVersionFor } from "@/components/baby/useBabyFit";
+import { splitBabyNote } from "@/components/baby/BabyVersionPanel";
+import { babyFitCopy } from "@/lib/baby-fit-copy";
 
 interface CookWithMeSessionProps {
   recipe: RecipeWithRelations;
   onClose: () => void;
   onComplete?: () => void | Promise<void>;
   mealPlanId?: number | null;
+  // Practice mode (Slice 3 household): the cook does not own this recipe
+  // (e.g. a household-shared recipe they haven't imported). Nothing is
+  // persisted — no attempt, no next-try, no inventory deduction. The
+  // session still runs end-to-end and onComplete fires so a plan slot can
+  // be marked cooked.
+  ephemeral?: boolean;
+  // Active private next try for this recipe, surfaced at session start so
+  // last cook's improvement notes shape this session.
+  nextTry?: { notes: string | null; ingredientCount: number; stepCount: number } | null;
 }
 
 type TimerState = {
@@ -87,63 +99,24 @@ function toAttemptInstructions(recipe: RecipeWithRelations): SessionInstruction[
   }));
 }
 
-const DIFFICULTY_OPTIONS = [
-  { value: 1, emoji: "🙂", label: "Calm" },
-  { value: 2, emoji: "😐", label: "Manageable" },
-  { value: 3, emoji: "😅", label: "Busy" },
-  { value: 4, emoji: "😰", label: "Stressful" },
-  { value: 5, emoji: "🤯", label: "Too much" },
-];
-
-function DifficultyRating({
-  value,
-  onChange,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <div>
-      <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Cooking difficulty rating">
-        {DIFFICULTY_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => onChange(option.value)}
-            role="radio"
-            aria-checked={value === option.value}
-            aria-label={"Difficulty " + option.value + " out of 5: " + option.label}
-            className={"flex min-h-20 flex-col items-center justify-center rounded-2xl border px-2 py-3 transition " + (
-              value === option.value
-                ? "border-[#f7c86a] bg-[#f7c86a]/20 text-white ring-2 ring-[#f7c86a]/30"
-                : "border-white/10 bg-white/10 text-white/70 hover:border-[#f7c86a]/45 hover:bg-white/15"
-            )}
-          >
-            <span className="text-2xl" aria-hidden="true">{option.emoji}</span>
-            <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.12em]">{option.label}</span>
-          </button>
-        ))}
-      </div>
-      <div className="mt-2 flex items-center justify-between text-[11px] text-white/45">
-        <span>Not hard</span>
-        <span className="text-white/70">{value > 0 ? value + "/5" : "Not rated"}</span>
-        <span>Very hard</span>
-      </div>
-    </div>
-  );
-}
-
 export function CookWithMeSession({
   recipe,
   onClose,
   onComplete,
   mealPlanId,
+  nextTry,
+  ephemeral,
 }: CookWithMeSessionProps) {
   const [actualIngredients, setActualIngredients] = useState<SessionIngredient[]>(() => toAttemptIngredients(recipe));
   const [actualInstructions, setActualInstructions] = useState<SessionInstruction[]>(() => toAttemptInstructions(recipe));
   const [nextTryIngredients, setNextTryIngredients] = useState<SessionIngredient[]>(() => toAttemptIngredients(recipe));
   const [nextTryInstructions, setNextTryInstructions] = useState<SessionInstruction[]>(() => toAttemptInstructions(recipe));
   const instructions = actualInstructions;
+  const fitSteps = useMemo(() => instructions.map((step) => ({ content: step.content })), [instructions]);
+  const babyRecipe = useMemo(() => ({ ingredients: actualIngredients, instructions: fitSteps }), [actualIngredients, fitSteps]);
+  const fit = useBabyFitFor(babyRecipe);
+  const babyVersion = useBabyVersionFor(babyRecipe);
+  const fitCopy = fit ? babyFitCopy(fit) : null;
   const [stepIndex, setStepIndex] = useState(0);
   const [timers, setTimers] = useState<Record<number, TimerState>>({});
   const previousTimersRef = useRef<Record<number, TimerState>>({});
@@ -151,13 +124,31 @@ export function CookWithMeSession({
   const [changeDraft, setChangeDraft] = useState("");
   const [showChangeCapture, setShowChangeCapture] = useState(false);
   const [completed, setCompleted] = useState(false);
-  const [sessionEaseRating, setSessionEaseRating] = useState(0);
   const [nextTimeNotes, setNextTimeNotes] = useState("");
   const [saveNextTry, setSaveNextTry] = useState(false);
   const [showNextTryEditor, setShowNextTryEditor] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmingExit, setConfirmingExit] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nextTryBannerDismissed, setNextTryBannerDismissed] = useState(false);
+  // Household cook-time deduction (Slice 2): when the attempt response
+  // carries a deduction proposal (own recipe + meal on the household
+  // plan), the session shows a one-click confirm sheet with editable
+  // quantities instead of closing immediately. Never fires for cooks of
+  // other people's recipes — the server gates that.
+  const [deduction, setDeduction] = useState<{
+    mealPlanId: number;
+    items: Array<{
+      name: string;
+      unit: string;
+      quantity: number;
+      catalogIngredientId: number | null;
+      onHand: number | null;
+    }>;
+    notTracked: string[];
+  } | null>(null);
+  const [deductionDrafts, setDeductionDrafts] = useState<Record<number, string>>({});
+  const [deducting, setDeducting] = useState(false);
 
   const currentInstruction = instructions[stepIndex];
   const currentStepMeta = parseHeatFromTip(currentInstruction?.tip);
@@ -175,6 +166,10 @@ export function CookWithMeSession({
   const progress = totalSteps > 0 ? ((stepIndex + 1) / totalSteps) * 100 : 0;
 
   const currentTimer = timers[stepIndex];
+  const stepTimerOptions = useMemo(
+    () => detectAllStepTimerSeconds(currentInstruction?.content ?? ""),
+    [currentInstruction?.content]
+  );
   const hasContent = totalSteps > 0;
 
   const sessionSummary = useMemo(() => {
@@ -185,14 +180,11 @@ export function CookWithMeSession({
         parts.push(`${index + 1}. ${note}`);
       });
     }
-    if (sessionEaseRating > 0) {
-      parts.push("Cooking difficulty rating: " + sessionEaseRating + "/5");
-    }
     if (nextTimeNotes.trim()) {
       parts.push(`Next time: ${nextTimeNotes.trim()}`);
     }
     return parts.join("\n");
-  }, [changeNotes, sessionEaseRating, nextTimeNotes]);
+  }, [changeNotes, nextTimeNotes]);
 
   useEffect(() => {
     const activeEntries = Object.entries(timers).filter(
@@ -276,6 +268,13 @@ export function CookWithMeSession({
     });
   }, [currentInstruction, stepIndex]);
 
+  const setTimerDuration = useCallback((seconds: number) => {
+    setTimers((current) => ({
+      ...current,
+      [stepIndex]: { duration: seconds, remaining: seconds, running: false },
+    }));
+  }, [stepIndex]);
+
   const resetTimer = useCallback(() => {
     if (!currentInstruction) return;
     setTimers((current) => {
@@ -339,10 +338,10 @@ export function CookWithMeSession({
     setChangeNotes((notes) => [...notes, stepLabel]);
     setNextTryIngredients(actualIngredients);
     setNextTryInstructions(actualInstructions);
-    setSaveNextTry(true);
+    if (!ephemeral) setSaveNextTry(true);
     setChangeDraft("");
     setShowChangeCapture(false);
-  }, [actualIngredients, actualInstructions, changeDraft, currentInstruction]);
+  }, [actualIngredients, actualInstructions, changeDraft, currentInstruction, ephemeral]);
 
   const goNext = useCallback(() => {
     if (stepIndex >= totalSteps - 1) {
@@ -373,6 +372,15 @@ export function CookWithMeSession({
   }, [onClose]);
 
   const saveSession = useCallback(async () => {
+    if (ephemeral) {
+      // Practice cook on a recipe the cook doesn't own: persist nothing,
+      // but still signal completion so a plan slot can be marked cooked
+      // (and the caller's post-cook flow runs).
+      await onComplete?.();
+      onClose();
+      return;
+    }
+
     setSaving(true);
     setError(null);
     try {
@@ -382,7 +390,6 @@ export function CookWithMeSession({
         body: JSON.stringify({
           versionId: recipe.activeVersionId ?? null,
           mealPlanId: mealPlanId ?? null,
-          rating: sessionEaseRating || null,
           notes: sessionSummary || null,
           changeNotes,
           nextTime: nextTimeNotes.trim() || null,
@@ -416,6 +423,30 @@ export function CookWithMeSession({
         }
       }
 
+      requestLeftovers({ recipeId: recipe.id, title: recipe.title, mealPlanId: mealPlanId ?? null });
+
+      const proposal = savedAttempt?.deduction;
+      if (
+        proposal &&
+        Array.isArray(proposal.items) &&
+        // Only worth a confirm step when something is tracked in shared
+        // inventory; the server already returns null otherwise.
+        proposal.items.some((item: { onHand: number | null }) => item.onHand != null)
+      ) {
+        // Household deduction proposal — hand off to the confirm sheet;
+        // it closes the session after confirm/skip.
+        setDeduction(proposal);
+        setDeductionDrafts(
+          Object.fromEntries(
+            proposal.items.map((item: { quantity: number }, index: number) => [
+              index,
+              String(item.quantity),
+            ])
+          )
+        );
+        return;
+      }
+
       await onComplete?.();
       onClose();
     } catch (err) {
@@ -423,92 +454,163 @@ export function CookWithMeSession({
     } finally {
       setSaving(false);
     }
-  }, [actualIngredients, actualInstructions, changeNotes, sessionEaseRating, mealPlanId, nextTimeNotes, nextTryIngredients, nextTryInstructions, onClose, onComplete, recipe, saveNextTry, sessionSummary]);
+  }, [actualIngredients, actualInstructions, changeNotes, ephemeral, mealPlanId, nextTimeNotes, nextTryIngredients, nextTryInstructions, onClose, onComplete, recipe, saveNextTry, sessionSummary]);
+
+  const finishDeduction = useCallback(
+    async (confirm: boolean) => {
+      if (!deduction) return;
+      if (confirm) {
+        setDeducting(true);
+        try {
+          // Untracked lines have no shared row to deduct from; zero
+          // amounts are no-ops. Send neither.
+          const items = deduction.items
+            .map((item, index) => ({
+              name: item.name,
+              unit: item.unit,
+              catalogIngredientId: item.catalogIngredientId,
+              quantity: item.onHand == null ? 0 : parseFloat(deductionDrafts[index] ?? "") || 0,
+            }))
+            .filter((item) => item.quantity > 0);
+          const response = items.length > 0
+            ? await fetch("/api/households/inventory/deduct", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mealPlanId: deduction.mealPlanId, items }),
+              })
+            : null;
+          if (response && !response.ok) {
+            // Best-effort: the attempt is already saved; a failed
+            // deduction must not trap the cook in the session.
+            console.warn("inventory deduction failed", await response.text().catch(() => ""));
+          }
+        } catch (deductError) {
+          console.warn("inventory deduction failed", deductError);
+        } finally {
+          setDeducting(false);
+        }
+      }
+      await onComplete?.();
+      onClose();
+    },
+    [deduction, deductionDrafts, onComplete, onClose]
+  );
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#17131f] text-white">
+    <div className="fixed inset-0 z-50 bg-ui-night text-ui-night-text">
       <div className="flex h-full flex-col">
-        <header className="flex items-center justify-between border-b border-white/10 bg-[#17131f]/95 px-4 py-3 backdrop-blur">
+        <header className="flex items-center justify-between border-b border-ui-night-line bg-ui-action px-4 py-3">
           <button
             type="button"
             onClick={requestClose}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/15"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-night-raised text-ui-action-text transition hover:bg-ui-night-line"
             aria-label="Close cook with me"
           >
             <X className="h-5 w-5" />
           </button>
           <div className="min-w-0 px-3 text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/45">
+            <p className="text-xs font-semibold text-ui-night-muted">
               Cook with me
             </p>
-            <h2 className="truncate text-sm font-semibold text-white">{recipe.title}</h2>
+            <h2 className="truncate text-sm font-semibold text-ui-action-text">{recipe.title}</h2>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#800020] text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent text-ui-action-text">
             <ChefHat className="h-5 w-5" />
           </div>
         </header>
 
-        <div className="h-1 bg-white/10">
+        <div className="h-1 bg-ui-night-raised">
           <div
-            className="h-full bg-[#f7c86a] transition-all duration-300"
+            className="h-full bg-ui-highlight transition-[width] duration-300"
             style={{ width: completed ? "100%" : `${progress}%` }}
           />
         </div>
 
+        {nextTry && !nextTryBannerDismissed && !completed && (
+          <div className="border-b border-ui-night-line bg-ui-night-raised px-4 py-3">
+            <div className="mx-auto flex max-w-2xl items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-ui-highlight">
+                  From your next try
+                </p>
+                {nextTry.notes && (
+                  <p className="mt-1 text-sm leading-5 text-ui-night-text">{nextTry.notes}</p>
+                )}
+                {(nextTry.ingredientCount > 0 || nextTry.stepCount > 0) && (
+                  <p className="mt-1 text-xs text-ui-night-muted">
+                    {[nextTry.ingredientCount > 0 ? `${nextTry.ingredientCount} ingredient tweak${nextTry.ingredientCount === 1 ? "" : "s"}` : null, nextTry.stepCount > 0 ? `${nextTry.stepCount} step tweak${nextTry.stepCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")} planned for this cook
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setNextTryBannerDismissed(true)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ui-night-muted transition hover:bg-ui-night-raised hover:text-ui-action-text"
+                aria-label="Dismiss next try notes"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {!hasContent ? (
           <main className="flex flex-1 items-center justify-center px-6 text-center">
             <div className="max-w-sm">
-              <ChefHat className="mx-auto mb-4 h-12 w-12 text-[#f7c86a]" />
+              <ChefHat className="mx-auto mb-4 h-12 w-12 text-ui-highlight" />
               <h3 className="text-2xl font-semibold">Add steps first</h3>
-              <p className="mt-3 text-sm leading-6 text-white/65">
+              <p className="mt-3 text-sm leading-6 text-ui-night-muted">
                 Cook-with-me needs recipe steps so it can guide you through the dish.
               </p>
-              <Button className="mt-6" onClick={requestClose}>Back to recipe</Button>
+              <Button variant="primary" className="mt-6" onClick={requestClose}>Back to recipe</Button>
             </div>
           </main>
         ) : completed ? (
           <main className="flex-1 overflow-y-auto px-5 py-6">
             <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center">
-              <div className="rounded-[1.75rem] border border-white/10 bg-white/[0.06] p-5 shadow-2xl">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#f7c86a]">
+              <div className="rounded-2xl bg-ui-night-raised p-5 shadow-2xl">
+                <p className="text-xs font-semibold text-ui-highlight">
                   Session complete
                 </p>
                 <h3 className="mt-3 text-3xl font-semibold leading-tight">
-                  How hard was this session?
+                  Nice cook!
                 </h3>
-                <p className="mt-3 text-sm leading-6 text-white/60">
-                  Rate how stressful the cook felt now. You can rate the dish later from Activity after eating.
+                <p className="mt-3 text-sm leading-6 text-ui-night-muted">
+                  {ephemeral
+                    ? "This is a practice cook of a shared recipe — nothing is saved. Import it to keep your own attempts."
+                    : "Rate how the dish tasted later from Activity after eating."}
                 </p>
 
-                <div className="mt-6">
-                  <DifficultyRating value={sessionEaseRating} onChange={setSessionEaseRating} />
-                </div>
+                {!ephemeral && (
+                  <label className="mt-6 block text-sm font-medium text-ui-night-text">
+                    What should change next time?
+                  </label>
+                )}
+                {!ephemeral && (
+                  <textarea
+                    value={nextTimeNotes}
+                    onChange={(event) => {
+                      setNextTimeNotes(event.target.value);
+                      if (event.target.value.trim()) setSaveNextTry(true);
+                    }}
+                    rows={4}
+                    placeholder="Texture, timing, seasoning, missing family trick..."
+                    className="mt-2 w-full resize-none rounded-2xl border border-ui-night-line bg-ui-night-raised px-4 py-3 text-sm text-ui-action-text outline-none transition placeholder:text-ui-night-muted focus:border-ui-highlight focus:ring-2 focus:ring-ui-focus-soft"
+                  />
+                )}
 
-                <label className="mt-6 block text-sm font-medium text-white/80">
-                  What should change next time?
-                </label>
-                <textarea
-                  value={nextTimeNotes}
-                  onChange={(event) => {
-                    setNextTimeNotes(event.target.value);
-                    if (event.target.value.trim()) setSaveNextTry(true);
-                  }}
-                  rows={4}
-                  placeholder="Texture, timing, seasoning, missing family trick..."
-                  className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-[#f7c86a]/70 focus:ring-2 focus:ring-[#f7c86a]/15"
-                />
-
-                <div className="mt-4 rounded-2xl border border-white/10 bg-black/20 p-4">
+                {!ephemeral && (
+                <div className="mt-4 rounded-2xl border border-ui-night-line bg-ui-night-raised p-4">
                   <label className="flex items-start gap-3">
                     <input
                       type="checkbox"
                       checked={saveNextTry}
                       onChange={(event) => setSaveNextTry(event.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-white/20 bg-white/10 accent-[#f7c86a]"
+                      className="mt-1 h-4 w-4 rounded border-ui-night-line bg-ui-night-raised accent-ui-highlight"
                     />
                     <span>
-                      <span className="block text-sm font-semibold text-white">Save as private next try</span>
-                      <span className="block text-xs leading-5 text-white/55">Keeps this as the version to test next time without changing the definitive recipe.</span>
+                      <span className="block text-sm font-semibold text-ui-action-text">Save as private next try</span>
+                      <span className="block text-xs leading-5 text-ui-night-muted">Keeps this as the version to test next time without changing the definitive recipe.</span>
                     </span>
                   </label>
 
@@ -518,7 +620,7 @@ export function CookWithMeSession({
                       setShowNextTryEditor((open) => !open);
                       setSaveNextTry(true);
                     }}
-                    className="mt-3 rounded-full border border-[#f7c86a]/35 px-3 py-2 text-xs font-semibold text-[#f7c86a] transition hover:bg-[#f7c86a]/10"
+                    className="mt-3 rounded-xl border border-ui-highlight px-3 py-2 text-xs font-semibold text-ui-highlight transition hover:bg-ui-night-raised"
                   >
                     {showNextTryEditor ? "Hide next try draft" : "Edit next try draft"}
                   </button>
@@ -526,29 +628,29 @@ export function CookWithMeSession({
                   {showNextTryEditor && (
                     <div className="mt-4 space-y-4">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">Ingredients next time</p>
+                        <p className="text-xs font-semibold text-ui-night-muted">Ingredients next time</p>
                         <div className="mt-2 space-y-2">
                           {nextTryIngredients.map((ingredient, index) => (
                             <div key={index} className="grid grid-cols-[1fr_72px_84px] gap-2">
                               <input
                                 value={ingredient.name}
                                 onChange={(event) => updateNextTryIngredient(index, { name: event.target.value })}
-                                className="min-w-0 rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                                className="min-w-0 rounded-xl border border-ui-night-line bg-ui-night-raised px-3 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                               />
                               <input
                                 value={ingredient.quantity ?? ""}
                                 onChange={(event) => updateNextTryIngredient(index, { quantity: event.target.value ? Number(event.target.value) : null })}
                                 inputMode="decimal"
-                                className="rounded-xl border border-white/10 bg-white/10 px-2 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                                className="rounded-xl border border-ui-night-line bg-ui-night-raised px-2 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                                 placeholder="qty"
                               />
                               <select
                                 value={ingredient.unit ?? ""}
                                 onChange={(event) => updateNextTryIngredient(index, { unit: event.target.value || null })}
-                                className="rounded-xl border border-white/10 bg-white/10 px-2 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                                className="rounded-xl border border-ui-night-line bg-ui-night-raised px-2 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                               >
                                 {SNAPSHOT_UNITS.map((unit) => (
-                                  <option key={unit || "none"} value={unit} className="text-[#17131f]">{unit || "unit"}</option>
+                                  <option key={unit || "none"} value={unit} className="text-ui-action">{unit || "unit"}</option>
                                 ))}
                               </select>
                             </div>
@@ -557,24 +659,24 @@ export function CookWithMeSession({
                       </div>
 
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">Steps next time</p>
+                        <p className="text-xs font-semibold text-ui-night-muted">Steps next time</p>
                         <div className="mt-2 space-y-2">
                           {nextTryInstructions.map((instruction, index) => {
                             const { heat } = parseHeatFromTip(instruction.tip);
                             return (
-                              <div key={index} className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                              <div key={index}>
                                 <div className="mb-2 flex items-center gap-2">
-                                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white/70">{index + 1}</span>
+                                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ui-night-raised text-xs font-semibold text-ui-night-text">{index + 1}</span>
                                   <select
                                     value={heat ?? ""}
                                     onChange={(event) => {
                                       const { cleanTip } = parseHeatFromTip(instruction.tip);
                                       updateNextTryInstruction(index, { tip: encodeHeatInTip((event.target.value || null) as HeatLevel, cleanTip) });
                                     }}
-                                    className="rounded-lg border border-white/10 bg-white/10 px-2 py-1 text-xs text-white outline-none"
+                                    className="rounded-lg border border-ui-night-line bg-ui-night-raised px-2 py-1 text-xs text-ui-action-text outline-none"
                                   >
                                     {HEAT_LEVELS.map((level) => (
-                                      <option key={level ?? "none"} value={level ?? ""} className="text-[#17131f]">
+                                      <option key={level ?? "none"} value={level ?? ""} className="text-ui-action">
                                         {level && HEAT_CONFIG[level] ? HEAT_CONFIG[level].shortLabel : "No heat"}
                                       </option>
                                     ))}
@@ -584,7 +686,7 @@ export function CookWithMeSession({
                                   value={instruction.content}
                                   onChange={(event) => updateNextTryInstruction(index, { content: event.target.value })}
                                   rows={2}
-                                  className="w-full resize-none rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                                  className="w-full resize-none rounded-xl border border-ui-night-line bg-ui-night-raised px-3 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                                 />
                               </div>
                             );
@@ -594,13 +696,14 @@ export function CookWithMeSession({
                     </div>
                   )}
                 </div>
+                )}
 
                 {changeNotes.length > 0 && (
-                  <div className="mt-5 rounded-2xl bg-black/20 p-4">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/45">
+                  <div className="mt-5">
+                    <p className="mb-2 text-xs font-semibold text-ui-night-muted">
                       Changes noted
                     </p>
-                    <ul className="space-y-2 text-sm text-white/75">
+                    <ul className="space-y-2 text-sm text-ui-night-text">
                       {changeNotes.map((note, index) => (
                         <li key={`${note}-${index}`}>{note}</li>
                       ))}
@@ -609,7 +712,7 @@ export function CookWithMeSession({
                 )}
 
                 {error && (
-                  <p className="mt-4 rounded-xl border border-red-300/30 bg-red-500/10 px-3 py-2 text-sm text-red-100">
+                  <p className="mt-4 rounded-xl bg-ui-danger-soft px-3 py-2 text-sm text-ui-danger">
                     {error}
                   </p>
                 )}
@@ -619,106 +722,116 @@ export function CookWithMeSession({
         ) : (
           <main className="flex-1 overflow-y-auto px-5 py-5">
             <div className="mx-auto flex min-h-full max-w-2xl flex-col justify-center">
-              <div className="mb-5 flex items-center justify-between text-sm text-white/55">
+              <div className="mb-5 flex items-center justify-between text-sm text-ui-night-muted">
                 <span>Step {stepIndex + 1} of {totalSteps}</span>
                 <span>{changeNotes.length} change{changeNotes.length === 1 ? "" : "s"} noted</span>
               </div>
 
-              <section className="rounded-[2rem] border border-white/10 bg-[#fffdfb] p-5 text-[#17131f] shadow-2xl sm:p-7">
-                <div className="flex items-center gap-3 text-[#800020]">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#800020]/10 text-sm font-bold">
-                    {currentInstruction?.stepNumber ?? stepIndex + 1}
-                  </span>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em]">
-                    Next step
-                  </p>
-                </div>
-
-                {currentStepMeta.heat && (
-                  <div className="mt-5">
-                    <HeatChip heat={currentStepMeta.heat} />
+              <section className="rounded-2xl bg-ui-surface-raised p-5 text-ui-text sm:p-7">
+                {fit && fitCopy && (
+                  (fit.verdict === "fork" && stepIndex === fit.forkBeforeStep) ||
+                  (fit.verdict === "adjust" && stepIndex === 0) ||
+                  (fit.verdict === "not_suitable" && stepIndex === 0)
+                ) && (
+                  <div data-testid="baby-fork-banner" className={`mb-5 space-y-1 border-l-4 pl-4 ${fit.verdict === "not_suitable" ? "border-ui-danger text-ui-danger" : "border-ui-accent text-ui-accent"}`}>
+                    <h2 className="text-xl font-bold leading-tight sm:text-2xl">
+                      {fit.verdict === "fork" ? "Take baby's portion out now" : fit.verdict === "adjust" ? "Baby's portion: cook it separately" : "Not for baby"}
+                    </h2>
+                    <p className="text-lg leading-7">{fit.verdict === "not_suitable" ? fitCopy.detail : fitCopy.leaveOut}</p>
                   </div>
                 )}
+                {currentStepMeta.heat && <HeatChip heat={currentStepMeta.heat} />}
 
-                <p className="mt-6 text-3xl font-semibold leading-tight tracking-normal sm:text-5xl">
+                <p className="mt-2 text-3xl font-semibold leading-tight tracking-normal sm:text-5xl">
                   {currentInstruction?.content}
                 </p>
 
-                {currentStepIngredients.length > 0 && (
-                  <div className="mt-5 rounded-2xl border border-[#800020]/10 bg-[#800020]/5 px-4 py-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#800020]">Amounts in this step</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {currentStepIngredients.map((hint) => (
-                        <span key={hint.name} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm text-neutral-700 shadow-sm">
-                          <span className="font-semibold text-[#521224]">{hint.amount}</span>
-                          <span className="truncate">{hint.name}</span>
-                        </span>
-                      ))}
-                    </div>
+                {babyVersion && babyVersion.version.steps.length === totalSteps && babyVersion.version.steps[stepIndex]?.notes.length > 0 && (
+                  <div data-testid="baby-step-notes" className="mt-4 space-y-1">
+                    {babyVersion.version.steps[stepIndex].notes.map((note, index) => {
+                      const { label, text } = splitBabyNote(note);
+                      return <p key={`${index}-${note}`} className="text-base leading-6">{label && <span className={`font-semibold ${label === "Check" ? "text-ui-danger" : "text-ui-accent"}`}>{label}: </span>}{text}</p>;
+                    })}
                   </div>
                 )}
 
-                {currentStepMeta.cleanTip && (
-                  <p className="mt-5 rounded-2xl bg-[#800020]/5 px-4 py-3 text-base leading-7 text-[#521224]">
-                    {currentStepMeta.cleanTip}
-                  </p>
+                {currentStepIngredients.length > 0 && (
+                  <ul className="mt-6 space-y-1 text-lg text-ui-text" aria-label="Amounts in this step">
+                    {currentStepIngredients.map((hint) => (
+                      <li key={hint.name} className="flex gap-2">
+                        <span className="shrink-0 font-semibold">{hint.amount}</span>
+                        <span className="min-w-0">{hint.name}</span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
 
-                <div className="mt-6 rounded-2xl border border-[#800020]/10 bg-[#800020]/5 p-4">
+                {currentStepMeta.cleanTip && (
+                  <p className="mt-6 text-base leading-7 text-ui-muted">{currentStepMeta.cleanTip}</p>
+                )}
+
+                <div className="mt-8">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <Clock3 className="h-5 w-5 text-[#800020]" />
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#800020]">
-                          Timer
-                        </p>
-                        <p className="font-mono text-3xl font-semibold text-[#17131f]">
-                          {formatTime(currentTimer?.remaining ?? detectStepTimerSeconds(currentInstruction?.content ?? ""))}
-                        </p>
-                      </div>
-                    </div>
+                    <p className="font-mono text-4xl font-semibold text-ui-text" aria-label="Timer">
+                      {formatTime(currentTimer?.remaining ?? detectStepTimerSeconds(currentInstruction?.content ?? ""))}
+                    </p>
                     <button
                       type="button"
                       onClick={() => {
                         ensureTimer();
                         toggleTimer();
                       }}
-                      className="rounded-full bg-[#17131f] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#800020]"
+                      className="min-h-11 rounded-xl bg-ui-action px-6 py-3 text-base font-semibold text-ui-action-text transition hover:bg-ui-accent"
                     >
                       {currentTimer?.running ? "Pause" : "Start"}
                     </button>
                   </div>
-                  <div className="mt-4 grid grid-cols-3 gap-2">
+                  {stepTimerOptions.length > 1 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-ui-muted">This step has</span>
+                      {stepTimerOptions.map((seconds, optionIndex) => (
+                        <button
+                          key={`${optionIndex}-${seconds}`}
+                          type="button"
+                          onClick={() => setTimerDuration(seconds)}
+                          className="min-h-11 rounded-xl px-3 font-mono text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
+                        >
+                          {formatTime(seconds)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-3 grid grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => adjustTimer(-60)}
-                      className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-xl bg-white px-2 py-2 text-[11px] font-medium text-neutral-700 shadow-sm"
+                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-xl text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
                     >
-                      <Minus className="h-3.5 w-3.5" /> -1m
+                      <Minus className="h-4 w-4" /> 1 min
                     </button>
                     <button
                       type="button"
                       onClick={resetTimer}
-                      className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-xl bg-white px-2 py-2 text-[11px] font-medium text-neutral-700 shadow-sm"
+                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-xl text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
                     >
-                      <TimerReset className="h-3.5 w-3.5" /> Reset
+                      <TimerReset className="h-4 w-4" /> Reset
                     </button>
                     <button
                       type="button"
                       onClick={() => adjustTimer(60)}
-                      className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-xl bg-white px-2 py-2 text-[11px] font-medium text-neutral-700 shadow-sm"
+                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-xl text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
                     >
-                      <Plus className="h-3.5 w-3.5" /> +1m
+                      <Plus className="h-4 w-4" /> 1 min
                     </button>
                   </div>
                 </div>
               </section>
 
-              <section className="mt-4 rounded-[1.5rem] border border-white/10 bg-white/[0.06] p-4">
+              <section className="mt-4">
                 {showChangeCapture ? (
                   <div className="space-y-4">
                     <div>
-                      <label className="text-sm font-medium text-white/80">
+                      <label className="text-sm font-medium text-ui-night-text">
                         This cook
                       </label>
                       <textarea
@@ -726,58 +839,58 @@ export function CookWithMeSession({
                         onChange={(event) => updateActualInstruction(stepIndex, { content: event.target.value })}
                         rows={3}
                         autoFocus
-                        className="mt-2 w-full resize-none rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-[#f7c86a]/70 focus:ring-2 focus:ring-[#f7c86a]/15"
+                        className="mt-2 w-full resize-none rounded-2xl border border-ui-night-line bg-ui-night-raised px-4 py-3 text-sm text-ui-action-text outline-none placeholder:text-ui-night-muted focus:border-ui-highlight focus:ring-2 focus:ring-ui-focus-soft"
                       />
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
                       <label className="block">
-                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">Heat used</span>
+                        <span className="text-xs font-semibold text-ui-night-muted">Heat used</span>
                         <select
                           value={currentStepMeta.heat ?? ""}
                           onChange={(event) => updateActualInstructionHeat(stepIndex, (event.target.value || null) as HeatLevel)}
-                          className="mt-1 w-full rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                          className="mt-1 w-full rounded-xl border border-ui-night-line bg-ui-night-raised px-3 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                         >
                           {HEAT_LEVELS.map((heat) => (
-                            <option key={heat ?? "none"} value={heat ?? ""} className="text-[#17131f]">
+                            <option key={heat ?? "none"} value={heat ?? ""} className="text-ui-action">
                               {heat && HEAT_CONFIG[heat] ? HEAT_CONFIG[heat].label : "No heat"}
                             </option>
                           ))}
                         </select>
                       </label>
                       <label className="block">
-                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">Timer tried</span>
-                        <div className="mt-1 rounded-xl border border-white/10 bg-white/10 px-3 py-2 font-mono text-sm text-white">
+                        <span className="text-xs font-semibold text-ui-night-muted">Timer tried</span>
+                        <div className="mt-1 rounded-xl border border-ui-night-line bg-ui-night-raised px-3 py-2 font-mono text-sm text-ui-action-text">
                           {formatTime(currentTimer?.duration ?? detectStepTimerSeconds(currentInstruction?.content ?? ""))}
                         </div>
                       </label>
                     </div>
 
                     {currentStepIngredientEdits.length > 0 && (
-                      <div className="rounded-2xl border border-white/10 bg-black/15 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">Amounts used</p>
+                      <div>
+                        <p className="text-xs font-semibold text-ui-night-muted">Amounts used</p>
                         <div className="mt-2 space-y-2">
                           {currentStepIngredientEdits.map(({ ingredient, index }) => (
                             <div key={index} className="grid grid-cols-[1fr_72px_84px] gap-2">
                               <input
                                 value={ingredient.name}
                                 onChange={(event) => updateActualIngredient(index, { name: event.target.value })}
-                                className="min-w-0 rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                                className="min-w-0 rounded-xl border border-ui-night-line bg-ui-night-raised px-3 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                               />
                               <input
                                 value={ingredient.quantity ?? ""}
                                 onChange={(event) => updateActualIngredient(index, { quantity: event.target.value ? Number(event.target.value) : null })}
                                 inputMode="decimal"
-                                className="rounded-xl border border-white/10 bg-white/10 px-2 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                                className="rounded-xl border border-ui-night-line bg-ui-night-raised px-2 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                                 placeholder="qty"
                               />
                               <select
                                 value={ingredient.unit ?? ""}
                                 onChange={(event) => updateActualIngredient(index, { unit: event.target.value || null })}
-                                className="rounded-xl border border-white/10 bg-white/10 px-2 py-2 text-sm text-white outline-none focus:border-[#f7c86a]/70"
+                                className="rounded-xl border border-ui-night-line bg-ui-night-raised px-2 py-2 text-sm text-ui-action-text outline-none focus:border-ui-highlight"
                               >
                                 {SNAPSHOT_UNITS.map((unit) => (
-                                  <option key={unit || "none"} value={unit} className="text-[#17131f]">{unit || "unit"}</option>
+                                  <option key={unit || "none"} value={unit} className="text-ui-action">{unit || "unit"}</option>
                                 ))}
                               </select>
                             </div>
@@ -791,21 +904,21 @@ export function CookWithMeSession({
                       onChange={(event) => setChangeDraft(event.target.value)}
                       rows={2}
                       placeholder="Optional note: why this changed, sensory cue, family tip..."
-                      className="w-full resize-none rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-[#f7c86a]/70 focus:ring-2 focus:ring-[#f7c86a]/15"
+                      className="w-full resize-none rounded-2xl border border-ui-night-line bg-ui-night-raised px-4 py-3 text-sm text-ui-action-text outline-none placeholder:text-ui-night-muted focus:border-ui-highlight focus:ring-2 focus:ring-ui-focus-soft"
                     />
 
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={saveChangeNote}
-                        className="rounded-full bg-[#f7c86a] px-4 py-2 text-sm font-semibold text-[#17131f]"
+                        className="rounded-xl bg-ui-highlight px-4 py-2 text-sm font-semibold text-ui-action"
                       >
                         Save structured change
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowChangeCapture(false)}
-                        className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white"
+                        className="rounded-xl bg-ui-night-raised px-4 py-2 text-sm font-semibold text-ui-action-text"
                       >
                         Cancel
                       </button>
@@ -815,7 +928,7 @@ export function CookWithMeSession({
                   <button
                     type="button"
                     onClick={() => setShowChangeCapture(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#f7c86a]/40 bg-[#f7c86a]/10 px-4 py-4 text-base font-semibold text-[#f7c86a] transition hover:bg-[#f7c86a]/15"
+                    className="flex w-full items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-3 text-base font-medium text-ui-night-muted transition-colors hover:bg-ui-night-raised hover:text-ui-night-text"
                   >
                     <PencilLine className="h-5 w-5" />
                     I changed something
@@ -828,24 +941,26 @@ export function CookWithMeSession({
 
 
         {confirmingExit && (
-          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4">
-            <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#fffdfb] p-5 text-[#17131f] shadow-2xl">
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-ui-scrim px-4">
+            <div className="w-full max-w-sm rounded-2xl bg-ui-surface-raised p-5 text-ui-action shadow-2xl">
               <h3 className="text-lg font-semibold">Exit cook-with-me?</h3>
-              <p className="mt-2 text-sm leading-6 text-neutral-600">
-                This session has not been saved as an attempt yet. Exit anyway?
+              <p className="mt-2 text-sm leading-6 text-ui-muted">
+                {ephemeral
+                  ? "This is a practice cook — nothing is saved. Exit anyway?"
+                  : "This session has not been saved as an attempt yet. Exit anyway?"}
               </p>
               <div className="mt-5 flex gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmingExit(false)}
-                  className="flex min-h-10 flex-1 items-center justify-center rounded-full bg-neutral-100 px-4 text-sm font-semibold text-neutral-800"
+                  className="flex min-h-10 flex-1 items-center justify-center rounded-xl bg-ui-surface-subtle px-4 text-sm font-semibold text-ui-text"
                 >
                   Keep cooking
                 </button>
                 <button
                   type="button"
                   onClick={confirmExit}
-                  className="flex min-h-10 flex-1 items-center justify-center rounded-full bg-[#800020] px-4 text-sm font-semibold text-white"
+                  className="flex min-h-10 flex-1 items-center justify-center rounded-xl bg-ui-accent px-4 text-sm font-semibold text-ui-action-text"
                 >
                   Exit session
                 </button>
@@ -854,13 +969,85 @@ export function CookWithMeSession({
           </div>
         )}
 
-        <footer className="border-t border-white/10 bg-[#17131f]/95 px-4 py-3 backdrop-blur">
+        {deduction && (
+          <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ui-scrim sm:items-center">
+            <div className="w-full max-w-md rounded-t-3xl bg-ui-surface-raised p-5 text-ui-action sm:rounded-2xl">
+              <p className="text-xs font-semibold text-ui-accent">
+                Shared inventory
+              </p>
+              <h3 className="mt-2 text-xl font-semibold">Update the household inventory?</h3>
+              <p className="mt-1 text-xs leading-5 text-ui-muted">
+                This meal is on the household plan. Confirm what you used — edit any amount first.
+              </p>
+              <div className="mt-4 max-h-72 space-y-2 overflow-y-auto">
+                {deduction.items.map((item, index) => {
+                  const draft = parseFloat(deductionDrafts[index] ?? "");
+                  const overdraws =
+                    item.onHand != null && Number.isFinite(draft) && draft > item.onHand;
+                  return (
+                    <div key={`${item.name}-${index}`} className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-ui-text">{item.name}</p>
+                        <p className="text-[10px] text-ui-muted">
+                          {item.onHand != null
+                            ? `${item.onHand} ${item.unit} on hand`
+                            : "not tracked in inventory"}
+                          {overdraws && (
+                            <span className="ml-1 font-semibold text-ui-warning-text">
+                              · will dip below zero
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <input
+                        type="number"
+                        value={deductionDrafts[index] ?? ""}
+                        onChange={(event) =>
+                          setDeductionDrafts((d) => ({ ...d, [index]: event.target.value }))
+                        }
+                        inputMode="decimal"
+                        aria-label={`Amount used of ${item.name}`}
+                        className="w-24 rounded-xl border border-ui-border-strong bg-ui-surface-raised px-3 py-2.5 text-sm outline-none focus:border-ui-accent"
+                      />
+                      <span className="w-10 text-xs text-ui-muted">{item.unit}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {deduction.notTracked.length > 0 && (
+                <p className="mt-3 text-[11px] leading-4 text-ui-muted">
+                  Not tracked: {deduction.notTracked.join(", ")}
+                </p>
+              )}
+              <div className="mt-5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => finishDeduction(true)}
+                  disabled={deducting}
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-ui-accent px-4 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-50"
+                >
+                  {deducting ? "Updating..." : "Deduct from inventory"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => finishDeduction(false)}
+                  disabled={deducting}
+                  className="flex min-h-12 items-center justify-center rounded-xl border border-ui-border px-4 text-sm font-medium text-ui-muted"
+                >
+                  Skip
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <footer className="border-t border-ui-night-line bg-ui-action px-4 py-3">
           <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
             <button
               type="button"
               onClick={goBack}
               disabled={!completed && stepIndex === 0}
-              className="flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-sm font-semibold text-white transition hover:bg-white/15 disabled:opacity-35"
+              className="flex min-h-12 items-center gap-2 rounded-xl bg-ui-night-raised px-5 text-sm font-semibold text-ui-action-text transition hover:bg-ui-night-line disabled:opacity-35"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
@@ -871,7 +1058,7 @@ export function CookWithMeSession({
                 type="button"
                 onClick={saveSession}
                 disabled={saving}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#f7c86a] px-6 text-sm font-bold text-[#17131f] transition hover:bg-[#ffd98a] disabled:opacity-60 sm:flex-none"
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover disabled:opacity-60 sm:flex-none"
               >
                 {saving ? "Saving..." : "Save session"}
                 <Check className="h-4 w-4" />
@@ -880,7 +1067,7 @@ export function CookWithMeSession({
               <button
                 type="button"
                 onClick={goNext}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#f7c86a] px-6 text-sm font-bold text-[#17131f] transition hover:bg-[#ffd98a] sm:flex-none"
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover sm:flex-none"
               >
                 {stepIndex >= totalSteps - 1 ? "Finish" : "Next step"}
                 <ArrowRight className="h-4 w-4" />

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { passwordResetTokens, users } from "@/db/schema";
 import { hashPassword } from "@/lib/auth";
+import { ensureUserTokenVersionColumn } from "@/db/ensure-schema";
 import { hashToken } from "@/lib/tokens";
 import {
   checkRateLimit,
@@ -11,7 +12,6 @@ import {
   RATE_LIMITS,
 } from "@/lib/rateLimit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type TokenStatus =
@@ -86,9 +86,18 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await hashPassword(password);
 
+    // Bumping token_version signs out every existing session (including
+    // one an attacker may hold). This flow does not sign the user in.
+    // The reset link reached the account's address, which proves ownership,
+    // so the email counts as verified too.
+    await ensureUserTokenVersionColumn();
     await db
       .update(users)
-      .set({ passwordHash })
+      .set({
+        passwordHash,
+        emailVerified: true,
+        tokenVersion: sql`${users.tokenVersion} + 1`,
+      })
       .where(eq(users.id, status.userId));
 
     // Mark the token as consumed so it can't be reused.

@@ -1,12 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { recipes, ingredients, instructions } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import {
+  bookMembers,
+  recipes,
+  ingredients,
+  instructions,
+  voiceRecordings,
+  recipePhotos,
+} from "@/db/schema";
+import { and, asc, eq } from "drizzle-orm";
+import { pickPatchFields, RECIPE_PATCH_FIELDS } from "@/lib/patch-fields";
 import { maybePromoteDraftToActive } from "@/lib/recipe-promotion";
 import { getCurrentUser } from "@/lib/auth";
-import { canUserAccessRecipe, canUserEditRecipe } from "@/lib/recipe-access";
+import { ensureHouseholdSlice3Columns } from "@/db/ensure-schema";
+import { canUserAccessRecipe, canUserEditRecipe, canUserReadRecipe } from "@/lib/recipe-access";
+import { getRecipeFlagsForRecipe, replaceRecipeFlagsForUser } from "@/lib/recipe-flags-db";
+import { collectRecipeBlobUrls, deleteRecipeBlobs } from "@/lib/blob-cleanup";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -22,22 +32,60 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const recipeId = Number(id);
 
-    if (!(await canUserAccessRecipe(currentUser.id, recipeId))) {
+    // Slice 3: the read predicate references recipes.shared_to_household_at,
+    // which may not exist until the lazy ensure runs (migrations are not
+    // auto-applied on deploy).
+    await ensureHouseholdSlice3Columns();
+
+    // Every drizzle query is a separate HTTP round trip to Turso, so the
+    // access check, recipe row, all four relation fetches, and the flags
+    // fetch are fired in parallel — one round-trip's latency instead of
+    // ~7 sequential ones. If the access check fails the other results are
+    // simply discarded, so nothing is leaked.
+    const [
+      canAccess,
+      recipe,
+      ingredientRows,
+      instructionRows,
+      voiceRecordingRows,
+      photoRows,
+      recipeFlags,
+    ] = await Promise.all([
+      // Read access includes household-shared recipes (Slice 3); mutation
+      // routes still gate on canUserAccessRecipe / canUserEditRecipe.
+      canUserReadRecipe(currentUser.id, recipeId),
+      db.query.recipes.findFirst({
+        where: eq(recipes.id, recipeId),
+      }),
+      db
+        .select()
+        .from(ingredients)
+        .where(eq(ingredients.recipeId, recipeId))
+        .orderBy(asc(ingredients.sortOrder)),
+      db
+        .select()
+        .from(instructions)
+        .where(eq(instructions.recipeId, recipeId))
+        .orderBy(asc(instructions.stepNumber)),
+      db
+        .select()
+        .from(voiceRecordings)
+        .where(eq(voiceRecordings.recipeId, recipeId))
+        .orderBy(asc(voiceRecordings.sortOrder)),
+      db
+        .select()
+        .from(recipePhotos)
+        .where(eq(recipePhotos.recipeId, recipeId))
+        .orderBy(asc(recipePhotos.sortOrder)),
+      getRecipeFlagsForRecipe(currentUser.id, recipeId),
+    ]);
+
+    if (!canAccess) {
       return NextResponse.json(
         { error: "Recipe not found" },
         { status: 404 }
       );
     }
-
-    const recipe = await db.query.recipes.findFirst({
-      where: eq(recipes.id, recipeId),
-      with: {
-        ingredients: { orderBy: (ing, { asc }) => [asc(ing.sortOrder)] },
-        instructions: { orderBy: (inst, { asc }) => [asc(inst.stepNumber)] },
-        voiceRecordings: { orderBy: (v, { asc }) => [asc(v.sortOrder)] },
-        photos: { orderBy: (p, { asc }) => [asc(p.sortOrder)] },
-      },
-    });
 
     if (!recipe) {
       return NextResponse.json(
@@ -46,7 +94,14 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       );
     }
 
-    return NextResponse.json(recipe);
+    return NextResponse.json({
+      ...recipe,
+      ingredients: ingredientRows,
+      instructions: instructionRows,
+      voiceRecordings: voiceRecordingRows,
+      photos: photoRows,
+      recipeFlags,
+    });
   } catch (error) {
     console.error("GET /api/recipes/[id] error:", error);
     return NextResponse.json(
@@ -75,14 +130,16 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       );
     }
 
-    if (!(await canUserEditRecipe(currentUser.id, recipeId))) {
+    const body = await request.json();
+    const isRecipeFlagsOnlyUpdate =
+      Object.keys(body).length === 1 && body.recipeFlags !== undefined;
+
+    if (!isRecipeFlagsOnlyUpdate && !(await canUserEditRecipe(currentUser.id, recipeId))) {
       return NextResponse.json(
         { error: "You do not have permission to edit this recipe" },
         { status: 403 }
       );
     }
-
-    const body = await request.json();
 
     // Check recipe exists
     const existing = await db.query.recipes.findFirst({
@@ -99,8 +156,30 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const {
       ingredients: ingredientsList,
       instructions: instructionsList,
-      ...recipeFields
+      recipeFlags: recipeFlagsInput,
     } = body;
+    // Only editable columns: never userId, id, activeVersionId, sharing
+    // stamps or timestamps from the client.
+    const recipeFields = pickPatchFields(body, RECIPE_PATCH_FIELDS) as Partial<
+      typeof recipes.$inferInsert
+    >;
+
+    // Moving the recipe into a book needs owner/editor rights in that book.
+    if (recipeFields.bookId !== undefined && recipeFields.bookId !== null) {
+      const targetBookId = Number(recipeFields.bookId);
+      if (!Number.isSafeInteger(targetBookId) || targetBookId <= 0) {
+        return NextResponse.json({ error: "Invalid bookId" }, { status: 400 });
+      }
+      const [membership] = await db
+        .select({ role: bookMembers.role })
+        .from(bookMembers)
+        .where(and(eq(bookMembers.bookId, targetBookId), eq(bookMembers.userId, currentUser.id)))
+        .limit(1);
+      if (!membership || (membership.role !== "owner" && membership.role !== "editor")) {
+        return NextResponse.json({ error: "You cannot add recipes to that book" }, { status: 403 });
+      }
+      recipeFields.bookId = targetBookId;
+    }
 
     // Validate status if included in the update.
     if (
@@ -123,6 +202,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           updatedAt: new Date().toISOString(),
         })
         .where(eq(recipes.id, recipeId));
+    }
+
+    if (recipeFlagsInput !== undefined) {
+      await replaceRecipeFlagsForUser(currentUser.id, recipeId, recipeFlagsInput);
     }
 
     // Replace ingredients if provided (delete + re-insert)
@@ -193,7 +276,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
-    return NextResponse.json(updatedRecipe);
+    const updatedRecipeFlags = await getRecipeFlagsForRecipe(currentUser.id, recipeId);
+
+    return NextResponse.json(updatedRecipe ? { ...updatedRecipe, recipeFlags: updatedRecipeFlags } : updatedRecipe);
   } catch (error) {
     console.error("PATCH /api/recipes/[id] error:", error);
     return NextResponse.json(
@@ -255,6 +340,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       sourceUrl,
       ingredients: ingredientsList,
       instructions: instructionsList,
+      recipeFlags: recipeFlagsInput,
     } = body;
 
     if (!title) {
@@ -281,6 +367,10 @@ export async function PUT(request: NextRequest, context: RouteContext) {
         updatedAt: new Date().toISOString(),
       })
       .where(eq(recipes.id, recipeId));
+
+    if (recipeFlagsInput !== undefined) {
+      await replaceRecipeFlagsForUser(currentUser.id, recipeId, recipeFlagsInput);
+    }
 
     // Replace ingredients
     await db.delete(ingredients).where(eq(ingredients.recipeId, recipeId));
@@ -339,7 +429,9 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       },
     });
 
-    return NextResponse.json(updatedRecipe);
+    const updatedRecipeFlags = await getRecipeFlagsForRecipe(currentUser.id, recipeId);
+
+    return NextResponse.json(updatedRecipe ? { ...updatedRecipe, recipeFlags: updatedRecipeFlags } : updatedRecipe);
   } catch (error) {
     console.error("PUT /api/recipes/[id] error:", error);
     return NextResponse.json(
@@ -385,8 +477,12 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Cascade delete handles ingredients & instructions
+    // Find the recipe's files first, delete the rows (cascades handle the
+    // child rows), then the files. A blob failure must never leave a recipe
+    // that cannot be deleted, so files go last and errors are only logged.
+    const blobUrls = await collectRecipeBlobUrls([recipeId]);
     await db.delete(recipes).where(eq(recipes.id, recipeId));
+    await deleteRecipeBlobs(blobUrls);
 
     return NextResponse.json({ message: "Recipe deleted successfully" });
   } catch (error) {

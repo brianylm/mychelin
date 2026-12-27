@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { dishTypesForRecipes } from "@/lib/dish-type-store";
 import { db } from "@/db";
 import {
   recipes,
@@ -11,6 +12,7 @@ import {
 } from "@/db/schema";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  ensureHouseholdSlice3Columns,
   ensureMealPlanCookedAtColumn,
   ensurePlanningOwnershipColumns,
   ensureRecipeAttemptsTable,
@@ -23,8 +25,9 @@ import {
   recipesVisibleTo,
 } from "@/lib/recipe-access";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
+import { getRecipeFlagsForUser, replaceRecipeFlagsForUser } from "@/lib/recipe-flags-db";
+import { normalizeRecipeFlags } from "@/lib/recipe-flags";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // ─── GET /api/recipes ──────────────────────────────────────
@@ -36,6 +39,11 @@ export async function GET(request: NextRequest) {
     if (!currentUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    // Slice 3: full-row recipe selects include shared_to_household_at,
+    // which lazy-ensure DBs need before the first select (migrations are
+    // not auto-applied on deploy).
+    await ensureHouseholdSlice3Columns();
 
     // One-shot backfill: claim any legacy NULL-owner recipes for the
     // original (lowest-id) user. Runs once per warm container.
@@ -66,7 +74,8 @@ export async function GET(request: NextRequest) {
         },
       });
 
-      return NextResponse.json(recipe);
+      const recipeFlags = await getRecipeFlagsForUser(currentUser.id, [recipeId]);
+      return NextResponse.json(recipe ? { ...recipe, recipeFlags: recipeFlags.get(recipeId) ?? [] } : recipe);
     }
 
     // All recipes the current user can see (without nested relations)
@@ -79,14 +88,24 @@ export async function GET(request: NextRequest) {
     // Match the previous order (newest first) without relying on a desc
     // helper import — reverse in-memory since the result set is small.
     const orderedRecipes = allRecipes.reverse();
+    const flagsByRecipe = await getRecipeFlagsForUser(
+      currentUser.id,
+      orderedRecipes.map((recipe) => recipe.id)
+    );
+    const orderedRecipesWithFlags = orderedRecipes.map((recipe) => ({
+      ...recipe,
+      recipeFlags: flagsByRecipe.get(recipe.id) ?? [],
+    }));
 
     if (!planner || orderedRecipes.length === 0) {
-      return NextResponse.json(orderedRecipes);
+      return NextResponse.json(orderedRecipesWithFlags);
     }
 
-    await ensurePlanningOwnershipColumns();
-    await ensureMealPlanCookedAtColumn();
-    await ensureRecipeAttemptsTable();
+    await Promise.all([
+      ensurePlanningOwnershipColumns(),
+      ensureMealPlanCookedAtColumn(),
+      ensureRecipeAttemptsTable(),
+    ]);
 
     const recipeIds = orderedRecipes.map((recipe) => recipe.id);
     const ingredientRows = await db
@@ -159,7 +178,8 @@ export async function GET(request: NextRequest) {
       if (row.lastCookedAt) attemptCookedByRecipe.set(row.recipeId, row.lastCookedAt);
     }
 
-    const plannerRecipes = orderedRecipes.map((recipe) => {
+    const dishTypeMap = await dishTypesForRecipes(orderedRecipesWithFlags.map((recipe) => recipe.id));
+    const plannerRecipes = orderedRecipesWithFlags.map((recipe) => {
       const versionCookedAt = versionCookedByRecipe.get(recipe.id) ?? null;
       const plannedCookedAt = plannedCookedByRecipe.get(recipe.id) ?? null;
       const attemptCookedAt = attemptCookedByRecipe.get(recipe.id) ?? null;
@@ -172,6 +192,7 @@ export async function GET(request: NextRequest) {
         ...recipe,
         ingredients: ingredientsByRecipe.get(recipe.id) ?? [],
         lastCookedAt,
+        dishTypes: dishTypeMap.get(recipe.id)?.dishTypes ?? [],
       };
     });
 
@@ -195,6 +216,7 @@ export async function POST(request: NextRequest) {
     }
 
     await ensureVersionLabelColumn();
+    await ensureHouseholdSlice3Columns();
     const body = await request.json();
     const {
       title,
@@ -210,6 +232,7 @@ export async function POST(request: NextRequest) {
       bookId,
       ingredients: ingredientsList,
       instructions: instructionsList,
+      recipeFlags: recipeFlagsInput,
     } = body;
 
     if (!title) {
@@ -314,6 +337,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const initialRecipeFlags = normalizeRecipeFlags(
+      recipeFlagsInput === undefined ? ["newly_added"] : recipeFlagsInput
+    );
+    await replaceRecipeFlagsForUser(currentUser.id, newRecipe.id, initialRecipeFlags);
+
     // Auto-create version 1 — this is what cook-along uses
     const [v1] = await db
       .insert(recipeVersions)
@@ -360,7 +388,10 @@ export async function POST(request: NextRequest) {
       path: requestPath(request),
     });
 
-    return NextResponse.json(fullRecipe, { status: 201 });
+    return NextResponse.json(
+      fullRecipe ? { ...fullRecipe, recipeFlags: initialRecipeFlags } : fullRecipe,
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/recipes error:", error);
     return NextResponse.json(

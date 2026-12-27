@@ -3,8 +3,9 @@ import { db } from "@/db";
 import { books, bookMembers, bookRecipes, recipes, ingredients, instructions } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { and, eq, inArray } from "drizzle-orm";
+import { generateGeminiText, geminiApiKey } from "@/lib/gemini-free";
+import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // POST /api/books/[bookId]/analyze-principles
@@ -30,19 +31,8 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const apiKey =
-      process.env.GOOGLE_API_KEY ||
-      process.env.GOOGLE_AI_API_KEY ||
-      process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json(
-        {
-          error:
-            "AI analysis is not configured. Add a GOOGLE_API_KEY (or GEMINI_API_KEY) environment variable in Vercel with a Gemini API key from https://aistudio.google.com/apikey.",
-        },
-        { status: 503 }
-      );
-    }
+    const limited = await enforceAiLimit(user.id);
+    if (limited) return limited;
 
     const { id: bookIdParam } = await params;
     const bookId = parseInt(bookIdParam);
@@ -67,6 +57,18 @@ export async function POST(
       .limit(1);
     if (!book) {
       return NextResponse.json({ error: "Book not found" }, { status: 404 });
+    }
+
+    // Checked after access so non-members always get 404, never config details.
+    const apiKey = geminiApiKey();
+    if (!apiKey) {
+      return NextResponse.json(
+        {
+          error:
+            "AI analysis is not configured. Add a GOOGLE_API_KEY (or GEMINI_API_KEY) environment variable in Vercel with a Gemini API key from https://aistudio.google.com/apikey.",
+        },
+        { status: 503 }
+      );
     }
 
     // Fetch all recipes in this book.
@@ -180,37 +182,16 @@ RECIPES (${recipeBlocks.length}):
 
 ${recipeBlocks.join("\n\n---\n\n")}`;
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.3,
-            maxOutputTokens: 1024,
-            responseMimeType: "application/json",
-          },
-        }),
-      }
-    );
-
+    const geminiRes = await generateGeminiText({ prompt, temperature: 0.3, maxOutputTokens: 2048 });
     if (!geminiRes.ok) {
-      const body = await geminiRes.text();
-      console.error("Gemini analyze-principles error:", geminiRes.status, body);
+      console.error("Gemini analyze-principles error:", geminiRes.status, geminiRes.detail);
       return NextResponse.json(
         { error: "Analysis failed" },
         { status: 502 }
       );
     }
 
-    const data = await geminiRes.json();
-    const text: string | undefined =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      return NextResponse.json({ principles: [] });
-    }
+    const text = geminiRes.text;
 
     let parsed: { principles?: unknown };
     try {

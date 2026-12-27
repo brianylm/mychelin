@@ -6,6 +6,43 @@ export interface ChangelogEntry {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2026-08-03",
+    title: "Cooking Card groups ingredients by step",
+    items: [
+      "The card's ingredient rail now groups each step's ingredients into one band, so the dots under a step read as a single block.",
+      "Steps that handle the whole dish — add everything, pressure cook, mix well, stir-fried ingredients — now cover every ingredient already in the pot.",
+    ],
+  },
+  {
+    date: "2026-07-30",
+    title: "Cooking Card view with PNG export",
+    items: [
+      "Open any recipe and switch between Recipe and the new Card view — a visual timeline of step cards with heat and timer chips.",
+      "The card's ingredient rail scales with servings and offers mise-en-place checkboxes for the current cook.",
+      "Export the card as a PNG image with a small Mychelin watermark, or copy a clean markdown summary for WhatsApp and notes.",
+      "Share recipe now has a one-tap button with an icon at the top of the recipe page.",
+    ],
+  },
+  {
+    date: "2026-07-10",
+    title: "Recipe parsing, save flow, and planning flags",
+    items: [
+      "Write or paste recipe now strips common list markers such as hyphens, bullets, and numbered prefixes from ingredient names.",
+      "Step parsing now skips section headers between groups of steps without dropping the steps that follow.",
+      "Recipe edit mode now relies on autosave plus Save and lock, removing the extra Save now button.",
+      "Recipes can now be privately flagged as New or Try soon, and flagged recipes are prioritized in meal planning.",
+    ],
+  },
+  {
+    date: "2026-07-09",
+    title: "Create recipe entry-point cleanup",
+    items: [
+      "Create recipe now has one raw-text path called Write or paste recipe, replacing the separate Paste text and Manual scratchpad choices in create menus.",
+      "Import from link remains its own route and the import modal now labels its fallback tabs as Link and Text.",
+      "Empty draft recipes can use the same Write or paste recipe scratchpad and save the structured result back into that draft.",
+    ],
+  },
+  {
     date: "2026-07-09",
     title: "Ingredient prep-note editing",
     items: [
@@ -186,7 +223,7 @@ export const changelogEntries: ChangelogEntry[] = [
     date: "2026-06-17",
     title: "Starter recipes and cooking activity",
     items: [
-      "Onboarding can now start a new user with editable sample recipes for tau yu bak, garlicky xiao bai cai, and onion omelette.",
+      "Choosing \"Nothing yet\" in onboarding now lets you start from one of three editable local dishes: tau yu bak, garlicky xiao bai cai, or onion omelette.",
       "Heat labels now render as readable heat chips in step editing and cook-with-me instead of exposing raw heat tags.",
       "Cook-with-me now asks for cooking-session ease at completion; dish ratings are handled later from Activity after eating.",
       "The new Activity tab groups completed cook attempts by day and meal so users can rate dishes and review next-time notes.",
@@ -330,3 +367,8 @@ export const changelogEntries: ChangelogEntry[] = [
     ],
   },
 ];
+
+export function changelogVersion(entry: ChangelogEntry): string {
+  const index = changelogEntries.indexOf(entry);
+  return `v1.${changelogEntries.length - index}`;
+}

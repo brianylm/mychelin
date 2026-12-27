@@ -5,7 +5,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { recipesVisibleTo } from "@/lib/recipe-access";
 import { and, eq, inArray, desc, sql } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // GET /api/recipes/search?q=chicken
@@ -85,7 +84,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     let debugPayload: Record<string, unknown> | undefined;
-    if (debug || allIds.size === 0) {
+    if (debug) {
       // Collect diagnostic info so we can tell whether the search is
       // broken or the underlying tables are actually empty / shaped
       // differently than we expect.

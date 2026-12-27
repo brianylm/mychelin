@@ -38,8 +38,10 @@ function loadEnvFile(path) {
   }
 }
 
-loadEnvFile(".env.local");
-loadEnvFile(".env");
+if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN) {
+  loadEnvFile(".env.local");
+  loadEnvFile(".env");
+}
 
 const BASE_URL = (process.env.MYCHELIN_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 const PASSWORD = "PrivacySmoke123!";
@@ -154,7 +156,7 @@ async function login(session, email, name) {
 async function signup(session, email, name) {
   const { response, body } = await session.json("/api/auth/signup", {
     method: "POST",
-    json: { email, password: PASSWORD, name },
+    json: { email, password: PASSWORD, name, ageConfirmed: true },
   });
 
   if (response.status === 429 && await seedSyntheticUser(email, name)) {
@@ -356,7 +358,8 @@ async function main() {
 
   const mealB = await createMealPlan(userB, recipeB.id, "B");
   await expectStatus(userA, `/api/meal-plans/${mealB.id}`, 404);
-  const plansA = await expectStatus(userA, "/api/meal-plans", 200);
+  // GET /api/meal-plans returns { plans, attempts, blocks }.
+  const plansA = (await expectStatus(userA, "/api/meal-plans", 200)).plans;
   assert(Array.isArray(plansA), "User A meal-plan list returns array");
   assert(!plansA.some((plan) => plan.id === mealB.id), "User A meal-plan list excludes User B meal plan");
 

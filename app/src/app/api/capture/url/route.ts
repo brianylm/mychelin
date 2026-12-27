@@ -1,12 +1,67 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { extractRecipeText } from "@/lib/ai-extract";
+import { dedupeRecipeIngredients } from "@/lib/ingredient-dedupe";
+import { enforceAiLimit } from "@/lib/ai-rate-limit";
+import { isSafeFetchUrl } from "@/lib/safe-url";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
 const FETCH_TIMEOUT_MS = 10_000;
+const MAX_REDIRECTS = 5;
+const BLOCKED_MESSAGE = "That link can't be imported.";
+
+class BlockedUrlError extends Error {}
+
+// Follows redirects by hand so every hop is re-validated (SSRF guard).
+async function safeFetch(start: URL, signal: AbortSignal): Promise<Response> {
+  let current = start;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!isSafeFetchUrl(current)) throw new BlockedUrlError();
+    const res = await fetch(current.href, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        Accept:
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      redirect: "manual",
+      signal,
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      res.body?.cancel().catch(() => {});
+      if (!location) return res;
+      let next: URL;
+      try {
+        next = new URL(location, current);
+      } catch {
+        throw new BlockedUrlError();
+      }
+      current = next;
+      continue;
+    }
+    return res;
+  }
+  throw new BlockedUrlError(); // too many redirects
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isRecipeNode(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+
+  const type = value["@type"];
+  return (
+    type === "Recipe" ||
+    (typeof type === "string" && type.includes("Recipe")) ||
+    (Array.isArray(type) && type.includes("Recipe"))
+  );
+}
 
 // Many recipe blogs embed structured data in JSON-LD <script> tags
 // (schema.org/Recipe). This is the richest, most reliable source —
@@ -20,17 +75,18 @@ function extractJsonLdRecipe(html: string): string | null {
   for (const match of ldMatches) {
     const inner = match.replace(/<script[^>]*>|<\/script>/gi, "").trim();
     try {
-      const parsed = JSON.parse(inner);
+      const parsed: unknown = JSON.parse(inner);
       const items = Array.isArray(parsed) ? parsed : [parsed];
       for (const item of items) {
-        if (item["@type"] === "Recipe" || item["@type"]?.includes?.("Recipe")) {
+        if (isRecipeNode(item)) {
           return JSON.stringify(item, null, 2);
         }
-        if (item["@graph"]) {
-          const recipe = item["@graph"].find(
-            (g: any) => g["@type"] === "Recipe" || g["@type"]?.includes?.("Recipe")
-          );
-          if (recipe) return JSON.stringify(recipe, null, 2);
+        if (isRecord(item)) {
+          const graph = item["@graph"];
+          if (Array.isArray(graph)) {
+            const recipe = graph.find(isRecipeNode);
+            if (recipe) return JSON.stringify(recipe, null, 2);
+          }
         }
       }
     } catch {
@@ -82,6 +138,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const limited = await enforceAiLimit(user.id);
+    if (limited) return limited;
+
     const body = (await request.json()) as { url?: string };
     const rawUrl = body.url?.trim() ?? "";
     if (!rawUrl) {
@@ -95,29 +154,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
     }
 
-    if (!["http:", "https:"].includes(parsed.protocol)) {
-      return NextResponse.json(
-        { error: "Only http and https URLs are supported" },
-        { status: 400 }
-      );
+    if (!isSafeFetchUrl(parsed)) {
+      return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 400 });
     }
 
-    // Fetch with a browser-like UA so sites serve full content
     let response: Response;
     try {
-      response = await fetch(parsed.href, {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-          Accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.9",
-        },
-        redirect: "follow",
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-    } catch (err: any) {
-      if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+      response = await safeFetch(parsed, AbortSignal.timeout(FETCH_TIMEOUT_MS));
+    } catch (err) {
+      if (err instanceof BlockedUrlError) {
+        return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 400 });
+      }
+      if (
+        err instanceof Error &&
+        (err.name === "TimeoutError" || err.name === "AbortError")
+      ) {
         return NextResponse.json(
           { error: "The page took too long to respond" },
           { status: 504 }
@@ -144,6 +195,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "URL did not return an HTML page" },
         { status: 422 }
+      );
+    }
+
+    const declaredLength = Number(response.headers.get("content-length"));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+      response.body?.cancel().catch(() => {});
+      return NextResponse.json(
+        { error: "Page is too large (max 2 MB)" },
+        { status: 413 }
       );
     }
 
@@ -238,6 +298,9 @@ Guidelines:
 - Preserve the original language and script — if the recipe is in Chinese characters, keep it in Chinese.
 - Use null for missing numeric values, empty string for missing text.
 - Step numbers should start at 1 and increment.
+- Merge duplicate ingredients into one entry (add the quantities when the unit is the same; keep separate entries only for different units).
+- Put preparation words (chopped, diced, minced, grated, to taste, at room temperature) in the ingredient's "notes", never as separate ingredients or in the name.
+- Put serving suggestions, storage advice, remarks and sign-offs ("Note: ...", "Tip: ...", "Serve with rice.", "Enjoy!") in "story" or the step's "tip", never as instruction steps. Instructions are only actions to cook the dish.
 - If the text clearly isn't a recipe (random article, etc.), return the shape with empty fields.
 - Do NOT wrap the JSON in markdown code fences.`;
 
@@ -257,7 +320,7 @@ Guidelines:
       const cleaned = extracted.result.text
         .replace(/```json\n?|\n?```/g, "")
         .trim();
-      extractedRecipe = JSON.parse(cleaned);
+      extractedRecipe = dedupeRecipeIngredients(JSON.parse(cleaned));
     } catch {
       console.error(
         "Failed to parse URL-extract JSON:",

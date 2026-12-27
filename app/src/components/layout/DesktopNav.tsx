@@ -1,7 +1,12 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { BookOpen, CalendarDays, ClipboardList, Refrigerator, ShoppingBasket } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  Refrigerator,
+  ShoppingBasket,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AppView } from "./BottomNav";
 
@@ -10,35 +15,51 @@ interface DesktopNavProps {
   onChange: (view: AppView) => void;
 }
 
+// Daily loop only: plan → shop → stock. Activity (cooking log) and the
+// household settings live in Profile; shared household recipes in Library.
 const tabs: { id: AppView; label: string; icon: LucideIcon }[] = [
-  { id: "recipes", label: "Recipes", icon: BookOpen },
-  { id: "activity", label: "Activity", icon: ClipboardList },
-  { id: "fridge", label: "Fridge", icon: Refrigerator },
-  { id: "shopping", label: "Shopping", icon: ShoppingBasket },
+  { id: "recipes", label: "Library", icon: BookOpen },
   { id: "plan", label: "Meal Plan", icon: CalendarDays },
+  { id: "shopping", label: "Shopping", icon: ShoppingBasket },
+  { id: "fridge", label: "Inventory", icon: Refrigerator },
 ];
 
 export function DesktopNav({ current, onChange }: DesktopNavProps) {
   return (
-    <div className="hidden items-center gap-1 rounded-full border border-white/45 bg-white/[0.22] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] md:flex">
+    <nav
+      className="hidden min-w-0 items-center gap-1 md:flex"
+      aria-label="Primary"
+    >
       {tabs.map((tab) => {
         const Icon = tab.icon;
+        const active = current === tab.id;
         return (
           <button
             key={tab.id}
+            type="button"
             onClick={() => onChange(tab.id)}
+            aria-label={tab.label}
+            aria-current={active ? "page" : undefined}
+            title={tab.label}
             className={cn(
-              "flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all",
-              current === tab.id
-                ? "bg-[#17131f] text-white shadow-[0_8px_22px_rgba(23,19,31,0.16)]"
-                : "text-stone-700/75 hover:bg-white/30 hover:text-stone-950"
+              "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-medium transition-colors duration-150 lg:px-3",
+              active
+                ? "bg-ui-action text-ui-action-text shadow-ui-raised"
+                : "text-ui-muted hover:bg-ui-surface-raised hover:text-ui-text"
             )}
           >
-            <Icon className="h-4 w-4" />
-            {tab.label}
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {tab.id === "plan" ? (
+              <>
+                <span className="whitespace-nowrap lg:hidden">Plan</span>
+                <span className="hidden whitespace-nowrap lg:inline">Meal Plan</span>
+              </>
+            ) : (
+              <span className="whitespace-nowrap">{tab.label}</span>
+            )}
           </button>
         );
       })}
-    </div>
+    </nav>
   );
 }

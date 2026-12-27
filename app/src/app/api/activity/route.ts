@@ -5,7 +5,6 @@ import { desc, eq } from "drizzle-orm";
 import { ensurePlanningOwnershipColumns, ensureRecipeAttemptDishRatingColumn, ensureRecipeAttemptsTable } from "@/db/ensure-schema";
 import { getCurrentUser } from "@/lib/auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 function parseJsonArray(value: string | null): unknown[] {
@@ -25,9 +24,11 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await ensureRecipeAttemptsTable();
-    await ensureRecipeAttemptDishRatingColumn();
-    await ensurePlanningOwnershipColumns();
+    await Promise.all([
+      ensureRecipeAttemptsTable(),
+      ensureRecipeAttemptDishRatingColumn(),
+      ensurePlanningOwnershipColumns(),
+    ]);
 
     const rows = await db
       .select({
@@ -36,7 +37,6 @@ export async function GET() {
         recipeTitle: recipes.title,
         recipeImageUrl: recipes.imageUrl,
         cookedAt: recipeAttempts.cookedAt,
-        sessionEaseRating: recipeAttempts.rating,
         dishRating: recipeAttempts.dishRating,
         notes: recipeAttempts.notes,
         nextTime: recipeAttempts.nextTime,

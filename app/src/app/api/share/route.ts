@@ -4,7 +4,6 @@ import { shareLinks, books, recipes } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { eq, and } from "drizzle-orm";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // GET /api/share?type=recipe&id=1 — list share links for a resource

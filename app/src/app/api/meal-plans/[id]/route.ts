@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { mealPlans } from "@/db/schema";
+import { mealPlans, recipes } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { ensureMealPlanCookedAtColumn, ensurePlanningOwnershipColumns } from "@/db/ensure-schema";
+import { ensureHouseholdTables, ensureMealPilotTables, ensureMealPlanCookedAtColumn, ensurePlanningOwnershipColumns } from "@/db/ensure-schema";
 import { canUserAccessRecipe } from "@/lib/recipe-access";
+import { logHouseholdActivity } from "@/lib/households";
+import { findAuthorizedPlan } from "@/lib/meal-plan-access";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -22,27 +23,32 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await ensurePlanningOwnershipColumns();
-    await ensureMealPlanCookedAtColumn();
+    await Promise.all([
+      ensurePlanningOwnershipColumns(),
+      ensureMealPlanCookedAtColumn(),
+      ensureHouseholdTables(),
+      ensureMealPilotTables(),
+    ]);
 
     const { id } = await context.params;
     const planId = Number(id);
 
+    const authorized = await findAuthorizedPlan(planId, currentUser.id);
+    if (!authorized) {
+      return NextResponse.json(
+        { error: "Meal plan not found" },
+        { status: 404 }
+      );
+    }
+
     const plan = await db.query.mealPlans.findFirst({
-      where: and(eq(mealPlans.id, planId), eq(mealPlans.userId, currentUser.id)),
+      where: eq(mealPlans.id, planId),
       with: {
         recipe: {
           columns: { id: true, title: true, yield: true },
         },
       },
     });
-
-    if (!plan) {
-      return NextResponse.json(
-        { error: "Meal plan not found" },
-        { status: 404 }
-      );
-    }
 
     return NextResponse.json(plan);
   } catch (error) {
@@ -62,16 +68,18 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await ensurePlanningOwnershipColumns();
-    await ensureMealPlanCookedAtColumn();
+    await Promise.all([
+      ensurePlanningOwnershipColumns(),
+      ensureMealPlanCookedAtColumn(),
+      ensureHouseholdTables(),
+      ensureMealPilotTables(),
+    ]);
 
     const { id } = await context.params;
     const planId = Number(id);
     const body = await request.json();
 
-    const existing = await db.query.mealPlans.findFirst({
-      where: and(eq(mealPlans.id, planId), eq(mealPlans.userId, currentUser.id)),
-    });
+    const existing = await findAuthorizedPlan(planId, currentUser.id);
 
     if (!existing) {
       return NextResponse.json(
@@ -132,10 +140,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     await db
       .update(mealPlans)
       .set(updateFields)
-      .where(and(eq(mealPlans.id, planId), eq(mealPlans.userId, currentUser.id)));
+      .where(eq(mealPlans.id, planId));
 
     const updatedPlan = await db.query.mealPlans.findFirst({
-      where: and(eq(mealPlans.id, planId), eq(mealPlans.userId, currentUser.id)),
+      where: eq(mealPlans.id, planId),
       with: {
         recipe: {
           columns: { id: true, title: true, yield: true },
@@ -161,15 +169,17 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await ensurePlanningOwnershipColumns();
-    await ensureMealPlanCookedAtColumn();
+    await Promise.all([
+      ensurePlanningOwnershipColumns(),
+      ensureMealPlanCookedAtColumn(),
+      ensureHouseholdTables(),
+      ensureMealPilotTables(),
+    ]);
 
     const { id } = await context.params;
     const planId = Number(id);
 
-    const existing = await db.query.mealPlans.findFirst({
-      where: and(eq(mealPlans.id, planId), eq(mealPlans.userId, currentUser.id)),
-    });
+    const existing = await findAuthorizedPlan(planId, currentUser.id);
 
     if (!existing) {
       return NextResponse.json(
@@ -180,7 +190,23 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
 
     await db
       .delete(mealPlans)
-      .where(and(eq(mealPlans.id, planId), eq(mealPlans.userId, currentUser.id)));
+      .where(eq(mealPlans.id, planId));
+
+    // Attribution for shared-plan removals so the feed can show who
+    // took a meal off the household calendar.
+    if (existing.householdId != null) {
+      const [recipe] = await db
+        .select({ title: recipes.title })
+        .from(recipes)
+        .where(eq(recipes.id, existing.recipeId))
+        .limit(1);
+      await logHouseholdActivity(
+        existing.householdId,
+        currentUser.id,
+        "removed_meal",
+        recipe?.title ?? null
+      );
+    }
 
     return NextResponse.json({ message: "Meal plan deleted successfully" });
   } catch (error) {

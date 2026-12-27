@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function GET() {

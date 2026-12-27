@@ -27,7 +27,7 @@ From the global kanban and recent repo context:
 
 - Mobile landing hero/scrim readability.
 - Onboarding goal flow and first-run habit loop.
-- Whisper/OpenAI transcription fallback reliability in conversation capture.
+- Conversation transcription reliability on free-tier Gemini (OpenAI fallback is off by policy).
 - Feature screenshots/demo assets later; do not let screenshot work displace core product fixes.
 
 For broader prioritization, read `/home/cluser/.openclaw/workspace/memory/task-kanban.md` plus this repo’s `MEMORY.md`.
@@ -95,23 +95,29 @@ vercel --prod
 
 For user-facing fixes, prefer a Vercel Preview deployment from the repo root after lint/build so B can test without replacing production. If deployment is skipped or blocked, say why.
 
+## Feature map and verification
+
+- Read `FEATURES.md` first for any bug or change; read its traps and set up the described state.
+- Reproduce bugs with a failing spec before fixing them.
+- Run `bash scripts/verify.sh fast` for every change and `bash scripts/verify.sh ui` for anything visible. UI verification uses a throwaway local `turso dev` DB and a read-only staging schema dump; never write to prod or shared staging.
+- Screenshots are in `.verify/shots/`; verification evidence is in `.verify/last.json`.
+- Update `FEATURES.md` when adding a page, API route or component.
+
 ## Runtime, Auth, AI, and DB Rules
 
 - Live site: `https://mychelin-sg.vercel.app`.
 - Correct Vercel project: `mychelin` (`prj_keoeCPZKShPgjPWLR5gpWxWIlfCt`), team `team_GhgWJD2sBWKzkZ5m06FWTUQv`, root directory `app`.
-- New API routes should usually use Edge runtime:
-
-```ts
-export const runtime = "edge";
-export const preferredRegion = "hnd1";
-```
-
-- Node.js serverless POST routes are known to hang on this Vercel project. Do not spend time re-debugging that unless explicitly assigned.
-- DB access in routes should import from `@/db`, which uses `@libsql/client/web` and lazy initialization for Edge compatibility.
+- API routes use the default Node.js runtime (2026-12-12). Do not add `export const runtime = "edge"`: on this project edge functions went cold after ~2-8 min idle and took ~5 s to wake, versus ~0.4-1.5 s for Node (measured on a preview). Next 16 also deprecates the Edge Runtime. The region comes from `vercel.json` (`hnd1`, next to the Turso DB).
+- The old "Node POST routes hang" note no longer holds: Node POSTs passed on preview and in the regression smoke on 2026-12-12.
+- DB access in routes should import from `@/db`, which uses `@libsql/client/web` (works on Node and Edge) and lazy initialization.
 - Auth uses JWT cookie `mychelin_token`, `jose`, bcrypt password hashing, and 30-day expiry. Auth helpers live in `app/src/lib/auth.ts`.
 - Recipe access should flow through `app/src/lib/recipe-access.ts` when possible. Multi-user isolation is high risk.
-- AI capture currently uses OpenAI/Whisper or Realtime speech-to-text paths, browser live captions where available, Gemini as optional audio fallback, and DeepSeek for lower-cost text reasoning/extraction where configured. Treat transcripts, recordings, and prompts as sensitive.
+- AI must not run up a bill (B, 2026-11-21). `FREE_AI_ONLY` in `app/src/lib/ai-cost-policy.ts` blocks MiniMax and OpenAI even when their keys are set; DeepSeek is allowed because it runs on prepaid credits. Read paid keys only through `paidProviderKey()` (a test enforces it). Gemini calls go through `app/src/lib/gemini-free.ts` (text) and `app/src/lib/gemini-transcribe.ts` (audio); the Gemini key's Google project must never have billing enabled. Treat transcripts, recordings, and prompts as sensitive.
 - Migrations are not guaranteed to auto-run on deploy. For schema changes, add a Drizzle migration under `app/drizzle/`, explain data impact, and verify with app-level checks/scripts. Do not rely on stale Turso migration docs that point to `mychelin-1/`.
+
+## Work Packet Execution Rule
+
+Work packets in `docs/work-packets/` may only be executed (implementation started) once they are fully grilled: all product decisions locked with B, no open grill questions, and any unresolvable points written down as explicit v1 assumptions in the packet. A packet with unanswered questions goes back for a grilling round with B before any code is written. Packet format: product intent, target user, locked decisions, v1 scope/non-goals, definition of done, implementation starting points, acceptance criteria, smoke-test scenario, trap checks.
 
 ## Safety and Privacy
 
@@ -138,7 +144,7 @@ Mychelin may handle private family recipes, stories, photos, voice recordings, t
 - Active production app is `app/`; root is the deploy wrapper. Do not deploy from `app/`.
 - Root `drizzle/`, root `package.json`, archived/root prototype code, and `app/DATABASE_MIGRATION_NOTE.md` may be historical. Verify before using.
 - Old paths mentioning `/home/cluser/projects/mychelin/mychelin-1` are stale.
-- There are few/no first-party automated tests; do not claim full coverage from lint/build alone.
+- Vitest unit/scenario tests and Playwright E2E suites exist; do not claim full behavior coverage from lint/build alone.
 - Service worker changes can stale-cache UI; bump cache version in `app/public/sw.js` when needed.
 
 ## Memory Updates

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Button } from "@radix-ui/themes";
-import { PlusIcon } from "@radix-ui/react-icons";
-import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui";
+import { Plus, Trash2 } from "lucide-react";
 import type { Ingredient, Instruction } from "@/db/schema";
 import {
   encodeHeatInTip,
@@ -12,6 +11,12 @@ import {
   parseHeatFromTip,
 } from "@/lib/instruction-heat";
 import { matchIngredientsForStep } from "@/lib/step-ingredient-amounts";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  createStepAutosave,
+  type StepAutosaveSnapshot,
+  type StepSaveRequest,
+} from "@/lib/step-autosave";
 
 interface RecipeStepsProps {
   instructions: Instruction[];
@@ -28,10 +33,29 @@ interface RecipeStepsProps {
   ) => Promise<void>;
   onDelete: (recipeId: number, instructionId: number) => Promise<void>;
   readOnly?: boolean;
+  loading?: boolean;
+  /** Called with the number of step saves pending (debounced or in flight). */
+  onPendingSavesChange?: (count: number) => void;
+}
+
+async function patchStepContent({
+  recipeId,
+  stepId,
+  content,
+  keepalive,
+}: StepSaveRequest): Promise<void> {
+  // sendBeacon cannot PATCH; keepalive fetch survives reload/pagehide.
+  const res = await fetch(`/api/recipes/${recipeId}/instructions/${stepId}`, {
+    method: "PATCH",
+    keepalive,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) throw new Error(`Step save failed: ${res.status}`);
 }
 
 const fieldBase =
-  "w-full rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm outline-none transition focus:border-[#800020]/45 focus:ring-2 focus:ring-[#800020]/10 focus:bg-white placeholder:text-neutral-400";
+  "w-full rounded-lg border border-ui-border-strong bg-ui-surface-subtle px-3 py-2 text-sm outline-none transition focus:border-ui-accent focus:ring-2 focus:ring-ui-focus-soft focus:bg-ui-surface-raised placeholder:text-ui-muted";
 
 
 function capitalize(s: string): string {
@@ -47,11 +71,13 @@ function autoResize(el: HTMLTextAreaElement) {
 function AutoTextarea({
   defaultValue,
   onBlur,
+  onChangeValue,
   className,
   placeholder,
 }: {
   defaultValue: string;
   onBlur: (value: string) => void;
+  onChangeValue?: (value: string) => void;
   className: string;
   placeholder?: string;
 }) {
@@ -64,7 +90,10 @@ function AutoTextarea({
       ref={ref}
       defaultValue={defaultValue}
       onBlur={(e) => onBlur(e.target.value.trim())}
-      onInput={(e) => autoResize(e.currentTarget)}
+      onInput={(e) => {
+        autoResize(e.currentTarget);
+        onChangeValue?.(e.currentTarget.value.trim());
+      }}
       className={className}
       placeholder={placeholder}
       rows={1}
@@ -100,8 +129,64 @@ export function RecipeSteps({
   onUpdate,
   onDelete,
   readOnly = false,
+  loading = false,
+  onPendingSavesChange,
 }: RecipeStepsProps) {
   const [newStep, setNewStep] = useState("");
+  const queryClient = useQueryClient();
+  const [saveState, setSaveState] = useState<StepAutosaveSnapshot>({
+    pending: 0,
+    hasUnsaved: false,
+    errorIds: [],
+  });
+  // Step text autosave: debounced + blur saves, serialized per step, flushed
+  // with keepalive on pagehide / hidden / unmount. See lib/step-autosave.
+  const [autosave] = useState(() =>
+    createStepAutosave({
+      send: async (req) => {
+        await patchStepContent(req);
+        void queryClient.invalidateQueries({ queryKey: ["recipe", req.recipeId] });
+      },
+      onChange: setSaveState,
+    })
+  );
+
+  useEffect(() => {
+    onPendingSavesChange?.(saveState.pending);
+    return () => onPendingSavesChange?.(0);
+  }, [saveState.pending, onPendingSavesChange]);
+
+  useEffect(() => {
+    const flush = () => void autosave.flush();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [autosave]);
+
+  // Flush when switching recipes or unmounting (e.g. leaving edit mode).
+  useEffect(() => {
+    return () => {
+      void autosave.flush();
+    };
+  }, [autosave, recipeId, readOnly]);
+
+  // Warn before leaving only while a step is unsaved or a save is in flight.
+  useEffect(() => {
+    if (!saveState.hasUnsaved) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      void autosave.flush();
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [saveState.hasUnsaved, autosave]);
   const addingRef = useRef(false);
 
   // Drag state
@@ -226,16 +311,18 @@ export function RecipeSteps({
 
   if (readOnly) {
     return (
-      <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+      <section className="rounded-2xl border border-ui-border bg-ui-surface-raised p-5">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-neutral-800">Steps</h3>
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#800020]/10 px-1.5 text-xs font-medium text-[#800020]">
-            {sorted.length}
-          </span>
+          <h3 className="text-sm font-semibold text-ui-text">Steps</h3>
         </div>
 
-        {sorted.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-400">
+        {loading ? (
+          <div className="space-y-3" role="status" aria-label="Loading steps">
+            <div className="h-12 animate-pulse rounded-xl bg-ui-surface-subtle" />
+            <div className="h-12 animate-pulse rounded-xl bg-ui-surface-subtle" />
+          </div>
+        ) : sorted.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-ui-border bg-ui-surface-subtle px-3 py-3 text-sm text-ui-muted">
             No steps yet
           </p>
         ) : (
@@ -244,27 +331,27 @@ export function RecipeSteps({
               const { heat, cleanTip } = parseHeatFromTip(step.tip);
               const amountHints = matchIngredientsForStep(step.content, ingredients);
               return (
-                <li key={step.id} className="rounded-xl border border-neutral-100 bg-neutral-50/60 px-3 py-3">
+                <li key={step.id} className="py-2">
                   <div className="flex gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#800020]/10 text-xs font-semibold text-[#800020]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ui-accent-muted text-xs font-semibold text-ui-accent">
                       {step.stepNumber}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm leading-6 text-neutral-800">{step.content}</p>
+                      <p className="text-sm leading-6 text-ui-text">{step.content}</p>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {heat && HEAT_CONFIG[heat] && (
-                          <span className={`inline-flex rounded-full border px-2 py-1 text-[11px] font-medium ${HEAT_CONFIG[heat].className}`}>
+                          <span className={`text-sm ${HEAT_CONFIG[heat].className}`}>
                             {HEAT_CONFIG[heat].label}
                           </span>
                         )}
                         {amountHints.map((hint) => (
-                          <span key={hint.name} className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#800020]/10 bg-white px-2 py-1 text-[11px] text-neutral-600">
-                            <span className="font-semibold text-[#521224]">{hint.amount}</span>
+                          <span key={hint.name} className="inline-flex max-w-full items-center gap-1 text-sm text-ui-muted">
+                            <span className="font-semibold text-ui-text">{hint.amount}</span>
                             <span className="truncate">{hint.name}</span>
                           </span>
                         ))}
                       </div>
-                      {cleanTip && <p className="mt-2 text-xs leading-5 text-neutral-500">{cleanTip}</p>}
+                      {cleanTip && <p className="mt-2 text-xs leading-5 text-ui-muted">{cleanTip}</p>}
                     </div>
                   </div>
                 </li>
@@ -277,12 +364,9 @@ export function RecipeSteps({
   }
 
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-5">
+    <section className="rounded-2xl border border-ui-border bg-ui-surface-raised p-5">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-neutral-800">Steps</h3>
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#800020]/10 px-1.5 text-xs font-medium text-[#800020]">
-          {sorted.length}
-        </span>
+        <h3 className="text-sm font-semibold text-ui-text">Steps</h3>
       </div>
 
       {sorted.length > 0 && (
@@ -304,10 +388,10 @@ export function RecipeSteps({
                 ref={(el) => {
                   if (el) itemRefs.current.set(displayIdx, el);
                 }}
-                className={`group flex gap-2 rounded-xl border px-3 py-2.5 transition-all ${
+                className={`group flex gap-2 py-2 transition ${
                   isDragging
-                    ? "relative z-10 scale-[1.02] select-none border-[#800020]/35 bg-[#800020]/5 shadow-md ring-2 ring-[#800020]/10"
-                    : "border-neutral-100 bg-neutral-50/50"
+                    ? "relative z-10 scale-[1.02] select-none bg-ui-accent-muted shadow-md ring-2 ring-ui-focus-soft"
+                    : ""
                 }`}
               >
                 {/* Drag handle + step number */}
@@ -325,15 +409,15 @@ export function RecipeSteps({
                     onPointerCancel={handlePointerUp}
                     className={`flex h-10 w-10 cursor-grab touch-none select-none items-center justify-center rounded-full border transition active:cursor-grabbing ${
                       isDragging
-                        ? "border-[#800020]/30 bg-[#800020] text-white"
-                        : "border-neutral-200 bg-white text-neutral-500 hover:border-[#800020]/25 hover:text-[#800020]"
+                        ? "border-ui-accent bg-ui-accent text-ui-action-text"
+                        : "border-ui-border bg-ui-surface-raised text-ui-muted hover:border-ui-border-strong hover:text-ui-accent"
                     }`}
                     title="Drag to reorder"
                     aria-label="Drag step to reorder"
                   >
                     <GripIcon className="h-4 w-4" />
                   </button>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#800020]/10 text-xs font-semibold text-[#800020]">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ui-accent-muted text-xs font-semibold text-ui-accent">
                     {displayIdx + 1}
                   </span>
                 </div>
@@ -342,25 +426,43 @@ export function RecipeSteps({
                 <div className="flex-1 min-w-0">
                   <AutoTextarea
                     defaultValue={step.content}
+                    onChangeValue={(value) => {
+                      autosave.track(step.id, recipeId, step.content);
+                      autosave.edit(step.id, recipeId, capitalize(value));
+                    }}
                     onBlur={(value) => {
                       const capitalized = capitalize(value);
-                      if (capitalized === step.content) return;
                       if (capitalized === "") {
+                        // Explicit user path: clearing a step deletes it.
+                        autosave.discard(step.id);
                         onDelete(recipeId, step.id);
                         return;
                       }
-                      onUpdate(recipeId, step.id, { content: capitalized });
+                      autosave.track(step.id, recipeId, step.content);
+                      void autosave.blur(step.id, recipeId, capitalized);
                     }}
-                    className="w-full resize-none rounded border border-transparent bg-transparent px-2 py-1 text-sm text-neutral-800 outline-none transition hover:border-neutral-200 focus:border-[#800020]/45 focus:ring-1 focus:ring-[#800020]/10"
+                    className="w-full resize-none rounded border border-transparent bg-transparent px-2 py-1 text-sm text-ui-text outline-none transition hover:border-ui-border focus:border-ui-accent focus:ring-1 focus:ring-ui-focus-soft"
                   />
+                  {saveState.errorIds.includes(step.id) && (
+                    <p className="ml-2 mt-1 text-xs text-ui-danger" role="alert">
+                      Not saved —{" "}
+                      <button
+                        type="button"
+                        className="font-semibold underline"
+                        onClick={() => void autosave.retry(step.id)}
+                      >
+                        retry
+                      </button>
+                    </p>
+                  )}
                   {amountHints.length > 0 && (
                     <div className="mt-2 ml-2 flex flex-wrap gap-1.5" aria-label="Ingredient amounts mentioned in this step">
                       {amountHints.map((hint) => (
                         <span
                           key={hint.name}
-                          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#800020]/10 bg-white px-2 py-1 text-[11px] text-neutral-600"
+                      className="inline-flex max-w-full items-center gap-1 text-sm text-ui-muted"
                         >
-                          <span className="font-semibold text-[#521224]">{hint.amount}</span>
+                          <span className="font-semibold text-ui-text">{hint.amount}</span>
                           <span className="truncate">{hint.name}</span>
                         </span>
                       ))}
@@ -370,10 +472,10 @@ export function RecipeSteps({
                   <button
                     type="button"
                     onClick={() => cycleHeat(step)}
-                    className={`mt-1 ml-2 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                    className={`ml-2 inline-flex min-h-11 items-center gap-1 text-sm transition ${
                       heat && HEAT_CONFIG[heat]
                         ? HEAT_CONFIG[heat].className
-                        : "border-neutral-200 bg-white text-neutral-400 hover:border-neutral-300"
+                        : "text-ui-muted"
                     }`}
                     title="Cycle heat: off to low to medium to high"
                   >
@@ -387,8 +489,11 @@ export function RecipeSteps({
 
                 <button
                   type="button"
-                  className="mt-1 flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-red-100 bg-white text-red-600 transition hover:border-red-200 hover:bg-red-50"
-                  onClick={() => onDelete(recipeId, step.id)}
+                  className="mt-1 flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-ui-border bg-ui-surface-raised text-ui-danger transition hover:border-ui-border hover:bg-ui-danger-soft"
+                  onClick={() => {
+                    autosave.discard(step.id);
+                    onDelete(recipeId, step.id);
+                  }}
                   aria-label="Remove step"
                   title="Remove step"
                 >
@@ -419,12 +524,12 @@ export function RecipeSteps({
           className={fieldBase}
         />
         <Button
-          size="2"
-          variant="solid"
+          size="md"
+          variant="primary"
           onClick={handleAddStep}
           disabled={!newStep.trim()}
         >
-          <PlusIcon className="h-4 w-4" />
+          <Plus className="h-4 w-4" />
         </Button>
       </div>
     </section>

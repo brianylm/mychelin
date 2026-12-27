@@ -18,14 +18,56 @@ cd /home/cluser/projects/mychelin/app
 npm run build
 ```
 
-Deploy production:
+Deploy production (the gated, recommended path):
+
+```bash
+cd /home/cluser/projects/mychelin
+npm run deploy
+```
+
+`scripts/deploy.sh` runs the full regression gate, aborting on the first failure:
+
+1. dirty-tree guard — refuses to deploy uncommitted changes (`--allow-dirty` overrides)
+2. typecheck, 3. lint, 4. unit tests (`vitest`), 5. production build
+6. `vercel --prod` from the repo root
+7. re-aliases `mychelin-sg.vercel.app` to the new deployment (CLI deploys do NOT do this automatically)
+8. post-deploy regression smoke (`app/scripts/regression-smoke.mjs`) against the live domain
+
+Escape hatch for emergencies — deploy manually, but you skip every gate:
 
 ```bash
 cd /home/cluser/projects/mychelin
 vercel --prod
+vercel alias set <deployment-url> mychelin-sg.vercel.app --scope team_GhgWJD2sBWKzkZ5m06FWTUQv
 ```
 
 Do **not** deploy from inside `app/`. The root `.vercel/` link points at the correct production project.
+
+Local regression tooling:
+
+```bash
+cd /home/cluser/projects/mychelin/app
+npm test                # unit tests (vitest)
+E2E_TURSO_DATABASE_URL=$(turso db show mychelin-staging --url) \
+E2E_TURSO_AUTH_TOKEN=$(turso db tokens create mychelin-staging --expiration 1d) \
+npm run test:e2e        # Playwright e2e (dev server on :3100, mychelin-staging Turso DB)
+npm run smoke:regression   # post-deploy HTTP smoke, MYCHELIN_BASE_URL=... to target non-prod
+```
+
+CI: `.github/workflows/test.yml` runs typecheck + lint + unit tests + Playwright e2e + build on every push and PR. The e2e step uses the `E2E_TURSO_DATABASE_URL` and `E2E_TURSO_AUTH_TOKEN` GitHub secrets, which point at the `mychelin-staging` Turso database. Vercel **Preview** deployments use the same database (Preview-scoped `TURSO_*` env vars); Production keeps its own.
+
+`mychelin-staging` = production's exact schema plus ONE account's data (account #1: recipes, books, plans, attempts, shopping, fridge), rebuilt by `app/scripts/seed-staging.mjs`. Other users' data, share links, push subscriptions, notification jobs, reset tokens and analytics are never copied. Staging login: `owner@staging.mychelin.test` (password set via `STAGING_PASSWORD`, otherwise printed by the script). Re-run the script to reset staging or after a production schema change:
+
+```bash
+cd /home/cluser/projects/mychelin/app
+SOURCE_TURSO_DATABASE_URL=$(turso db show mychelin --url) \
+SOURCE_TURSO_AUTH_TOKEN=$(turso db tokens create mychelin --read-only --expiration 1d) \
+STAGING_TURSO_DATABASE_URL=$(turso db show mychelin-staging --url) \
+STAGING_TURSO_AUTH_TOKEN=$(turso db tokens create mychelin-staging --expiration 1d) \
+STAGING_PASSWORD='<choose one>' node scripts/seed-staging.mjs
+```
+
+CI e2e users (`*@example.com`) appear in previews briefly while a run is going and are cleaned up afterwards. A preview branch that runs schema-changing code (`ensure-schema`) changes staging for CI too; reset staging if that causes trouble. `app/.env.local` and the `TURSO_*` secrets are **production** — `playwright.config.ts` refuses to run without the E2E variables or against the production URL.
 
 Verify Vercel root directory:
 

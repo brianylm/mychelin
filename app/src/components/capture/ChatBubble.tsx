@@ -8,16 +8,16 @@ interface ChatBubbleProps {
   isRight?: boolean;
 }
 
-export function ChatBubble({ 
-  speaker, 
-  text, 
-  language, 
-  timestamp, 
-  isRight = false 
+export function ChatBubble({
+  speaker,
+  text,
+  language,
+  timestamp,
+  isRight = false
 }: ChatBubbleProps) {
-  const time = new Date(timestamp).toLocaleTimeString([], { 
-    hour: '2-digit', 
-    minute: '2-digit' 
+  const time = new Date(timestamp).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit'
   });
 
   return (
@@ -27,20 +27,15 @@ export function ChatBubble({
     )}>
       <div className={cn(
         "max-w-[80%] rounded-2xl px-4 py-3 shadow-sm",
-        isRight 
-          ? "bg-[#800020]/10 text-[#241017]" 
-          : "bg-neutral-100 text-neutral-900"
+        isRight
+          ? "bg-ui-accent-muted text-ui-text"
+          : "bg-ui-surface-subtle text-ui-text"
       )}>
         <div className="flex items-center gap-2 mb-1">
           <span className="text-xs font-medium text-current opacity-80">
             {speaker}
           </span>
-          <span className={cn(
-            "text-[10px] px-1.5 py-0.5 rounded-full font-mono uppercase",
-            isRight 
-              ? "bg-[#800020]/15 text-[#800020]" 
-              : "bg-neutral-200 text-neutral-600"
-          )}>
+          <span className="text-xs text-current opacity-80">
             {language}
           </span>
         </div>

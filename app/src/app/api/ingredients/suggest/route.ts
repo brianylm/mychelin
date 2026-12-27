@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { ingredientCatalog, ingredients, recipes } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // Max suggestions returned. Keeps the dropdown short and scannable.

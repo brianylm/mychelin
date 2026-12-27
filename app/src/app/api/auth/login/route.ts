@@ -5,6 +5,7 @@ import {
   setAuthCookie,
   type AuthUser,
 } from "@/lib/auth";
+import { clientEmailVerified } from "@/lib/email-verification";
 import {
   checkRateLimit,
   getClientIp,
@@ -12,7 +13,6 @@ import {
   RATE_LIMITS,
 } from "@/lib/rateLimit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 export async function POST(request: NextRequest) {
@@ -63,9 +63,11 @@ export async function POST(request: NextRequest) {
     };
 
     const host = request.headers.get("host") || undefined;
-    await setAuthCookie(authUser, host);
+    await setAuthCookie({ ...authUser, tokenVersion: user.tokenVersion }, host);
 
-    return NextResponse.json({ user: authUser });
+    return NextResponse.json({
+      user: { ...authUser, emailVerified: clientEmailVerified(Boolean(user.emailVerified)) },
+    });
   } catch (error) {
     console.error("Login error:", error);
     return NextResponse.json(

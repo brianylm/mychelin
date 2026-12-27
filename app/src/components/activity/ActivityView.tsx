@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChefHat, Clock3, Star, Utensils } from "lucide-react";
+import { ChefHat, Clock3, Utensils } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState, Panel } from "@/components/ui";
 import { HalfStarRating } from "@/components/recipes/HalfStarRating";
+import { useAuth } from "@/context/AuthContext";
+import { readViewCache, useViewCacheMirror, viewUrls } from "@/lib/view-cache";
 
 interface ActivityAttempt {
   id: number;
@@ -11,7 +14,6 @@ interface ActivityAttempt {
   recipeTitle: string;
   recipeImageUrl: string | null;
   cookedAt: string;
-  sessionEaseRating: number | null;
   dishRating: number | null;
   notes: string | null;
   nextTime: string | null;
@@ -56,7 +58,7 @@ function mealLabel(mealType: string | null): string {
   return mealType.charAt(0).toUpperCase() + mealType.slice(1);
 }
 
-function RatingPill({
+function RatingText({
   value,
   label,
 }: {
@@ -65,24 +67,32 @@ function RatingPill({
 }) {
   if (!value) return null;
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#f7c86a]/20 px-2 py-1 text-xs font-semibold text-[#5a3500]">
-      <Star className="h-3.5 w-3.5 fill-[#f7c86a] text-[#c68a18]" />
+    <span className="text-sm text-ui-muted">
       {label}: {value.toFixed(1).replace(".0", "")}/5
     </span>
   );
 }
 
 export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
-  const [attempts, setAttempts] = useState<ActivityAttempt[]>([]);
-  const [loading, setLoading] = useState(true);
+  const qc = useQueryClient();
+  const userId = useAuth().user?.id;
+  // Seed from the tab cache so a return visit paints at once.
+  const [attempts, setAttempts] = useState<ActivityAttempt[]>(
+    () => readViewCache<ActivityAttempt[]>(qc, userId, viewUrls.activity) ?? []
+  );
+  const [loading, setLoading] = useState(
+    () => readViewCache(qc, userId, viewUrls.activity) === undefined
+  );
   const [savingId, setSavingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadActivity = useCallback(async () => {
-    setLoading(true);
+    if (readViewCache(qc, userId, viewUrls.activity) === undefined) {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const response = await fetch("/api/activity");
+      const response = await fetch(viewUrls.activity);
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || "Failed to load activity");
@@ -94,11 +104,13 @@ export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [qc, userId]);
 
   useEffect(() => {
     void loadActivity();
   }, [loadActivity]);
+
+  useViewCacheMirror(userId, viewUrls.activity, attempts, !loading && !error);
 
   const groups = useMemo(() => {
     const byDate = new Map<string, ActivityAttempt[]>();
@@ -140,30 +152,27 @@ export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
   }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-surface pb-20 md:pb-6">
+    <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-6">
       <div className="mx-auto max-w-4xl px-5 py-6">
         <div className="mb-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#800020]">
-            Activity
-          </p>
-          <h1 className="app-editorial-title mt-2 text-4xl leading-none text-[#1A1A1A]">
+          <h1 className="app-editorial-title text-4xl leading-none text-ui-text">
             Cooking log
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-ui-muted">
             Cook-with-me saves the cooking session first. After the meal, rate how the dish turned out and keep next-time notes close by.
           </p>
         </div>
 
         {error && (
-          <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="mb-4 rounded-xl border border-ui-border bg-ui-danger-soft px-3 py-2 text-sm text-ui-danger">
             {error}
           </p>
         )}
 
         {loading ? (
           <div className="space-y-3">
-            <div className="h-32 animate-pulse rounded-2xl bg-white/75" />
-            <div className="h-32 animate-pulse rounded-2xl bg-white/75" />
+            <div className="h-32 animate-pulse rounded-2xl bg-ui-surface-raised" />
+            <div className="h-32 animate-pulse rounded-2xl bg-ui-surface-raised" />
           </div>
         ) : attempts.length === 0 ? (
           <EmptyState
@@ -182,31 +191,28 @@ export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
               return (
                 <section key={date} className="space-y-3">
                   <div className="flex items-end justify-between gap-3">
-                    <h2 className="text-lg font-semibold text-neutral-900">
+                    <h2 className="text-lg font-semibold text-ui-text">
                       {formatDay(date)}
                     </h2>
-                    <span className="text-xs font-medium text-neutral-400">
+                    <span className="text-xs font-medium text-ui-muted">
                       {dayAttempts.length} dish{dayAttempts.length === 1 ? "" : "es"}
                     </span>
                   </div>
 
                   {Array.from(byMeal.entries()).map(([meal, mealAttempts]) => (
                     <Panel key={meal} raised className="p-4">
-                      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ui-muted)]">
-                        <Utensils className="h-4 w-4 text-[#800020]" />
+                      <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-ui-muted">
+                        <Utensils className="h-4 w-4 text-ui-accent" />
                         {meal}
                       </div>
                       <div className="space-y-3">
                         {mealAttempts.map((attempt) => (
-                          <article
-                            key={attempt.id}
-                            className="rounded-xl border border-[#eadfce] bg-[#fffdfb] p-3"
-                          >
+                          <article key={attempt.id}>
                             <div className="flex gap-3">
                               <button
                                 type="button"
                                 onClick={() => onNavigateToRecipe(attempt.recipeId)}
-                                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#800020]/7 text-[#800020]"
+                                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ui-accent-muted text-ui-accent"
                                 aria-label={"Open " + attempt.recipeTitle}
                               >
                                 {attempt.recipeImageUrl ? (
@@ -223,23 +229,22 @@ export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
                                 <button
                                   type="button"
                                   onClick={() => onNavigateToRecipe(attempt.recipeId)}
-                                  className="block truncate text-left text-base font-semibold text-neutral-900 hover:text-[#800020]"
+                                  className="block truncate text-left text-base font-semibold text-ui-text hover:text-ui-accent"
                                 >
                                   {attempt.recipeTitle}
                                 </button>
-                                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ui-muted">
                                   <span className="inline-flex items-center gap-1">
                                     <Clock3 className="h-3.5 w-3.5" />
                                     {formatTime(attempt.cookedAt)}
                                   </span>
-                                  <RatingPill value={attempt.sessionEaseRating} label="Difficulty" />
-                                  <RatingPill value={attempt.dishRating} label="Dish" />
+                                  <RatingText value={attempt.dishRating} label="Dish" />
                                 </div>
                               </div>
                             </div>
 
-                            <div className="mt-3 rounded-xl border border-[#f0e5d8] bg-white px-3 py-3">
-                              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">
+                            <div className="mt-6">
+                              <p className="mb-2 text-sm text-ui-muted">
                                 How did the dish turn out?
                               </p>
                               <HalfStarRating
@@ -254,7 +259,7 @@ export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
                             </div>
 
                             {(attempt.nextTime || attempt.changeNotes.length > 0) && (
-                              <div className="mt-3 space-y-1 text-sm leading-6 text-neutral-600">
+                              <div className="mt-3 space-y-1 text-sm leading-6 text-ui-muted">
                                 {attempt.nextTime && <p>Next cook: {attempt.nextTime}</p>}
                                 {attempt.changeNotes.slice(0, 2).map((note, index) => (
                                   <p key={index}>{note}</p>

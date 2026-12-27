@@ -6,7 +6,6 @@ import { ensurePilotFeedbackTable } from "@/db/ensure-schema";
 import { getCurrentUser } from "@/lib/auth";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 const STAGES = new Set([

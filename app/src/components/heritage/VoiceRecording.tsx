@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Button, IconButton } from "@radix-ui/themes";
-import { Cross2Icon, PlayIcon } from "@radix-ui/react-icons";
+import { Button, IconButton } from "@/components/ui";
+import { Play, X } from "lucide-react";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 
 interface VoiceRecordingProps {
@@ -139,31 +139,30 @@ export function VoiceRecording({
             {recordings.map((clip) => (
               <li
                 key={clip.id}
-                className="group flex items-center gap-3 rounded-lg border border-neutral-100 bg-neutral-50/50 px-3 py-2"
+                className="group flex items-center gap-3 rounded-lg border border-ui-border bg-ui-surface-raised px-3 py-2"
               >
                 <IconButton
-                  variant="soft"
-                  size="2"
-                  radius="full"
+                  variant="secondary"
+                  aria-label={playingId === clip.id ? "Pause voice recording" : "Play voice recording"}
                   onClick={() => playClip(clip)}
                   className={
                     playingId === clip.id
-                      ? "bg-[#800020]/10 text-[#800020]"
+                      ? "bg-ui-accent-muted text-ui-accent"
                       : ""
                   }
                 >
                   {playingId === clip.id ? (
                     <span className="text-xs font-bold">⏸</span>
                   ) : (
-                    <PlayIcon />
+                    <Play className="h-[15px] w-[15px]" />
                   )}
                 </IconButton>
 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-neutral-800 truncate">
+                  <p className="text-sm text-ui-text truncate">
                     {clip.label || "Voice recording"}
                   </p>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-ui-muted">
                     {formatTime(clip.duration)} •{" "}
                     {new Date(clip.createdAt).toLocaleDateString("en-SG", {
                       day: "numeric",
@@ -179,8 +178,8 @@ export function VoiceRecording({
                       key={i}
                       className={`w-0.5 rounded-full ${
                         playingId === clip.id
-                          ? "bg-amber-400 animate-pulse"
-                          : "bg-neutral-300"
+                          ? "bg-ui-warning animate-pulse"
+                          : "bg-ui-border-strong"
                       }`}
                       style={{
                         height: `${8 + Math.sin(i * 0.8) * 8 + Math.random() * 4}px`,
@@ -190,13 +189,12 @@ export function VoiceRecording({
                 </div>
 
                 <IconButton
-                  variant="ghost"
-                  size="1"
-                  color="red"
+                  variant="quiet"
+                  aria-label={`Delete ${clip.label || "voice recording"}`}
                   className="opacity-0 transition-opacity group-hover:opacity-100"
                   onClick={() => onDeleteRecording(clip.id)}
                 >
-                  <Cross2Icon />
+                  <X className="h-[15px] w-[15px]" />
                 </IconButton>
               </li>
             ))}
@@ -205,21 +203,19 @@ export function VoiceRecording({
 
         {/* Record button */}
         {isRecording ? (
-          <div className="flex items-center gap-4 rounded-lg border border-red-200 bg-red-50 p-4">
+          <div className="flex items-center gap-4 rounded-lg border border-ui-border bg-ui-danger-soft p-4">
             <div className="relative flex h-10 w-10 items-center justify-center">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-40" />
-              <span className="relative inline-flex h-6 w-6 rounded-full bg-red-500" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ui-danger opacity-40" />
+              <span className="relative inline-flex h-6 w-6 rounded-full bg-ui-danger" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-medium text-red-800">Recording...</p>
-              <p className="text-xs text-red-600 tabular-nums">
+              <p className="text-sm font-medium text-ui-danger">Recording...</p>
+              <p className="text-xs text-ui-danger tabular-nums">
                 {formatTime(recordingTime)}
               </p>
             </div>
             <Button
-              variant="solid"
-              color="red"
-              size="2"
+              variant="danger"
               onClick={stopRecording}
             >
               Stop
@@ -227,8 +223,7 @@ export function VoiceRecording({
           </div>
         ) : (
           <Button
-            variant="soft"
-            size="2"
+            variant="secondary"
             className="w-full"
             onClick={startRecording}
           >
@@ -238,12 +233,12 @@ export function VoiceRecording({
         )}
 
         {error && (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+          <p className="rounded-lg border border-ui-border bg-ui-danger-soft px-3 py-2 text-xs text-ui-danger">
             {error}
           </p>
         )}
 
-        <p className="text-[10px] text-neutral-400">
+        <p className="text-[10px] text-ui-muted">
           Record grandma explaining the recipe in her own words and dialect.
           These recordings are stored locally until you upload.
         </p>

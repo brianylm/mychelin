@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { extractRecipeText } from "@/lib/ai-extract";
+import { dedupeRecipeIngredients } from "@/lib/ingredient-dedupe";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
+import { enforceAiLimit } from "@/lib/ai-rate-limit";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // POST /api/capture/paste
@@ -20,6 +21,9 @@ export async function POST(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const limited = await enforceAiLimit(user.id);
+    if (limited) return limited;
 
     const body = (await request.json()) as { text?: string };
     const text = body.text?.trim() ?? "";
@@ -75,6 +79,9 @@ Guidelines:
 - Preserve the original language and script — if the recipe is in Chinese characters, keep it in Chinese.
 - Use null for missing numeric values, empty string for missing text.
 - Step numbers should start at 1 and increment.
+- Merge duplicate ingredients into one entry (add the quantities when the unit is the same; keep separate entries only for different units).
+- Put preparation words (chopped, diced, minced, grated, to taste, at room temperature) in the ingredient's "notes", never as separate ingredients or in the name.
+- Put serving suggestions, storage advice, remarks and sign-offs ("Note: ...", "Tip: ...", "Serve with rice.", "Enjoy!") in "story" or the step's "tip", never as instruction steps. Instructions are only actions to cook the dish.
 - If the text clearly isn't a recipe (random article, etc.), still try to return the shape but with empty fields.
 - Do NOT wrap the JSON in markdown code fences.`;
 
@@ -91,7 +98,7 @@ Guidelines:
       const cleaned = extracted.result.text
         .replace(/```json\n?|\n?```/g, "")
         .trim();
-      extractedRecipe = JSON.parse(cleaned);
+      extractedRecipe = dedupeRecipeIngredients(JSON.parse(cleaned));
     } catch {
       console.error(
         "Failed to parse extracted JSON:",

@@ -9,28 +9,41 @@ import {
   type ReactNode,
 } from "react";
 
-interface AuthUser {
+export interface AuthUser {
   id: number;
   name: string;
   email: string;
+  // Optional: absent when the server couldn't read it. Only `false` means unverified.
+  emailVerified?: boolean;
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<string | null>;
-  signup: (name: string, email: string, password: string) => Promise<string | null>;
+  signup: (name: string, email: string, password: string, ageConfirmed: boolean) => Promise<string | null>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>(null!);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+export function AuthProvider({
+  children,
+  initialUser,
+}: {
+  children: ReactNode;
+  initialUser?: AuthUser;
+}) {
+  const [user, setUser] = useState<AuthUser | null>(initialUser ?? null);
+  const [loading, setLoading] = useState(!initialUser);
 
   // Check current session on mount (with timeout to avoid infinite loading)
   useEffect(() => {
+    // Authenticated app routes receive a server-verified user. Keep that
+    // session available immediately instead of making the UI depend on a
+    // second /api/auth/me request that can time out on a slow connection.
+    if (initialUser) return;
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
 
@@ -47,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, []);
+  }, [initialUser]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await fetch("/api/auth/login", {
@@ -62,11 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signup = useCallback(
-    async (name: string, email: string, password: string) => {
+    async (name: string, email: string, password: string, ageConfirmed: boolean) => {
       const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email: email.trim(), password }),
+        body: JSON.stringify({ name, email: email.trim(), password, ageConfirmed }),
       });
       const data = await res.json();
       if (!res.ok) return data.error || "Signup failed";

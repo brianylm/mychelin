@@ -1,5 +1,5 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
-import { relations } from "drizzle-orm";
+import { sqliteTable, text, integer, real, uniqueIndex, index } from "drizzle-orm/sqlite-core";
+import { relations, sql } from "drizzle-orm";
 
 // ─── Users ─────────────────────────────────────────────────
 export const users = sqliteTable("users", {
@@ -11,6 +11,8 @@ export const users = sqliteTable("users", {
   authProvider: text("auth_provider").notNull().default("password"),
   googleSub: text("google_sub").unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  // Bumped to revoke every session (JWT "tv" claim must match). See lib/auth.ts.
+  tokenVersion: integer("token_version").notNull().default(0),
   // Profile fields
   cookingSkillLevel: text("cooking_skill_level"), // "beginner" | "intermediate" | "advanced"
   householdSize: integer("household_size"),
@@ -38,6 +40,28 @@ export const passwordResetTokens = sqliteTable("password_reset_tokens", {
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
 });
+
+// ─── Email Verification Tokens ─────────────────────────────
+// One row per verification link sent. `email` is the address the link was
+// sent to: a token only verifies the account while users.email still equals
+// it. Raw tokens are never stored, only their SHA-256 hash.
+export const emailVerificationTokens = sqliteTable(
+  "email_verification_tokens",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    email: text("email").notNull(),
+    expiresAt: text("expires_at").notNull(), // ISO string
+    usedAt: text("used_at"), // ISO string, null until consumed or superseded
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (table) => [index("email_verification_tokens_user_id_idx").on(table.userId)]
+);
 
 // ─── Auth Rate Limits ──────────────────────────────────────
 // Fixed-window rate limiter for auth endpoints. One row per rate-limit key
@@ -173,6 +197,12 @@ export const recipes = sqliteTable("recipes", {
   nostalgiaRating: integer("nostalgia_rating"),       // 1-5 stars, nullable
   activeVersionId: integer("active_version_id"), // pointer to current best version
   forkedFrom: text("forked_from"),
+  // Slice 3: recipe shared to the household. NULL = private. When set, any
+  // member of a household the owner belongs to can READ it (title,
+  // ingredients, steps) and run an ephemeral Cook With Me; only the owner
+  // can mutate it. sharedToHouseholdBy records who shared it.
+  sharedToHouseholdAt: text("shared_to_household_at"),
+  sharedToHouseholdBy: integer("shared_to_household_by").references(() => users.id),
   bookId: integer("book_id").references(() => books.id, { onDelete: "set null" }),
   // URL the recipe was imported from (F5). Shown as an attribution link on
   // the recipe view and public share page. Null for recipes typed from scratch.
@@ -180,6 +210,35 @@ export const recipes = sqliteTable("recipes", {
   createdAt: text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
+  updatedAt: text("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// ─── Private Recipe Flags ──────────────────────────────────
+export const recipeFlags = sqliteTable("recipe_flags", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  recipeId: integer("recipe_id")
+    .notNull()
+    .references(() => recipes.id, { onDelete: "cascade" }),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  flag: text("flag").notNull(),
+  createdAt: text("created_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// ─── Recipe dish types ─────────────────────────────────────
+// Owner's override of the automatic dish type (meat, veg, egg…). Separate
+// table rather than a recipes column so existing full-row recipe queries
+// never depend on it. dish_types is a JSON array; "[]" means "none".
+export const recipeDishTypes = sqliteTable("recipe_dish_types", {
+  recipeId: integer("recipe_id")
+    .primaryKey()
+    .references(() => recipes.id, { onDelete: "cascade" }),
+  dishTypes: text("dish_types").notNull(),
   updatedAt: text("updated_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
@@ -207,6 +266,10 @@ export const recipePhotos = sqliteTable("recipe_photos", {
     .notNull()
     .references(() => recipes.id, { onDelete: "cascade" }),
   blobUrl: text("blob_url").notNull(),
+  // "upload" (user-added) or "generated" (AI-beautified variant of an
+  // upload). Generated rows keep a pointer to their source upload.
+  source: text("source").notNull().default("upload"),
+  sourcePhotoId: integer("source_photo_id"),
   sortOrder: integer("sort_order").default(0),
   createdAt: text("created_at")
     .notNull()
@@ -245,27 +308,559 @@ export const ingredients = sqliteTable("ingredients", {
   sortOrder: integer("sort_order").default(0),
 });
 
+// ─── Meal Groups ───────────────────────────────────────────
+// A meal group is the whole eating occasion. Legacy meal_plans remain one
+// fresh recipe per row and can be attached lazily through meal_group_id.
+export const mealGroups = sqliteTable(
+  "meal_groups",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    householdId: integer("household_id").references(() => households.id, {
+      onDelete: "cascade",
+    }),
+    date: text("date").notNull(),
+    mealType: text("meal_type").notNull(),
+    serveAt: text("serve_at").notNull(),
+    timezone: text("timezone").notNull(),
+    dinerCount: integer("diner_count").notNull(),
+    durationOverrideMinutes: integer("duration_override_minutes"),
+    defrostAtOverride: text("defrost_at_override"),
+    status: text("status").notNull().default("planned"),
+    confirmedAt: text("confirmed_at"),
+    confirmedBy: integer("confirmed_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    revision: integer("revision").notNull().default(1),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    index("meal_groups_user_date_idx").on(t.userId, t.date),
+    index("meal_groups_household_date_idx").on(t.householdId, t.date),
+  ]
+);
+
 // ─── Meal Plans ────────────────────────────────────────────
 export const mealPlans = sqliteTable("meal_plans", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+  // Household scope (Slice 1). NULL = personal plan (solo users, and all
+  // rows that predate households). When set, the row belongs to the
+  // household's shared plan; userId then records who added it (for
+  // attribution), not ownership.
+  householdId: integer("household_id").references(() => households.id, { onDelete: "cascade" }),
   date: text("date").notNull(), // "YYYY-MM-DD"
   mealType: text("meal_type").notNull(), // "breakfast" | "lunch" | "dinner" | "snack"
   recipeId: integer("recipe_id")
     .notNull()
     .references(() => recipes.id, { onDelete: "cascade" }),
+  mealGroupId: integer("meal_group_id").references(() => mealGroups.id, {
+    onDelete: "set null",
+  }),
   servings: real("servings").notNull().default(1), // multiplier against recipe's base yield
+  // NULL means legacy household ratio scaling still applies. Once a user
+  // explicitly chooses diners/portions this is an absolute portion target
+  // and servings stores the already-converted recipe multiplier.
+  targetPortions: real("target_portions"),
+  plannedOutputFridge: real("planned_output_fridge"),
+  plannedOutputFreezer: real("planned_output_freezer"),
   notes: text("notes"), // optional
   cookedAt: text("cooked_at"), // ISO string, null until cooked
+  // Ghost snapshot (Slice 2): minimal display data captured when the
+  // recipe's owner leaves the household (or the household is deleted), so
+  // existing shared slots keep rendering even if the recipe later becomes
+  // inaccessible. NULL while the owner is around — the recipe join wins.
+  ghostTitle: text("ghost_title"),
+  ghostYield: text("ghost_yield"),
+  ghostedAt: text("ghosted_at"), // ISO string; when the owner departed
   createdAt: text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
 });
 
+// ─── Meal Plan Blocks ──────────────────────────────────────
+// A blocked slot means "we're eating something else / headed out" —
+// skipped by randomize and (since blocking clears the slot's plans)
+// excluded from the shopping list.
+export const mealPlanBlocks = sqliteTable("meal_plan_blocks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  date: text("date").notNull(), // "YYYY-MM-DD"
+  mealType: text("meal_type").notNull(), // "breakfast" | "lunch" | "dinner" | "snack"
+  note: text("note"),
+  createdAt: text("created_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// ─── Households ────────────────────────────────────────────
+// A household is the shared operating layer for people who cook together:
+// one shared meal plan (Slice 1), shared inventory/shopping (Slice 2).
+// Schema allows many households per user; the UI gates to one for now.
+export const households = sqliteTable("households", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  joinCode: text("join_code").notNull().unique(),
+  createdBy: integer("created_by")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  // Slice 2: 30-day deletion flow. Set when the household goes
+  // dead/recoverable; NULL while live. Column ships now, no logic yet.
+  deletedAt: text("deleted_at"),
+  createdAt: text("created_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
+// ─── Household Members ─────────────────────────────────────
+// Flat hierarchy: "admin" | "member". Any admin can promote members and
+// remove any member or admin, including the creator.
+export const householdMembers = sqliteTable(
+  "household_members",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    householdId: integer("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull(), // "admin" | "member"
+    joinedAt: text("joined_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [uniqueIndex("household_members_unique_idx").on(t.householdId, t.userId)]
+);
+
+// ─── Household Activity Log ────────────────────────────────
+// Mirrors bookActivityLog. In-app feed only — never push notifications.
+export const householdActivityLog = sqliteTable(
+  "household_activity_log",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    householdId: integer("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    action: text("action").notNull(), // "created_household" | "joined_household" | "left_household" | "promoted_member" | "removed_member" | "added_meal" | "removed_meal" | "blocked_slot"
+    targetName: text("target_name"), // recipe title, member name, blocked scope label, etc.
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("household_activity_log_household_idx").on(t.householdId)]
+);
+
+// ─── Household Member Blocks ───────────────────────────────
+// Per-member blocking on the shared plan: "I'm not eating" for a slot /
+// day / week / month. Unlike personal meal_plan_blocks, these never clear
+// the slot's plans — other members keep eating. Blocked members are
+// excluded from eater counts and the slot's servings scale down
+// display-side (stored recipe quantities are never rewritten).
+export const householdMemberBlocks = sqliteTable(
+  "household_member_blocks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    householdId: integer("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scope: text("scope").notNull(), // "slot" | "day" | "week" | "month"
+    // slot/day: "YYYY-MM-DD"; week: the week's Monday; month: "YYYY-MM-01".
+    date: text("date").notNull(),
+    // Only meaningful for scope "slot"; "" otherwise so the unique index
+    // stays total (SQLite treats NULLs as distinct in unique indexes).
+    mealType: text("meal_type").notNull().default(""),
+    note: text("note"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    uniqueIndex("household_member_blocks_unique_idx").on(
+      t.householdId,
+      t.userId,
+      t.scope,
+      t.date,
+      t.mealType
+    ),
+  ]
+);
+
+// ─── Prepared meals ────────────────────────────────────────
+// Batches snapshot the food's title so later recipe edits/deletion do not
+// rewrite stock. Storage lives on lots so one cook can be split fridge/freezer.
+export const preparedBatches = sqliteTable(
+  "prepared_batches",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    householdId: integer("household_id").references(() => households.id, {
+      onDelete: "cascade",
+    }),
+    recipeId: integer("recipe_id").references(() => recipes.id, {
+      onDelete: "set null",
+    }),
+    title: text("title").notNull(),
+    cookedAt: text("cooked_at"),
+    notes: text("notes"),
+    revision: integer("revision").notNull().default(1),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    index("prepared_batches_user_idx").on(t.userId),
+    index("prepared_batches_household_idx").on(t.householdId),
+  ]
+);
+
+export const preparedLots = sqliteTable(
+  "prepared_lots",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    batchId: integer("batch_id")
+      .notNull()
+      .references(() => preparedBatches.id, { onDelete: "cascade" }),
+    storage: text("storage").notNull(), // "fridge" | "freezer"
+    physicalPortions: real("physical_portions").notNull(),
+    useByDate: text("use_by_date"),
+    revision: integer("revision").notNull().default(1),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("prepared_lots_batch_idx").on(t.batchId)]
+);
+
+export const preparedReservations = sqliteTable(
+  "prepared_reservations",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    mealGroupId: integer("meal_group_id")
+      .notNull()
+      .references(() => mealGroups.id, { onDelete: "cascade" }),
+    lotId: integer("lot_id")
+      .notNull()
+      .references(() => preparedLots.id, { onDelete: "restrict" }),
+    // Snapshot the planning choice. Moving a lot later can be flagged without
+    // silently relabelling the already-planned dish.
+    sourceStorage: text("source_storage").notNull(),
+    plannedPortions: real("planned_portions").notNull(),
+    consumedPortions: real("consumed_portions").notNull().default(0),
+    status: text("status").notNull().default("reserved"),
+    reheatNotes: text("reheat_notes"),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    uniqueIndex("prepared_reservations_meal_lot_idx").on(t.mealGroupId, t.lotId),
+    index("prepared_reservations_lot_idx").on(t.lotId, t.status),
+  ]
+);
+
+export const mealConfirmationCommands = sqliteTable(
+  "meal_confirmation_commands",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    mealGroupId: integer("meal_group_id")
+      .notNull()
+      .references(() => mealGroups.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    idempotencyKey: text("idempotency_key").notNull().unique(),
+    kind: text("kind").notNull(), // "confirm" | "undo"
+    payload: text("payload").notNull(),
+    reversesCommandId: integer("reverses_command_id"),
+    appliedAt: text("applied_at").notNull(),
+  },
+  (t) => [index("meal_confirmation_commands_meal_idx").on(t.mealGroupId)]
+);
+
+// Records that raw-ingredient/cooked-output effects for one fresh dish have
+// been applied. The unique meal_plan_id is the double-deduction guard shared
+// by Cook With Me and next-visit confirmation.
+export const mealFreshEffects = sqliteTable(
+  "meal_fresh_effects",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    mealGroupId: integer("meal_group_id")
+      .notNull()
+      .references(() => mealGroups.id, { onDelete: "cascade" }),
+    mealPlanId: integer("meal_plan_id")
+      .notNull()
+      .references(() => mealPlans.id, { onDelete: "cascade" })
+      .unique(),
+    recipeAttemptId: integer("recipe_attempt_id").references(() => recipeAttempts.id, {
+      onDelete: "set null",
+    }),
+    preparedBatchId: integer("prepared_batch_id").references(() => preparedBatches.id, {
+      onDelete: "set null",
+    }),
+    effectSnapshot: text("effect_snapshot").notNull(),
+    appliedAt: text("applied_at").notNull(),
+  },
+  (t) => [index("meal_fresh_effects_group_idx").on(t.mealGroupId)]
+);
+
+export const mealStationAssignments = sqliteTable(
+  "meal_station_assignments",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    mealGroupId: integer("meal_group_id")
+      .notNull()
+      .references(() => mealGroups.id, { onDelete: "cascade" }),
+    mealPlanId: integer("meal_plan_id").references(() => mealPlans.id, {
+      onDelete: "cascade",
+    }),
+    reservationId: integer("reservation_id").references(() => preparedReservations.id, {
+      onDelete: "cascade",
+    }),
+    instructionId: integer("instruction_id").references(() => instructions.id, {
+      onDelete: "set null",
+    }),
+    stationName: text("station_name").notNull(),
+    startOffsetMinutes: integer("start_offset_minutes"),
+    durationMinutes: integer("duration_minutes"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("meal_station_assignments_group_idx").on(t.mealGroupId)]
+);
+
+export const mealConflicts = sqliteTable(
+  "meal_conflicts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    mealGroupId: integer("meal_group_id")
+      .notNull()
+      .references(() => mealGroups.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    message: text("message").notNull(),
+    details: text("details"),
+    resolvedAt: text("resolved_at"),
+    detectedAt: text("detected_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [index("meal_conflicts_open_idx").on(t.mealGroupId, t.resolvedAt)]
+);
+
+// ─── Managed Google Calendar integration ──────────────────
+// Tokens are encrypted before storage. userId is always the connecting
+// credential owner; householdId selects shared-calendar scope when present.
+export const calendarConnections = sqliteTable(
+  "calendar_connections",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    householdId: integer("household_id").references(() => households.id, {
+      onDelete: "cascade",
+    }),
+    googleAccountEmail: text("google_account_email").notNull(),
+    grantedScopes: text("granted_scopes").notNull(),
+    calendarId: text("calendar_id").notNull(),
+    calendarName: text("calendar_name").notNull(),
+    calendarTimezone: text("calendar_timezone").notNull(),
+    status: text("status").notNull().default("connected"),
+    accessTokenCiphertext: text("access_token_ciphertext"),
+    accessTokenIv: text("access_token_iv"),
+    refreshTokenCiphertext: text("refresh_token_ciphertext").notNull(),
+    refreshTokenIv: text("refresh_token_iv").notNull(),
+    accessTokenExpiresAt: text("access_token_expires_at"),
+    tokenInvalidatedAt: text("token_invalidated_at"),
+    syncToken: text("sync_token"),
+    watchChannelId: text("watch_channel_id"),
+    watchResourceId: text("watch_resource_id"),
+    watchTokenHash: text("watch_token_hash"),
+    watchExpiresAt: text("watch_expires_at"),
+    lastSyncedAt: text("last_synced_at"),
+    lastError: text("last_error"),
+    disconnectedAt: text("disconnected_at"),
+    revision: integer("revision").notNull().default(1),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    uniqueIndex("calendar_connections_active_household_idx")
+      .on(t.householdId)
+      .where(sql`${t.householdId} is not null and ${t.disconnectedAt} is null`),
+    uniqueIndex("calendar_connections_active_solo_idx")
+      .on(t.userId)
+      .where(sql`${t.householdId} is null and ${t.disconnectedAt} is null`),
+  ]
+);
+
+export const calendarActivities = sqliteTable(
+  "calendar_activities",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    connectionId: integer("connection_id")
+      .notNull()
+      .references(() => calendarConnections.id, { onDelete: "cascade" }),
+    mealGroupId: integer("meal_group_id")
+      .notNull()
+      .references(() => mealGroups.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // "cooking" | "defrost"
+    googleEventId: text("google_event_id"),
+    googleEtag: text("google_etag"),
+    startAt: text("start_at"),
+    endAt: text("end_at"),
+    explicitDurationMinutes: integer("explicit_duration_minutes"),
+    state: text("state").notNull().default("pending"),
+    desiredRevision: integer("desired_revision").notNull().default(0),
+    syncedRevision: integer("synced_revision").notNull().default(0),
+    sourceMealRevision: integer("source_meal_revision").notNull().default(0),
+    deletedExternallyAt: text("deleted_externally_at"),
+    lastError: text("last_error"),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    uniqueIndex("calendar_activities_connection_meal_kind_idx").on(
+      t.connectionId,
+      t.mealGroupId,
+      t.kind
+    ),
+    index("calendar_activities_meal_idx").on(t.mealGroupId),
+  ]
+);
+
+export const calendarShares = sqliteTable(
+  "calendar_shares",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    connectionId: integer("connection_id")
+      .notNull()
+      .references(() => calendarConnections.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    googleAclRuleId: text("google_acl_rule_id"),
+    status: text("status").notNull().default("pending"),
+    lastError: text("last_error"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    uniqueIndex("calendar_shares_connection_user_idx").on(t.connectionId, t.userId),
+    index("calendar_shares_connection_status_idx").on(t.connectionId, t.status),
+  ]
+);
+
+export const calendarSyncJobs = sqliteTable(
+  "calendar_sync_jobs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    connectionId: integer("connection_id")
+      .notNull()
+      .references(() => calendarConnections.id, { onDelete: "cascade" }),
+    mealGroupId: integer("meal_group_id").references(() => mealGroups.id, {
+      onDelete: "cascade",
+    }),
+    shareId: integer("share_id").references(() => calendarShares.id, {
+      onDelete: "cascade",
+    }),
+    kind: text("kind"), // "cooking" | "defrost" | null
+    action: text("action").notNull(),
+    dedupeKey: text("dedupe_key").notNull().unique(),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    notBefore: text("not_before").notNull(),
+    leasedAt: text("leased_at"),
+    leaseToken: text("lease_token"),
+    lastError: text("last_error"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    updatedAt: text("updated_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [
+    index("calendar_sync_jobs_due_idx").on(t.status, t.notBefore),
+    index("calendar_sync_jobs_share_idx").on(t.shareId),
+  ]
+);
+
+// ─── Baby foods ────────────────────────────────────────────
+export const babyProfiles = sqliteTable("baby_profiles", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  householdId: integer("household_id").references(() => households.id, { onDelete: "cascade" }),
+  birthMonth: text("birth_month").notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
+  updatedAt: text("updated_at").notNull().$defaultFn(() => new Date().toISOString()),
+}, (t) => [uniqueIndex("baby_profiles_user_id_idx").on(t.userId)]);
+
+export const babyFoods = sqliteTable("baby_foods", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  babyProfileId: integer("baby_profile_id").notNull().references(() => babyProfiles.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  foodGroup: text("food_group").$type<"iron" | "vegetable" | "carb" | "fruit" | "fat" | "other">().notNull(),
+  serveNote: text("serve_note").notNull().default(""),
+  status: text("status").$type<"offer" | "hold_back" | "never">().notNull().default("offer"),
+  note: text("note").notNull().default(""),
+  allergen: integer("allergen", { mode: "boolean" }).notNull().default(false),
+  firstTriedAt: text("first_tried_at"),
+  source: text("source").$type<"starter" | "custom">().notNull().default("custom"),
+  starterKey: text("starter_key"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: text("created_at").notNull().$defaultFn(() => new Date().toISOString()),
+  updatedAt: text("updated_at").notNull().$defaultFn(() => new Date().toISOString()),
+}, (t) => [index("baby_foods_baby_profile_id_idx").on(t.babyProfileId)]);
+
 // ─── Inventory ─────────────────────────────────────────────
 export const inventory = sqliteTable("inventory", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+  // Household scope (Slice 2). NULL = personal item (solo users, and all
+  // rows that predate households). When set, the row belongs to the
+  // household's shared inventory; userId then records who added it (for
+  // attribution), not ownership. Any member can edit/decrement it.
+  householdId: integer("household_id").references(() => households.id, { onDelete: "cascade" }),
   catalogIngredientId: integer("catalog_ingredient_id")
     .references(() => ingredientCatalog.id), // nullable FK to catalog
   name: text("name").notNull(), // display name (denormalized for items without catalog entry)
@@ -277,6 +872,44 @@ export const inventory = sqliteTable("inventory", {
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
 });
+
+// ─── Shopping List Items ───────────────────────────────────
+// Slice 2. There is no legacy shopping-list table: the solo list is
+// generated on read from the meal plan and ticks live in component
+// state. This table persists the SHARED household list's state — tick
+// (bought) and the 2-step move-to-inventory markers — plus manual adds.
+// householdId NULL + userId set is the reserved seam for per-user
+// persistence later; v1 only writes household rows. Solo behaviour is
+// unchanged (no rows are ever read or written for solo users).
+export const shoppingListItems = sqliteTable(
+  "shopping_list_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    householdId: integer("household_id").references(() => households.id, { onDelete: "cascade" }),
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+    // Stable aggregation key shared with the generator:
+    // "catalog_<id>_<unit>" | "manual_<name>_<unit>" | "approx_<name>_<label>".
+    itemKey: text("item_key").notNull(),
+    name: text("name").notNull(),
+    category: text("category"),
+    unit: text("unit").notNull().default(""),
+    quantity: real("quantity"), // snapshot of the to-buy quantity at tick time
+    approximate: integer("approximate", { mode: "boolean" }).notNull().default(false),
+    source: text("source").notNull().default("generated"), // "generated" | "manual"
+    catalogIngredientId: integer("catalog_ingredient_id")
+      .references(() => ingredientCatalog.id),
+    tickedBy: integer("ticked_by").references(() => users.id),
+    tickedAt: text("ticked_at"),
+    // 2-step tick → inventory idempotency: once movedAt is set the row is
+    // excluded from future moves (pushing twice never double-adds).
+    movedBy: integer("moved_by").references(() => users.id),
+    movedAt: text("moved_at"),
+    createdAt: text("created_at")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [uniqueIndex("shopping_list_items_unique_idx").on(t.householdId, t.itemKey)]
+);
 
 // ─── Instructions ──────────────────────────────────────────
 export const instructions = sqliteTable("instructions", {
@@ -330,7 +963,7 @@ export const recipeAttempts = sqliteTable("recipe_attempts", {
   cookedAt: text("cooked_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
-  rating: real("rating"), // 0.5-5, cooking-session difficulty score
+  rating: real("rating"), // legacy: session difficulty score (removed 2026-08-03), kept for existing rows
   dishRating: real("dish_rating"), // 0.5-5, food rating captured after eating
   notes: text("notes"),
   changeNotes: text("change_notes"), // JSON stringified cook-session changes
@@ -611,9 +1244,137 @@ export const mealPlansRelations = relations(mealPlans, ({ one }) => ({
     fields: [mealPlans.userId],
     references: [users.id],
   }),
+  household: one(households, {
+    fields: [mealPlans.householdId],
+    references: [households.id],
+  }),
   recipe: one(recipes, {
     fields: [mealPlans.recipeId],
     references: [recipes.id],
+  }),
+  mealGroup: one(mealGroups, {
+    fields: [mealPlans.mealGroupId],
+    references: [mealGroups.id],
+  }),
+}));
+
+export const mealGroupsRelations = relations(mealGroups, ({ one, many }) => ({
+  user: one(users, {
+    fields: [mealGroups.userId],
+    references: [users.id],
+  }),
+  household: one(households, {
+    fields: [mealGroups.householdId],
+    references: [households.id],
+  }),
+  plans: many(mealPlans),
+  reservations: many(preparedReservations),
+  conflicts: many(mealConflicts),
+  stations: many(mealStationAssignments),
+  calendarActivities: many(calendarActivities),
+}));
+
+export const preparedBatchesRelations = relations(preparedBatches, ({ one, many }) => ({
+  user: one(users, {
+    fields: [preparedBatches.userId],
+    references: [users.id],
+  }),
+  household: one(households, {
+    fields: [preparedBatches.householdId],
+    references: [households.id],
+  }),
+  recipe: one(recipes, {
+    fields: [preparedBatches.recipeId],
+    references: [recipes.id],
+  }),
+  lots: many(preparedLots),
+}));
+
+export const preparedLotsRelations = relations(preparedLots, ({ one, many }) => ({
+  batch: one(preparedBatches, {
+    fields: [preparedLots.batchId],
+    references: [preparedBatches.id],
+  }),
+  reservations: many(preparedReservations),
+}));
+
+export const preparedReservationsRelations = relations(preparedReservations, ({ one }) => ({
+  mealGroup: one(mealGroups, {
+    fields: [preparedReservations.mealGroupId],
+    references: [mealGroups.id],
+  }),
+  lot: one(preparedLots, {
+    fields: [preparedReservations.lotId],
+    references: [preparedLots.id],
+  }),
+}));
+
+export const calendarConnectionsRelations = relations(calendarConnections, ({ one, many }) => ({
+  user: one(users, {
+    fields: [calendarConnections.userId],
+    references: [users.id],
+  }),
+  household: one(households, {
+    fields: [calendarConnections.householdId],
+    references: [households.id],
+  }),
+  activities: many(calendarActivities),
+  shares: many(calendarShares),
+  jobs: many(calendarSyncJobs),
+}));
+
+export const calendarActivitiesRelations = relations(calendarActivities, ({ one }) => ({
+  connection: one(calendarConnections, {
+    fields: [calendarActivities.connectionId],
+    references: [calendarConnections.id],
+  }),
+  mealGroup: one(mealGroups, {
+    fields: [calendarActivities.mealGroupId],
+    references: [mealGroups.id],
+  }),
+}));
+
+export const householdsRelations = relations(households, ({ one, many }) => ({
+  creator: one(users, {
+    fields: [households.createdBy],
+    references: [users.id],
+  }),
+  members: many(householdMembers),
+  activityLog: many(householdActivityLog),
+  memberBlocks: many(householdMemberBlocks),
+  mealPlans: many(mealPlans),
+}));
+
+export const householdMembersRelations = relations(householdMembers, ({ one }) => ({
+  household: one(households, {
+    fields: [householdMembers.householdId],
+    references: [households.id],
+  }),
+  user: one(users, {
+    fields: [householdMembers.userId],
+    references: [users.id],
+  }),
+}));
+
+export const householdActivityLogRelations = relations(householdActivityLog, ({ one }) => ({
+  household: one(households, {
+    fields: [householdActivityLog.householdId],
+    references: [households.id],
+  }),
+  user: one(users, {
+    fields: [householdActivityLog.userId],
+    references: [users.id],
+  }),
+}));
+
+export const householdMemberBlocksRelations = relations(householdMemberBlocks, ({ one }) => ({
+  household: one(households, {
+    fields: [householdMemberBlocks.householdId],
+    references: [households.id],
+  }),
+  user: one(users, {
+    fields: [householdMemberBlocks.userId],
+    references: [users.id],
   }),
 }));
 
@@ -736,13 +1497,37 @@ export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Recipe = typeof recipes.$inferSelect;
 export type NewRecipe = typeof recipes.$inferInsert;
+export type RecipeFlagRow = typeof recipeFlags.$inferSelect;
+export type NewRecipeFlagRow = typeof recipeFlags.$inferInsert;
 export type IngredientCatalog = typeof ingredientCatalog.$inferSelect;
 export type NewIngredientCatalog = typeof ingredientCatalog.$inferInsert;
 export type Ingredient = typeof ingredients.$inferSelect;
 export type NewIngredient = typeof ingredients.$inferInsert;
 export type MealPlan = typeof mealPlans.$inferSelect;
 export type NewMealPlan = typeof mealPlans.$inferInsert;
+export type MealGroup = typeof mealGroups.$inferSelect;
+export type NewMealGroup = typeof mealGroups.$inferInsert;
+export type PreparedBatch = typeof preparedBatches.$inferSelect;
+export type NewPreparedBatch = typeof preparedBatches.$inferInsert;
+export type PreparedLot = typeof preparedLots.$inferSelect;
+export type NewPreparedLot = typeof preparedLots.$inferInsert;
+export type PreparedReservation = typeof preparedReservations.$inferSelect;
+export type NewPreparedReservation = typeof preparedReservations.$inferInsert;
+export type MealConflict = typeof mealConflicts.$inferSelect;
+export type NewMealConflict = typeof mealConflicts.$inferInsert;
+export type MealStationAssignment = typeof mealStationAssignments.$inferSelect;
+export type NewMealStationAssignment = typeof mealStationAssignments.$inferInsert;
+export type CalendarConnection = typeof calendarConnections.$inferSelect;
+export type NewCalendarConnection = typeof calendarConnections.$inferInsert;
+export type CalendarActivity = typeof calendarActivities.$inferSelect;
+export type NewCalendarActivity = typeof calendarActivities.$inferInsert;
+export type CalendarShare = typeof calendarShares.$inferSelect;
+export type NewCalendarShare = typeof calendarShares.$inferInsert;
+export type CalendarSyncJob = typeof calendarSyncJobs.$inferSelect;
+export type NewCalendarSyncJob = typeof calendarSyncJobs.$inferInsert;
 export type Inventory = typeof inventory.$inferSelect;
+export type BabyProfile = typeof babyProfiles.$inferSelect;
+export type BabyFood = typeof babyFoods.$inferSelect;
 export type NewInventory = typeof inventory.$inferInsert;
 export type Instruction = typeof instructions.$inferSelect;
 export type NewInstruction = typeof instructions.$inferInsert;
@@ -780,3 +1565,11 @@ export type NotificationJob = typeof notificationJobs.$inferSelect;
 export type NewNotificationJob = typeof notificationJobs.$inferInsert;
 export type PilotFeedback = typeof pilotFeedback.$inferSelect;
 export type NewPilotFeedback = typeof pilotFeedback.$inferInsert;
+export type Household = typeof households.$inferSelect;
+export type NewHousehold = typeof households.$inferInsert;
+export type HouseholdMember = typeof householdMembers.$inferSelect;
+export type NewHouseholdMember = typeof householdMembers.$inferInsert;
+export type HouseholdActivityLog = typeof householdActivityLog.$inferSelect;
+export type NewHouseholdActivityLog = typeof householdActivityLog.$inferInsert;
+export type HouseholdMemberBlock = typeof householdMemberBlocks.$inferSelect;
+export type NewHouseholdMemberBlock = typeof householdMemberBlocks.$inferInsert;

@@ -17,9 +17,14 @@ import type {
   VoiceRecording,
   RecipePhoto,
 } from "@/db/schema";
+import type { RecipeFlag } from "@/lib/recipe-flags";
+
+export interface RecipeWithFlags extends Recipe {
+  recipeFlags?: RecipeFlag[];
+}
 
 // Extended recipe type with relations
-export interface RecipeWithRelations extends Recipe {
+export interface RecipeWithRelations extends RecipeWithFlags {
   ingredients: Ingredient[];
   instructions: Instruction[];
   voiceRecordings?: VoiceRecording[];
@@ -27,11 +32,12 @@ export interface RecipeWithRelations extends Recipe {
 }
 
 interface RecipeStoreValue {
-  recipes: Recipe[];
+  recipes: RecipeWithFlags[];
   loading: boolean;
   error: string | null;
   selectedRecipeId: number | null;
   selectedRecipe: RecipeWithRelations | null;
+  selectedRecipeLoading: boolean;
   // Id of the recipe that was just created via createRecipe(). RecipeView
   // reads this to auto-focus the title input so the user can immediately
   // rename a freshly created recipe inline. Caller clears it once consumed.
@@ -41,7 +47,7 @@ interface RecipeStoreValue {
   createRecipe: (title?: string) => Promise<void>;
   updateRecipe: (
     id: number,
-    data: Partial<Recipe>
+    data: Partial<Recipe> & { recipeFlags?: RecipeFlag[] }
   ) => Promise<void>;
   deleteRecipe: (id: number) => Promise<void>;
   addIngredient: (
@@ -58,7 +64,8 @@ interface RecipeStoreValue {
   updateIngredient: (
     recipeId: number,
     ingredientId: number,
-    data: Partial<Ingredient>
+    data: Partial<Ingredient>,
+    options?: { keepalive?: boolean }
   ) => Promise<void>;
   deleteIngredient: (recipeId: number, ingredientId: number) => Promise<void>;
   addInstruction: (
@@ -103,7 +110,7 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
     data: recipes = [],
     isLoading,
     error: recipesError,
-  } = useQuery<Recipe[]>({
+  } = useQuery<RecipeWithFlags[]>({
     queryKey: ["recipes"],
     queryFn: () => fetchJson("/api/recipes"),
   });
@@ -122,6 +129,7 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
       placeholderData: undefined,
     }
   );
+  const selectedRecipeLoading = selectedRecipeId !== null && !(fetchedRecipe && fetchedRecipe.id === selectedRecipeId);
 
   // Optimistic: use list data as placeholder while full recipe loads
   // Only use fetchedRecipe if it matches the currently selected ID
@@ -144,7 +152,7 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
   // Mutations
   const createMutation = useMutation({
     mutationFn: (title: string) =>
-      fetchJson<Recipe>("/api/recipes", {
+      fetchJson<RecipeWithFlags>("/api/recipes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // New recipes start as drafts (F1). They get auto-promoted to
@@ -154,7 +162,7 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
         // main recipe list.
         body: JSON.stringify({ title, status: "draft" }),
       }),
-    onSuccess: (data: Recipe) => {
+    onSuccess: (data: RecipeWithFlags) => {
       qc.invalidateQueries({ queryKey: ["recipes"] });
       // Auto-select the newly created recipe and flag it as just-created
       // so the recipe view can auto-focus the title input.
@@ -164,7 +172,7 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<Recipe> }) =>
+    mutationFn: ({ id, data }: { id: number; data: Partial<Recipe> & { recipeFlags?: RecipeFlag[] } }) =>
       fetchJson(`/api/recipes/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -184,9 +192,29 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
   const deleteMutation = useMutation({
     mutationFn: (id: number) =>
       fetchJson(`/api/recipes/${id}`, { method: "DELETE" }),
-    onSuccess: () => {
+    // Optimistic removal: drop the row immediately, restore it if the
+    // server refuses, and refetch either way.
+    onMutate: async (id: number) => {
+      await qc.cancelQueries({ queryKey: ["recipes"] });
+      const previousRecipes = qc.getQueryData<RecipeWithFlags[]>(["recipes"]);
+      qc.setQueryData<RecipeWithFlags[]>(["recipes"], (current) =>
+        current?.filter((recipe) => recipe.id !== id)
+      );
+      return { previousRecipes };
+    },
+    onError: (_error, _id, context) => {
+      if (context?.previousRecipes) {
+        qc.setQueryData(["recipes"], context.previousRecipes);
+      }
+    },
+    onSuccess: (_data, id) => {
+      // Deselect first so the detail query is not observed when removed.
+      setSelectedRecipeId((current) => (current === id ? null : current));
+      qc.removeQueries({ queryKey: ["recipe", id] });
+      qc.invalidateQueries({ queryKey: ["books"] });
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["recipes"] });
-      setSelectedRecipeId(null);
     },
   });
 
@@ -224,13 +252,17 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
       recipeId,
       ingredientId,
       data,
+      keepalive,
     }: {
       recipeId: number;
       ingredientId: number;
       data: Partial<Ingredient>;
+      keepalive?: boolean;
     }) =>
       fetchJson(`/api/recipes/${recipeId}/ingredients/${ingredientId}`, {
         method: "PATCH",
+        // keepalive lets an autosave flush survive reload / pagehide.
+        keepalive,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       }),
@@ -326,10 +358,10 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
 
     if (next && current !== next) {
       url.searchParams.set("recipe", next);
-      window.history.replaceState(window.history.state, "", url.toString());
+      window.history.pushState(window.history.state, "", url.toString());
     } else if (!next && current !== null) {
       url.searchParams.delete("recipe");
-      window.history.replaceState(window.history.state, "", url.toString());
+      window.history.pushState(window.history.state, "", url.toString());
     }
   }, [selectedRecipeId]);
 
@@ -361,7 +393,7 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateRecipe = useCallback(
-    async (id: number, data: Partial<Recipe>) => {
+    async (id: number, data: Partial<Recipe> & { recipeFlags?: RecipeFlag[] }) => {
       await updateMutation.mutateAsync({ id, data });
     },
     [updateMutation]
@@ -395,12 +427,14 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
     async (
       recipeId: number,
       ingredientId: number,
-      data: Partial<Ingredient>
+      data: Partial<Ingredient>,
+      options?: { keepalive?: boolean }
     ) => {
       await updateIngredientMutation.mutateAsync({
         recipeId,
         ingredientId,
         data,
+        keepalive: options?.keepalive,
       });
     },
     [updateIngredientMutation]
@@ -453,6 +487,7 @@ export function RecipeStoreProvider({ children }: { children: ReactNode }) {
         error: recipesError ? String(recipesError) : null,
         selectedRecipeId,
         selectedRecipe,
+        selectedRecipeLoading,
         justCreatedRecipeId,
         clearJustCreated,
         selectRecipe,

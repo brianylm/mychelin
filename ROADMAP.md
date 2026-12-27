@@ -59,6 +59,7 @@ Mychelin's roadmap is about making family food heritage capture trustworthy, pra
 - Strengthen family recipe-book invitations.
 - Clarify private vs shared recipes. Initial rule shipped: public recipe shares expose the definitive recipe snapshot only; attempts, next tries, private ratings, meal plans, and owner metadata stay private.
 - Add tests around auth, recipe access, and invitation boundaries.
+- Add households: one shared meal plan, shared inventory, and shared shopping list for people who cook together, with per-recipe household sharing and a 30-day recoverable deletion flow. See work packet `docs/work-packets/households-shared-plan-inventory.md`.
 
 ## Medium term
 
@@ -68,6 +69,7 @@ Mychelin's roadmap is about making family food heritage capture trustworthy, pra
 - Add a structured Cook with Me change editor: edit existing ingredient quantity/unit/name, step content, heat, and timing during the session; save those as the attempt snapshot; then choose whether next-time changes become a candidate version. Initial implementation now captures structured this-cook snapshots and private next-try drafts from Cook With Me.
 - Replace free-text-only next-time notes with ingredient/step edits where possible, while still allowing a short reflection field for sensory notes and family context. Foundation shipped: private next tries can be saved from attempts, then promoted to a version and optionally set definitive.
 - Introduce explicit Edit/Save mode on recipe core sections after initial creation so users do not accidentally change accurate recipes while reading or cooking. Initial implementation now opens existing recipes in reading mode and keeps new/draft recipes editable.
+- **Add a visual Cooking Card / timeline view for recipe reading:** a scaled-ingredient checklist plus a horizontal step timeline with heat/time chips, a prominent Start Cooking CTA into the existing Cook With Me session, and PNG / copy export for sharing in family chats. See work packet `docs/work-packets/cooking-card-timeline-view.md`.
 - Simplify the recipe page so the main path stays focused on title, photos, ingredients, steps, timing, and cookability.
 - Move Heritage & Family into progressive prompts instead of a dense form: who taught it, when it is cooked, original dialect terms, sensory cues, and family story can be captured gradually.
 - Redesign versions/refinement as an improvement journal: what changed this attempt, what should change next time, whether it got closer to home, and a clear promote-to-version action.
@@ -84,6 +86,10 @@ Mychelin's roadmap is about making family food heritage capture trustworthy, pra
 
 ### Planning and calendar workflows
 
+- Add timeframe-aware meal-plan randomisation: users can randomise open meal slots by selected scope — meal, day, week, or month — instead of only rerolling one meal at a time.
+- Before randomising a day/week/month, let users block out known-unavailable meal slots, e.g. skipped breakfasts, planned eating out, travel, or already-decided meals.
+- Model meal-plan slot states explicitly: `open`, `blocked/skipped`, `eating out`, and `locked/chosen`; randomisation should only fill `open` slots and preserve locked/blocked context.
+- Keep blocked slots reversible and visible so the plan explains itself instead of silently deleting meals.
 - Extend Send to Calendar so planned dishes can generate prep events before cook day, e.g. marinade or soak reminders on D-2 plus the actual cook event on D-day.
 - Let recipes store prep lead-time requirements separately from active cooking steps so calendar exports can schedule the right reminders without cluttering cook-with-me.
 

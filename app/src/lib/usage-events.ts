@@ -5,6 +5,11 @@ import { ensureUsageEventsTable } from "@/db/ensure-schema";
 export type UsageEventName =
   | "user_signed_up"
   | "onboarding_completed"
+  | "onboarding_viewed"
+  | "onboarding_option_picked"
+  | "onboarding_skipped"
+  | "onboarding_tool_opened"
+  | "weekly_goal_set"
   | "recipe_created"
   | "recipe_capture_completed"
   | "ai_draft_completed"
@@ -18,7 +23,10 @@ export type UsageEventName =
   | "next_try_promoted_to_version"
   | "transcription_completed"
   | "conversation_assist_completed"
-  | "pilot_feedback_submitted";
+  | "pilot_feedback_submitted"
+  | "cooking_card_viewed"
+  | "cooking_card_export_png"
+  | "cooking_card_export_copy";
 
 type Primitive = string | number | boolean | null;
 export type UsageEventProperties = Record<string, Primitive | Primitive[]>;
