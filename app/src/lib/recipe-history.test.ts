@@ -105,6 +105,23 @@ describe("applyToRecipe", () => {
     expect(result.entry.sourceVersionId).toBe(entries[0].id);
   });
 
+  it("keeps the catalog link of an ingredient that stays", async () => {
+    await client.execute("INSERT INTO ingredient_catalog (name) VALUES ('pork belly')");
+    const cat = await client.execute("SELECT id FROM ingredient_catalog WHERE name = 'pork belly'");
+    const catId = Number(cat.rows[0].id);
+    await db.update(ingredients).set({ catalogIngredientId: catId }).where(eq(ingredients.name, "Pork belly"));
+    await applyToRecipe(
+      recipeId,
+      userId,
+      // A legacy copy with no catalog ids.
+      { ingredients: [{ name: "pork belly", quantity: 700, unit: "g", approximate: null, quantityText: null, notes: null, sortOrder: 0 }], instructions: [] },
+      { captureMethod: "next_try_promotion", changeNote: "Kept change" }
+    );
+    const [row] = await db.select().from(ingredients).where(eq(ingredients.recipeId, recipeId));
+    expect(row.quantity).toBe(700);
+    expect(row.catalogIngredientId).toBe(catId);
+  });
+
   it("does nothing when the change equals the current recipe", async () => {
     const current = await readRecipeSnapshot(recipeId);
     const result = await applyToRecipe(recipeId, userId, current, { captureMethod: "restore", changeNote: "Restored" });
@@ -138,7 +155,7 @@ describe("applyToRecipe", () => {
       instructions: JSON.stringify([{ text: "Beat the eggs", step: 1 }, "Fry"]),
     });
     expect(snapshot.ingredients).toEqual([
-      { name: "Egg", quantity: 2, unit: null, approximate: null, quantityText: null, notes: null, sortOrder: 0 },
+      { name: "Egg", catalogIngredientId: null, quantity: 2, unit: null, approximate: null, quantityText: null, notes: null, sortOrder: 0 },
     ]);
     expect(snapshot.instructions.map((i) => [i.stepNumber, i.content])).toEqual([[1, "Beat the eggs"], [2, "Fry"]]);
   });

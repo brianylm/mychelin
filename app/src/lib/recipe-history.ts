@@ -14,6 +14,9 @@ import { asc, desc, eq, max } from "drizzle-orm";
 
 export type HistoryIngredient = {
   name: string;
+  // Link to the ingredient catalog (shopping-list merging, inventory). Older
+  // History copies lack it; applyToRecipe then reuses the current row's link.
+  catalogIngredientId?: number | null;
   quantity: number | null;
   unit: string | null;
   approximate: boolean | null;
@@ -55,6 +58,7 @@ export function normalizeIngredients(raw: unknown): HistoryIngredient[] {
     if (!name) return;
     out.push({
       name: name.trim(),
+      catalogIngredientId: num(row.catalogIngredientId),
       quantity: num(row.quantity),
       unit: str(row.unit),
       approximate: typeof row.approximate === "boolean" ? row.approximate : row.approximate ? true : null,
@@ -219,6 +223,14 @@ export async function applyToRecipe(
   };
   if (sameSnapshot(target, current)) return { entry: before, changed: false };
 
+  const catalogByName = new Map<string, number>();
+  for (const row of await db
+    .select({ name: ingredients.name, catalogIngredientId: ingredients.catalogIngredientId })
+    .from(ingredients)
+    .where(eq(ingredients.recipeId, recipeId))) {
+    if (row.catalogIngredientId) catalogByName.set(row.name.trim().toLowerCase(), row.catalogIngredientId);
+  }
+
   const now = new Date().toISOString();
   await db.transaction(async (tx) => {
     await tx.delete(ingredients).where(eq(ingredients.recipeId, recipeId));
@@ -227,6 +239,7 @@ export async function applyToRecipe(
       await tx.insert(ingredients).values(
         target.ingredients.map((ing, index) => ({
           recipeId,
+          catalogIngredientId: ing.catalogIngredientId ?? catalogByName.get(ing.name.trim().toLowerCase()) ?? null,
           name: ing.name,
           quantity: ing.quantity,
           unit: ing.unit,
