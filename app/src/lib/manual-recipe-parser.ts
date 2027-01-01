@@ -83,9 +83,10 @@ const TIME_RE = /\b\d+(?:\.\d+)?\s*(?:-|to)?\s*\d*\s*(?:seconds?|secs?|sec|minut
 
 function stripLinePrefix(line: string): string {
   return line
+    .replace(/[\u200B\u200C\u200D\u2060\uFEFF\u00AD]/g, "")
     .trimStart()
     .replace(/^(?:[-*•‣◦▪▫‒–—])\s*/, "")
-    .replace(/^(?:\(?\d{1,3}\)?[.)])\s*/, "")
+    .replace(/^(?:\(?\d{1,3}\)?[.)](?!\d))\s*/, "")
     .replace(/^\d{1,3}\s*[-:]\s+/, "")
     .replace(/^[A-Za-z][.)]\s+/, "")
     .replace(/\s+/g, " ")
@@ -407,7 +408,9 @@ const PREP_FRAGMENT_RE = new RegExp(
 );
 
 function isPrepFragment(fragment: string): boolean {
-  return PREP_FRAGMENT_RE.test(fragment.trim().replace(/[.;]+$/, ""));
+  const clean = fragment.trim().replace(/[.;]+$/, "");
+  return PREP_FRAGMENT_RE.test(clean) ||
+    /^(?:cut|peeled|diced|chopped|sliced|minced|shredded|grated|crushed|cubed|soaked|halved|quartered|deveined|trimmed|julienned|finely|roughly|thinly|to taste|as needed|agak|optional)\b/i.test(clean);
 }
 
 function appendNote(existing: string | undefined, addition: string): string {
@@ -522,6 +525,26 @@ function isConfidentIngredient(ingredient: ManualParsedIngredient): boolean {
   const words = ingredient.name.split(/\s+/).filter(Boolean);
   if (words.length >= 2 && opensWithCommand(ingredient.name)) return false;
   return words.length <= 4 && !/[.!?]$/.test(ingredient.name);
+}
+
+const SUBHEADING_TAILS = new Set([
+  "base", "topping", "filling", "marinade", "garnish", "dressing", "glaze", "batter", "dough", "crust", "sauce", "gravy", "rub",
+]);
+const SUBHEADING_MINOR_WORDS = new Set(["&", "and", "of", "the", "for", "with"]);
+
+// "Seafood Base" or "Sweet Potato Mash Topping:" inside an ingredient list is a
+// group label, not an ingredient. Title Case is required so "Oyster sauce" stays
+// an ingredient, and known ingredient names ("Oyster Sauce") never count.
+function isIngredientSubheading(line: string): boolean {
+  if (/\d|,|[()]/.test(line) || /[.!?]$/.test(line)) return false;
+  const words = line.replace(/[:：]$/, "").split(/\s+/).filter(Boolean);
+  if (words.length === 0 || words.length > 6) return false;
+  if (/[:：]$/.test(line)) return true;
+  if (words.length < 2) return false;
+  if (!SUBHEADING_TAILS.has(words.at(-1)!.toLowerCase())) return false;
+  if (!words.every((w) => SUBHEADING_MINOR_WORDS.has(w.toLowerCase()) || /^[A-Z]/.test(w))) return false;
+  const lower = words.join(" ").toLowerCase();
+  return !vocabularyTerms().some((t) => t.term === lower);
 }
 
 function headingMode(line: string): ParseMode | null {
@@ -750,10 +773,18 @@ export function parseManualRecipeScratchpad(text: string): ManualRecipeParseResu
   const unclassified: string[] = [];
   let mode: ParseMode = "auto";
 
-  for (const raw of text.split(/\r?\n/)) {
+  const normalizedText = text.replace(/[\u200B\u200C\u200D\u2060\uFEFF\u00AD]/g, "");
+  const rawLines = normalizedText.split(/\r?\n/);
+  const hasExplicitHeading = rawLines.some((raw) => headingMode(stripLinePrefix(raw)) !== null);
+  let firstNonEmptySeen = false;
+  for (const raw of rawLines) {
+    const rawTrimmed = raw.trimStart();
     const stripped = stripLinePrefix(raw);
     if (!stripped) continue;
-    const sentences = mode === "auto" || mode === "steps" ? splitProseSentences(stripped) : [stripped];
+    const beginsWithListPrefix = rawTrimmed.replace(/\s+/g, " ").trim() !== stripped;
+    const sentences = mode === "auto" || mode === "steps"
+      ? beginsWithListPrefix ? [stripped] : splitProseSentences(stripped)
+      : [stripped];
     const fromProse = sentences.length > 1;
     for (const line of sentences) {
       const nextMode = headingMode(line);
@@ -761,6 +792,16 @@ export function parseManualRecipeScratchpad(text: string): ManualRecipeParseResu
         mode = nextMode;
         continue;
       }
+      if (/^(?:yield|yields|serves|servings|makes|prep(?:aration)? time|cook(?:ing)? time|total time|active time)\s*[:：]/i.test(line)) {
+        unclassified.push(line);
+        continue;
+      }
+      if (mode === "auto" && !firstNonEmptySeen && hasExplicitHeading) {
+        firstNonEmptySeen = true;
+        unclassified.push(line);
+        continue;
+      }
+      firstNonEmptySeen = true;
       if (mode === "auto" && isLikelySectionHeading(line)) {
         continue;
       }
@@ -774,6 +815,8 @@ export function parseManualRecipeScratchpad(text: string): ManualRecipeParseResu
       }
 
       if (mode === "ingredients") {
+        const subheading = isIngredientSubheading(line);
+        if (subheading) continue;
         for (const { ingredient, candidate } of parseIngredientCandidates(line)) {
           if (ingredient) ingredients.push(ingredient);
           else unclassified.push(candidate);

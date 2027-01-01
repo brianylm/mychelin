@@ -445,3 +445,17 @@ describe("parseManualRecipeScratchpad pasted structured recipe", () => {
     expect(steps).toHaveLength(10);
   });
 });
+
+describe("parseManualRecipeScratchpad guards from the 2027-01-01 fix", () => {
+  it("keeps quantity-less sauces, stocks and pastes as ingredients", () => {
+    const result = parseManualRecipeScratchpad("Ingredients\nOyster sauce\nOyster Sauce\nChicken stock\nTomato paste\nCurry Paste");
+    expect(result.ingredients.map((i) => i.name.toLowerCase())).toEqual(
+      expect.arrayContaining(["oyster sauce", "chicken stock", "tomato paste", "curry paste"]),
+    );
+  });
+
+  it("still splits a prose paragraph that has trailing spaces", () => {
+    const result = parseManualRecipeScratchpad("Boil the pasta in salted water. Then fry the garlic in oil.   ");
+    expect(result.instructions).toHaveLength(2);
+  });
+});
