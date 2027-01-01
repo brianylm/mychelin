@@ -285,9 +285,9 @@ All app taps below start at `/app` with a signed-in, onboarded user unless state
 - **B calls it:** analytics, funnel, pilot feedback, admin, migrate versions
 - **Reach it:** navigate directly to `/admin/analytics`; there is no ordinary home nav action. Requires the configured admin identity. Migration is an API tool, not a visible feature.
 - **Set up:** `signup` with a synthetic identity permitted by a local-only admin allowlist; create synthetic usage/pilot data through APIs. Do not reuse production admin credentials or call migration on a remote DB.
-- **Code:** `app/src/app/admin/analytics/page.tsx`, `app/src/app/api/admin/`, `app/src/app/api/usage-events/`, `app/src/lib/admin-auth.ts`, `app/src/lib/usage-events.ts`
-- **API / tables:** `/api/admin/analytics`, `/api/admin/migrate-versions`, `/api/usage-events`; users, usage_events, pilot_feedback, recipe_versions, recipes.
-- **Tests:** `app/src/app/api/usage-events/route.test.ts`
+- **Code:** `app/src/app/admin/analytics/page.tsx`, `app/src/app/api/admin/`, `app/src/app/api/usage-events/`, `app/src/lib/admin-auth.ts`, `app/src/lib/usage-events.ts`, `app/src/lib/acquisition.ts`, `app/src/middleware.ts`, `app/src/app/api/acquisition/landing/route.ts`
+- **API / tables:** `/api/admin/analytics`, `/api/admin/migrate-versions`, `/api/usage-events`, `/api/acquisition/landing`; users, usage_events, pilot_feedback, recipe_versions, recipes.
+- **Tests:** `app/src/app/api/usage-events/route.test.ts`, `app/src/lib/acquisition.test.ts`
 - **Traps:** Admin routes require requireAdminUser; comments mentioning only logged-in users are insufficient. Migration writes/backfills data; migrations do not automatically run on deployment. Analytics may include user emails and comments: avoid private dumps/screenshots.
 
 ### Copyright and legal information {#compliance}

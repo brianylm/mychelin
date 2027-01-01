@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { pilotFeedback, recipes, usageEvents, users } from "@/db/schema";
 import { ensurePilotFeedbackTable, ensureUsageEventsTable } from "@/db/ensure-schema";
@@ -89,7 +89,7 @@ export async function GET() {
     const since30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const since7 = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [eventRows, userRows, feedbackRows, activeRecipeOwners] = await Promise.all([
+    const [eventRows, userRows, feedbackRows, activeRecipeOwners, acquisitionRows] = await Promise.all([
       db
         .select({
           id: usageEvents.id,
@@ -135,7 +135,41 @@ export async function GET() {
         .selectDistinct({ userId: recipes.userId })
         .from(recipes)
         .where(eq(recipes.status, "active")),
+      // Separate from eventRows so anonymous landings cannot crowd out the 5000-row window.
+      db
+        .select({
+          userId: usageEvents.userId,
+          eventName: usageEvents.eventName,
+          properties: usageEvents.properties,
+        })
+        .from(usageEvents)
+        .where(and(gte(usageEvents.createdAt, since30), inArray(usageEvents.eventName, ["landing_viewed", "user_signed_up"])))
+        .limit(20000),
     ]);
+
+    // Aggregate counts only: no user ids leave this block.
+    const acquisitionByRef = new Map<string, { landings: number; signups: number; firstRecipes: number }>();
+    const recipeOwnerIds = new Set(activeRecipeOwners.map((row) => row.userId).filter((id): id is number => id != null));
+    const refEntry = (ref: string) => {
+      const entry = acquisitionByRef.get(ref) ?? { landings: 0, signups: 0, firstRecipes: 0 };
+      acquisitionByRef.set(ref, entry);
+      return entry;
+    };
+    for (const row of acquisitionRows) {
+      const rawRef = parseProperties(row.properties).ref;
+      const ref = typeof rawRef === "string" && rawRef ? rawRef : row.eventName === "user_signed_up" ? "direct" : "";
+      if (!ref) continue;
+      const entry = refEntry(ref);
+      if (row.eventName === "landing_viewed") entry.landings += 1;
+      else {
+        entry.signups += 1;
+        if (row.userId != null && recipeOwnerIds.has(row.userId)) entry.firstRecipes += 1;
+      }
+    }
+    const acquisition = Array.from(acquisitionByRef.entries())
+      .map(([ref, counts]) => ({ ref, ...counts }))
+      .sort((a, b) => b.signups - a.signups || b.landings - a.landings || a.ref.localeCompare(b.ref))
+      .slice(0, 50);
 
     const activeUserIds30 = new Set(eventRows.map((event) => event.userId).filter((id): id is number => id != null));
     const activeUserIds7 = new Set(
@@ -368,6 +402,7 @@ export async function GET() {
         averageFeedbackRating,
       },
       funnel,
+      acquisition,
       eventsByDay,
       eventCounts,
       capture: {

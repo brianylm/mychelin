@@ -58,7 +58,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Cookies and browser storage:</strong> one sign-in cookie, plus storage in your
-            browser for drafts, preferences and dismissed notices.
+            browser for drafts, preferences and dismissed notices. A first-party cookie also
+            remembers which link brought you to Mychelin, with no third-party trackers.
           </li>
         </ul>
       </LegalSection>

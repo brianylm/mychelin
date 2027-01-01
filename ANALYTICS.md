@@ -94,6 +94,17 @@ Watch:
 
 Use comments to explain funnel behavior. Do not rely on event counts alone.
 
+## Acquisition refs
+
+A ref labels the link that brought a visitor (for example `reddit-r-cooking`). It is a campaign label, not personal data.
+
+- Capture: any public page with `?ref=<code>` (or `utm_source` plus optional `utm_campaign`, stored as `source` or `source-campaign`) sets the first-party cookie `mych_ref`. Shared recipe pages default to `share`, join links to `join`.
+- Sanitizing: lowercase `[a-z0-9-]`, max 40 characters; other characters are dropped.
+- First touch wins: an existing `mych_ref` is never overwritten. Cookie lifetime is 90 days; it is httpOnly, SameSite=Lax, Secure in production.
+- `landing_viewed`: recorded at most once per browser per 24 hours (guarded by the httpOnly cookie `mych_lv`) when a ref is present. It has no user id and stores only `{ ref, page }`, where page is `home`, `shared`, `join`, `login` or `other`. No URL, query string, IP or user agent is stored. The middleware calls the edge route `/api/acquisition/landing` so the DB client stays out of the middleware bundle.
+- Signup: `user_signed_up` (password and Google) carries `ref` from `mych_ref`, or `direct` when absent.
+- Dashboard: "Acquisition by ref (last 30 days)" shows landings, signups and signups with a first recipe per ref, as aggregate counts. Events follow the normal 12-month retention.
+
 ## Privacy Rules
 
 Allowed analytics metadata:

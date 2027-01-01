@@ -33,6 +33,7 @@ vi.mock("@/lib/email-verification", () => ({
   clientEmailVerified: (verified: boolean) => verified,
 }));
 
+import { trackUsageEvent } from "@/lib/usage-events";
 import { POST as signup } from "./route";
 
 let client: Client;
@@ -64,10 +65,10 @@ beforeAll(async () => {
   `);
 });
 
-function request(body: Record<string, unknown>) {
+function request(body: Record<string, unknown>, cookie?: string) {
   return new NextRequest("http://localhost/api/auth/signup", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
     body: JSON.stringify(body),
   });
 }
@@ -96,5 +97,20 @@ describe("POST /api/auth/signup age gate", () => {
     const response = await signup(request({ ...base, email, ageConfirmed: true }));
     expect(response.status).toBe(201);
     expect(await userCount(email)).toBe(1);
+  });
+
+  it("records the first-touch ref on user_signed_up, or direct", async () => {
+    const tracked = vi.mocked(trackUsageEvent);
+    tracked.mockClear();
+    await signup(request({ ...base, email: "ref@example.com", ageConfirmed: true }, "mych_ref=reddit-post1"));
+    expect(tracked).toHaveBeenCalledTimes(1);
+    expect(tracked.mock.calls[0][0]).toMatchObject({
+      eventName: "user_signed_up",
+      properties: { ref: "reddit-post1" },
+    });
+
+    tracked.mockClear();
+    await signup(request({ ...base, email: "noref@example.com", ageConfirmed: true }));
+    expect(tracked.mock.calls[0][0]).toMatchObject({ properties: { ref: "direct" } });
   });
 });

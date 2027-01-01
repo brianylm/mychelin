@@ -4,6 +4,7 @@ import { ensureUsageEventsTable } from "@/db/ensure-schema";
 
 export type UsageEventName =
   | "user_signed_up"
+  | "landing_viewed"
   | "onboarding_completed"
   | "onboarding_viewed"
   | "onboarding_option_picked"
