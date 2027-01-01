@@ -190,6 +190,9 @@ test.describe("households slice 3", () => {
     await pageB.getByRole("button", { name: "Library" }).first().click();
     await expect(pageB.getByText("From your household")).toBeVisible({ timeout: 30_000 });
     await expect(pageB.getByText("E2E HH3 Curry UI", { exact: true })).toBeVisible();
+    // The row names the main ingredients (staples like garlic left out) so
+    // same-named recipes can be told apart.
+    await expect(pageB.getByText("rice", { exact: true })).toBeVisible();
     // A non-owner shared recipe offers the member actions.
     await expect(pageB.getByRole("button", { name: "Import" }).first()).toBeVisible();
   });

@@ -8,23 +8,10 @@ import { MINIMUM_AGE, SUPPORT_EMAIL } from "@/lib/legal";
 
 type Mode = "login" | "signup" | "forgot";
 
-// Layout trials for the signup age confirmation (non-production only, via
-// /login?mode=signup&ageGate=a|b|c). "a" is the default everywhere.
-//   a: checkbox above "Continue with Google"
-//   b: checkbox above "Create account"; Google stays disabled until ticked
-//   c: a yes/no question first, then the normal form
-export type AgeGateVariant = "a" | "b" | "c";
-
 const fieldClass =
   "w-full rounded-2xl border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm outline-none transition placeholder:text-ui-muted focus:border-ui-accent focus:bg-ui-surface-raised focus:ring-4 focus:ring-ui-focus-soft";
 
-export function AuthScreen({
-  defaultMode = "login",
-  ageGateVariant = "a",
-}: {
-  defaultMode?: Mode;
-  ageGateVariant?: AgeGateVariant;
-}) {
+export function AuthScreen({ defaultMode = "login" }: { defaultMode?: Mode }) {
   const { login, signup } = useAuth();
   const [mode, setMode] = useState<Mode>(defaultMode);
 
@@ -35,7 +22,6 @@ export function AuthScreen({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const [ageAnsweredNo, setAgeAnsweredNo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
@@ -148,8 +134,6 @@ export function AuthScreen({
     </label>
   );
 
-  const showAgeQuestion = mode === "signup" && ageGateVariant === "c" && !ageConfirmed;
-
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-ui-bg px-4 py-10">
       <div className="relative w-full max-w-md animate-fade-in">
@@ -186,49 +170,7 @@ export function AuthScreen({
                 : "We’ll send a reset link if this email has a Mychelin account."}
           </p>
 
-          {showAgeQuestion ? (
-            <div className="space-y-4">
-              <p className="text-base font-medium text-ui-text">Are you {MINIMUM_AGE} or older?</p>
-              {ageAnsweredNo && (
-                <p role="alert" className="rounded-2xl border border-ui-border bg-ui-accent-muted px-4 py-3 text-sm leading-6 text-ui-text">
-                  You need to be {MINIMUM_AGE} or older to create a Mychelin account.
-                </p>
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="lg"
-                  className="!rounded-full !font-semibold"
-                  onClick={() => {
-                    setAgeAnsweredNo(false);
-                    setAgeConfirmed(true);
-                  }}
-                >
-                  Yes
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="lg"
-                  className="!rounded-full !font-semibold"
-                  onClick={() => setAgeAnsweredNo(true)}
-                >
-                  No
-                </Button>
-              </div>
-              <p className="text-center text-xs text-ui-muted">
-                Already have an account?{" "}
-                <button
-                  type="button"
-                  onClick={() => switchMode("login")}
-                  className="font-medium text-ui-accent hover:underline"
-                >
-                  Log in
-                </button>
-              </p>
-            </div>
-          ) : mode === "forgot" && forgotSent ? (
+          {mode === "forgot" && forgotSent ? (
             <div className="space-y-4">
               <p className="rounded-2xl border border-ui-border bg-ui-accent-muted px-4 py-3 text-xs leading-5 text-ui-text">
                 If an account exists for <strong>{email}</strong>, we&apos;ve sent a
@@ -253,18 +195,14 @@ export function AuthScreen({
             </div>
           ) : (
             <>
-              {mode === "signup" && ageGateVariant === "a" && ageCheckbox("mb-4")}
+              {mode === "signup" && ageCheckbox("mb-4")}
 
               {mode !== "forgot" && (
                 <>
                   <button
                     type="button"
                     onClick={startGoogleLogin}
-                    disabled={
-                      loading ||
-                      googleLoading ||
-                      (mode === "signup" && ageGateVariant === "b" && !ageConfirmed)
-                    }
+                    disabled={loading || googleLoading}
                     className="flex h-11 w-full items-center justify-center gap-3 rounded border border-[#dadce0] bg-ui-surface-raised px-4 text-[14px] font-medium text-[#3c4043] transition hover:bg-[#f8fafd] hover:shadow focus:outline-none focus:ring-2 focus:ring-ui-focus disabled:cursor-not-allowed disabled:opacity-70"
                     style={{ fontFamily: "Roboto, Arial, sans-serif" }}
                   >
@@ -276,11 +214,6 @@ export function AuthScreen({
                     </svg>
                     <span>{googleLoading ? "Opening Google..." : "Continue with Google"}</span>
                   </button>
-                  {mode === "signup" && ageGateVariant === "b" && !ageConfirmed && (
-                    <p className="mt-2 text-center text-xs text-ui-muted">
-                      Tick the age box below to use Google.
-                    </p>
-                  )}
                   <div className="my-5 flex items-center gap-3 text-xs font-semibold text-ui-muted">
                     <span className="h-px flex-1 bg-ui-border" />
                     <span>{mode === "signup" ? "or create with email" : "or sign in with email"}</span>
@@ -352,8 +285,6 @@ export function AuthScreen({
                   </div>
                 )}
               </div>
-
-              {mode === "signup" && ageGateVariant === "b" && ageCheckbox("mt-4")}
 
               {error && (
                 <p role="alert" className="mt-3 rounded-2xl border border-ui-border bg-ui-danger-soft px-4 py-3 text-xs text-ui-danger">

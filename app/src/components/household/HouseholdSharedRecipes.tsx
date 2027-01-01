@@ -15,6 +15,8 @@ interface SharedRecipeRow {
   ownerId: number;
   ownerName: string;
   isOwner: boolean;
+  bookTitle?: string | null;
+  mainIngredients?: string[];
 }
 
 interface SharedRecipeDetail {
@@ -48,6 +50,8 @@ export function HouseholdSharedRecipes({
   const [viewingLoading, setViewingLoading] = useState(false);
   const [importingId, setImportingId] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
+
+  const viewingRow = sharedRecipes.find((r) => r.id === viewingRecipeId) ?? null;
 
   const loadRecipes = useCallback(async () => {
     try {
@@ -175,11 +179,15 @@ export function HouseholdSharedRecipes({
                     {recipe.title}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] text-ui-muted">
-                    {recipe.isOwner
-                      ? "yours"
-                      : `by ${recipe.ownerName}`}
+                    {recipe.isOwner ? "yours" : `by ${recipe.ownerName}`}
+                    {recipe.bookTitle ? ` · from ${recipe.bookTitle}` : ""}
                     {recipe.cuisine ? ` · ${recipe.cuisine}` : ""}
                   </p>
+                  {recipe.mainIngredients && recipe.mainIngredients.length > 0 && (
+                    <p className="mt-0.5 truncate text-[11px] text-ui-muted">
+                      {recipe.mainIngredients.join(", ")}
+                    </p>
+                  )}
                 </div>
                 {recipe.isOwner ? (
                   <span className="flex shrink-0 items-center gap-1 rounded-full bg-ui-accent-muted px-2 py-0.5 text-xs font-semibold text-ui-accent">
@@ -232,9 +240,16 @@ export function HouseholdSharedRecipes({
                 <h3 className="logo-serif text-xl font-bold leading-tight text-ui-text">
                   {viewingRecipe?.title ?? "Recipe"}
                 </h3>
-                {viewingRecipe && (viewingRecipe.cuisine || viewingRecipe.yield) && (
+                {viewingRecipe && (
                   <p className="mt-1 text-xs text-ui-muted">
-                    {[viewingRecipe.cuisine, viewingRecipe.yield].filter(Boolean).join(" · ")}
+                    {[
+                      viewingRow ? `by ${viewingRow.ownerName}` : null,
+                      viewingRow?.bookTitle ? `from ${viewingRow.bookTitle}` : null,
+                      viewingRecipe.cuisine,
+                      viewingRecipe.yield,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 )}
               </div>
