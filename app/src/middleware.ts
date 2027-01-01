@@ -68,7 +68,7 @@ function attachAcquisition(request: NextRequest, response: NextResponse, event: 
       secure,
       httpOnly: true,
     });
-    // The DB client stays out of the edge middleware bundle: a tiny edge route records the event.
+    // The DB client stays out of the edge middleware bundle: a small API route records the event.
     event.waitUntil(
       fetch(new URL("/api/acquisition/landing", request.nextUrl.origin), {
         method: "POST",

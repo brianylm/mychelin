@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { isLandingPage, sanitizeRef } from "@/lib/acquisition";
 import { trackUsageEvent } from "@/lib/usage-events";
 
-export const runtime = "edge";
 export const preferredRegion = "hnd1";
 
 // Called by the middleware (once per browser per 24h) to record an anonymous
