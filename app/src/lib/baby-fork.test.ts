@@ -146,7 +146,18 @@ describe("Never item names for G6PD", () => {
     expect(verdictFor(ingredient)).toBe("not_suitable");
   });
 
-  it("blocks a bean paste named only in the steps", () => {
+  it("a Never item naming only the bean also blocks the pastes made from it", () => {
+    const favaOnly = [{ name: "Broad beans / fava", status: "never" as const, foodGroup: "other" }];
+    for (const paste of ["toban djan", "chilli bean paste", "doubanjiang", "豆瓣酱"]) {
+      expect(
+        classifyBabyFit([{ name: paste }], [{ content: `Fry ${paste}`, stepNumber: 1 }], favaOnly).verdict
+      ).toBe("not_suitable");
+    }
+    const pasteOnly = [{ name: "Doubanjiang", status: "never" as const, foodGroup: "other" }];
+    expect(classifyBabyFit([{ name: "fava beans" }], [{ content: "Boil fava beans", stepNumber: 1 }], pasteOnly).verdict).toBe("not_suitable");
+  });
+
+    it("blocks a bean paste named only in the steps", () => {
     expect(
       classifyBabyFit([{ name: "pork" }], [{ content: "Fry 1 tbsp toban djan until red", stepNumber: 1 }], g6pd).verdict
     ).toBe("not_suitable");

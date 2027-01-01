@@ -156,8 +156,10 @@ const FOOD_SYNONYM_GROUPS: readonly (readonly string[])[] = [
     "chilli bean paste", "chili bean paste", "chilli bean sauce", "chili bean sauce",
     "spicy bean paste", "hot bean paste", "sichuan bean paste", "szechuan bean paste", "pixian bean paste",
     "豆瓣酱", "豆瓣醬", "辣豆瓣酱", "辣豆瓣醬", "郫县豆瓣", "郫縣豆瓣", "豆瓣",
+    // Doubanjiang is made from fava (broad) beans, so one group: a Never item
+    // naming the bean also covers the pastes, and the other way round.
+    "fava", "fava bean", "faba bean", "broad bean", "kacang parang", "kacang kara", "horse bean", "蚕豆", "蠶豆", "胡豆",
   ],
-  ["fava", "fava bean", "faba bean", "broad bean", "kacang parang", "kacang kara", "horse bean", "蚕豆", "蠶豆", "胡豆"],
 ].map((group) => group.map((term) => normalizeFoodText(term)));
 
 /** A list item name can carry aliases: "Broad beans / fava, kacang parang". */
