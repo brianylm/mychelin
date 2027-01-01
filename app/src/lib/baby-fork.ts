@@ -105,7 +105,8 @@ export function normalizeFoodText(text: string): string {
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
+    // Keep Chinese characters so 豆瓣酱 on a recipe can match a Never item.
+    .replace(/[^a-z0-9\u3400-\u9fff\uf900-\ufaff]+/g, " ")
     .replace(/\bsoya\b/g, "soy")
     .replace(/\begg plant/g, "eggplant")
     .trim();
@@ -117,24 +118,67 @@ function escapeRegExp(value: string): string {
 
 const phraseCache = new Map<string, RegExp>();
 
-/** Whole-word phrase match on normalized text; tolerates a plural "s"/"es" on the last word. */
+const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
+
+// "broad beans" should match "broad bean paste" and "tomatoes" should match
+// "tomato": drop a plural ending from the phrase's last word, then allow one.
+function singularStem(phrase: string): string {
+  const words = phrase.split(" ");
+  const last = words[words.length - 1];
+  let stem = last;
+  if (/(?:oes|ches|shes|xes|ses)$/.test(last) && last.length > 4) stem = last.slice(0, -2);
+  else if (/[^s]s$/.test(last) && last.length > 3) stem = last.slice(0, -1);
+  words[words.length - 1] = stem;
+  return words.join(" ");
+}
+
+/** Whole-word phrase match on normalized text; singular and plural of the last word both match. */
 export function containsPhrase(normalizedText: string, phrase: string): boolean {
   const normalizedPhrase = normalizeFoodText(phrase);
   if (!normalizedPhrase) return false;
+  // Chinese has no spaces between words: match it as a substring.
+  if (CJK_RE.test(normalizedPhrase)) return normalizedText.replace(/ /g, "").includes(normalizedPhrase.replace(/ /g, ""));
   let pattern = phraseCache.get(normalizedPhrase);
   if (!pattern) {
-    pattern = new RegExp(`(?:^| )${escapeRegExp(normalizedPhrase)}(?:s|es)?(?= |$)`);
+    pattern = new RegExp(`(?:^| )${escapeRegExp(singularStem(normalizedPhrase))}(?:s|es)?(?= |$)`);
     phraseCache.set(normalizedPhrase, pattern);
   }
   return pattern.test(normalizedText);
 }
 
+// Other names for the same food. A list item naming any of them covers all of
+// them. These matter for G6PD: fava (broad) beans and the bean pastes made
+// from them are sold under many names.
+const FOOD_SYNONYM_GROUPS: readonly (readonly string[])[] = [
+  [
+    "doubanjiang", "douban jiang", "douban", "toban djan", "toban jan", "tobanjan", "tobanjiang", "toban",
+    "broad bean paste", "broad bean sauce", "broad bean chilli paste", "broad bean chili paste",
+    "chilli bean paste", "chili bean paste", "chilli bean sauce", "chili bean sauce",
+    "spicy bean paste", "hot bean paste", "sichuan bean paste", "szechuan bean paste", "pixian bean paste",
+    "豆瓣酱", "豆瓣醬", "辣豆瓣酱", "辣豆瓣醬", "郫县豆瓣", "郫縣豆瓣", "豆瓣",
+  ],
+  ["fava", "fava bean", "faba bean", "broad bean", "kacang parang", "kacang kara", "horse bean", "蚕豆", "蠶豆", "胡豆"],
+].map((group) => group.map((term) => normalizeFoodText(term)));
+
 /** A list item name can carry aliases: "Broad beans / fava, kacang parang". */
+const aliasCache = new Map<string, string[]>();
+
 export function foodAliases(name: string): string[] {
-  return name
-    .split(/[\/,;]| or /i)
+  const cached = aliasCache.get(name);
+  if (cached) return cached;
+  const parts = name
+    .split(/[\/,;、，]| or /i)
     .map((part) => normalizeFoodText(part))
-    .filter((part) => part.length >= 2);
+    .filter((part) => part.length >= 2 || CJK_RE.test(part));
+  const out = new Set(parts);
+  for (const group of FOOD_SYNONYM_GROUPS) {
+    if (parts.some((part) => group.some((term) => singularStem(term) === singularStem(part)))) {
+      group.forEach((term) => out.add(term));
+    }
+  }
+  const aliases = [...out];
+  aliasCache.set(name, aliases);
+  return aliases;
 }
 
 /** Ingredient name without parentheticals or prep notes after a comma. */

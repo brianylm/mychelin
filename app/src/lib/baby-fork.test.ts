@@ -131,3 +131,40 @@ describe("classifyBabyFit", () => {
     expect(fit.leaveOut[0].stepIndex).toBeNull();
   });
 });
+
+// 2027-01-01: B's G6PD Never item missed "toban djan" (rated fits) and
+// "broad bean paste" / "chilli bean paste" (only "cook separately").
+describe("Never item names for G6PD", () => {
+  const g6pd = [{ name: "Broad beans / fava / kacang parang / doubanjiang", status: "never" as const, foodGroup: "Other" }];
+  const verdictFor = (ingredient: string, step = `Fry ${ingredient} with the pork`) =>
+    classifyBabyFit([{ name: ingredient }, { name: "pork" }], [{ content: step, stepNumber: 1 }], g6pd).verdict;
+
+  it.each([
+    "doubanjiang", "toban djan", "tobanjan", "broad bean paste", "chilli bean paste", "chili bean sauce",
+    "Pixian broad bean paste", "fava beans", "broad bean", "kacang parang", "豆瓣酱", "郫县豆瓣",
+  ])("blocks %s", (ingredient) => {
+    expect(verdictFor(ingredient)).toBe("not_suitable");
+  });
+
+  it("blocks a bean paste named only in the steps", () => {
+    expect(
+      classifyBabyFit([{ name: "pork" }], [{ content: "Fry 1 tbsp toban djan until red", stepNumber: 1 }], g6pd).verdict
+    ).toBe("not_suitable");
+  });
+
+  it.each(["green beans", "bean sprouts", "black bean sauce", "soybeans", "mung beans", "sweet bean sauce"])(
+    "does not block %s",
+    (ingredient) => {
+      expect(verdictFor(ingredient)).not.toBe("not_suitable");
+    }
+  );
+});
+
+describe("containsPhrase plurals", () => {
+  it("matches singular and plural both ways", () => {
+    expect(containsPhrase(normalizeFoodText("broad bean paste"), "broad beans")).toBe(true);
+    expect(containsPhrase(normalizeFoodText("2 tomatoes"), "tomato")).toBe(true);
+    expect(containsPhrase(normalizeFoodText("1 tomato, diced"), "tomatoes")).toBe(true);
+    expect(containsPhrase(normalizeFoodText("watercress"), "cress")).toBe(false);
+  });
+});
