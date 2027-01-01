@@ -56,7 +56,8 @@ export async function signup(
 ): Promise<void> {
   const bcrypt = await import("bcryptjs");
   const db = turso();
-  const passwordHash = await bcrypt.hash(password, 12);
+  // Fake users sign in by cookie, so production-strength hashing only burns CPU here.
+  const passwordHash = await bcrypt.hash(password, 4);
   await db.execute({
     sql: "INSERT OR IGNORE INTO users (name, email, password_hash, auth_provider, email_verified, created_at) VALUES (?, ?, ?, 'password', 1, ?)",
     args: [name, email, passwordHash, new Date().toISOString()],

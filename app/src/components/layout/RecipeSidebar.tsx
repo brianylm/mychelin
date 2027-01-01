@@ -30,6 +30,7 @@ interface RecipeSidebarProps {
   onCookRecipe?: (recipeId: number) => void;
   onCaptureConversation?: () => void;
   onAiDraft?: () => void;
+  onPhotoDish?: () => void;
   onManualRecipe?: () => void;
   mobileOnly?: boolean;
 }
@@ -42,6 +43,7 @@ export function RecipeSidebar({
   onCookRecipe,
   onCaptureConversation,
   onAiDraft,
+  onPhotoDish,
   onManualRecipe,
   mobileOnly = false,
 }: RecipeSidebarProps) {
@@ -308,6 +310,7 @@ export function RecipeSidebar({
             onImportUrl={onImportUrl}
             onCaptureConversation={onCaptureConversation}
             onAiDraft={onAiDraft}
+            onPhotoDish={onPhotoDish}
           />
         </div>
 

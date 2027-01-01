@@ -22,7 +22,10 @@ import { MealReviewController } from "@/components/planner/MealReviewController"
 import { LeftoversPrompt } from "@/components/planner/LeftoversPrompt";
 import { NextMealCard, loadNextMeal } from "@/components/planner/NextMealCard";
 import { BabyMealIdeas } from "@/components/baby/BabyMealIdeas";
-import { ChevronLeft, Link, Mic2, PencilLine, Plus, Sparkles } from "lucide-react";
+import type { CollectionDish } from "@/components/collection/DishCollection";
+import type { RecipeRoute } from "@/components/collection/PhotoDishFlow";
+import { isPlaceholderTitle } from "@/lib/dish-name";
+import { Camera, ChevronLeft, Link, Mic2, PencilLine, Plus, Sparkles } from "lucide-react";
 
 // Household settings and the cooking log open from Profile rather than
 // the main nav, so they carry a way back.
@@ -112,6 +115,9 @@ const PasteRecipeModal = dynamic(
 );
 const ConversationCapture = dynamic(
   () => import("@/components/capture/ConversationCapture").then((mod) => mod.ConversationCapture)
+);
+const PhotoDishFlow = dynamic(
+  () => import("@/components/collection/PhotoDishFlow").then((mod) => mod.PhotoDishFlow)
 );
 const AiDraftRecipeModal = dynamic(
   () => import("@/components/capture/AiDraftRecipeModal").then((mod) => mod.AiDraftRecipeModal)
@@ -577,6 +583,7 @@ function RecipeWorkspaceContent({
   const [pasteMode, setPasteMode] = useState<"paste" | "url">("paste");
   const [conversationRecipeId, setConversationRecipeId] = useState<number | null>(null);
   const [aiDraftOpen, setAiDraftOpen] = useState(false);
+  const [photoFlow, setPhotoFlow] = useState<{ existing: CollectionDish | null } | null>(null);
   const captureCommittedRef = useRef(false);
   const conversationCommittedRef = useRef(false);
   const fabRef = useRef<HTMLDivElement>(null);
@@ -698,6 +705,34 @@ function RecipeWorkspaceContent({
     }
   }, [qc, selectRecipe]);
 
+
+  // ── Photo-first dish ─────────────────────────────────────
+  const openPhotoDish = useCallback(() => {
+    setFabOpen(false);
+    setSidebarOpen(false);
+    setCurrentView("recipes", { replace: true });
+    setPhotoFlow({ existing: null });
+  }, [setCurrentView, setSidebarOpen]);
+
+  const openPlateEditor = useCallback((dish: CollectionDish) => setPhotoFlow({ existing: dish }), []);
+
+  const handlePhotoDishSaved = useCallback((recipeId: number) => {
+    qc.invalidateQueries({ queryKey: ["recipes"] });
+    qc.invalidateQueries({ queryKey: ["recipe", recipeId] });
+  }, [qc]);
+
+  const handlePhotoDishRecipe = useCallback((recipeId: number, route: RecipeRoute) => {
+    setPhotoFlow(null);
+    selectRecipe(recipeId);
+    if (route === "voice") {
+      conversationCommittedRef.current = false;
+      setConversationRecipeId(recipeId);
+      return;
+    }
+    captureCommittedRef.current = false;
+    setPasteMode(route === "url" ? "url" : "paste");
+    setPasteRecipeId(recipeId);
+  }, [selectRecipe]);
 
   const handleImportUrl = useCallback(() => {
     createDraftForCapture("url");
@@ -853,7 +888,8 @@ function RecipeWorkspaceContent({
     onboardingStartHandledRef.current = true;
     // The starter dish was saved before this workspace existed.
     qc.invalidateQueries({ queryKey: ["recipes"] });
-    if (onboardingStart === "voice") void createDraftForConversation();
+    if (onboardingStart === "photo") openPhotoDish();
+    else if (onboardingStart === "voice") void createDraftForConversation();
     else if (onboardingStart === "url") void createDraftForCapture("url");
     else if (onboardingStart === "paste") void createDraftForCapture("paste");
     else openMission();
@@ -866,7 +902,7 @@ function RecipeWorkspaceContent({
         /* analytics are best-effort */
       });
     }
-  }, [createDraftForCapture, createDraftForConversation, onboardingStart, openMission, qc]);
+  }, [createDraftForCapture, createDraftForConversation, onboardingStart, openMission, openPhotoDish, qc]);
 
   const showFab = currentView === "recipes" && !isSidebarOpen;
 
@@ -916,6 +952,7 @@ function RecipeWorkspaceContent({
             onCookRecipe={handleCookRecipe}
             onCaptureConversation={createDraftForConversation}
             onAiDraft={() => setAiDraftOpen(true)}
+            onPhotoDish={openPhotoDish}
             onManualRecipe={handleFromScratch}
           />
         )}
@@ -929,6 +966,7 @@ function RecipeWorkspaceContent({
               onCookRecipe={handleCookRecipe}
               onCaptureConversation={createDraftForConversation}
               onAiDraft={() => setAiDraftOpen(true)}
+            onPhotoDish={openPhotoDish}
               onManualRecipe={handleFromScratch}
             />
             <div className="flex min-w-0 flex-1 flex-col">
@@ -941,9 +979,10 @@ function RecipeWorkspaceContent({
                 />
               )}
               <RecipeView
-                onOpenSidebar={() => setSidebarOpen(true)}
                 onCookRecipe={handleCookRecipe}
                 onShowStartOptions={onShowStartOptions}
+                onAddDish={openPhotoDish}
+                onEditPlate={openPlateEditor}
               />
             </div>
           </>
@@ -1010,6 +1049,19 @@ function RecipeWorkspaceContent({
             {/* Speed-dial options */}
             {fabOpen && (
               <div id="create-recipe-menu" className="mb-1 flex flex-col items-end gap-2">
+                <button
+                  type="button"
+                  onClick={openPhotoDish}
+                  className="flex w-52 items-center gap-2.5 rounded-full bg-ui-surface-raised py-2 pl-4 pr-3 shadow-ui-raised ring-1 ring-ui-border transition-[transform,box-shadow] duration-150 hover:shadow-ui-overlay active:scale-[0.98]"
+                >
+                  <span className="flex-1 text-sm font-medium text-ui-text">
+                    Photo of a dish
+                  </span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent">
+                    <Camera className="h-[18px] w-[18px]" />
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleImportUrl}
@@ -1092,6 +1144,16 @@ function RecipeWorkspaceContent({
         />
       )}
 
+      {photoFlow && (
+        <PhotoDishFlow
+          dishes={recipes.filter((recipe) => recipe.userId === user?.id)}
+          existing={photoFlow.existing}
+          onClose={() => setPhotoFlow(null)}
+          onSaved={handlePhotoDishSaved}
+          onAddRecipe={handlePhotoDishRecipe}
+        />
+      )}
+
       {manualScratchpadOpen && (
         <ManualRecipeScratchpadModal
           onClose={() => setManualScratchpadOpen(false)}
@@ -1139,6 +1201,7 @@ function RecipeWorkspaceContent({
           onClose={handlePasteModalClose}
           onRecipeUpdated={handlePasteModalDone}
           initialMode={pasteMode}
+          keepTitle={!isPlaceholderTitle(recipes.find((recipe) => recipe.id === pasteRecipeId)?.title)}
         />
       )}
 

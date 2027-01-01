@@ -36,6 +36,8 @@ export const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Only scripts/verify.sh sets this, after its own typecheck was fully clean. Vercel still checks types.
+  typescript: { ignoreBuildErrors: process.env.MYCHELIN_VERIFY_TYPES_DONE === "1" },
   // Lets /_next/image resize recipe photos for link previews.
   images: {
     remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],

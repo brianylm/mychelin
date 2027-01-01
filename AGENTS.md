@@ -27,7 +27,7 @@ From the global kanban and recent repo context:
 
 - Mobile landing hero/scrim readability.
 - Onboarding goal flow and first-run habit loop.
-- Conversation transcription reliability on free-tier Gemini (OpenAI fallback is off by policy).
+- Recorded-chat transcription quality for Mandarin, Cantonese, Hokkien and Teochew.
 - Feature screenshots/demo assets later; do not let screenshot work displace core product fixes.
 
 For broader prioritization, read `/home/cluser/.openclaw/workspace/memory/task-kanban.md` plus this repo’s `MEMORY.md`.
@@ -100,6 +100,7 @@ For user-facing fixes, prefer a Vercel Preview deployment from the repo root aft
 - Read `FEATURES.md` first for any bug or change; read its traps and set up the described state.
 - Reproduce bugs with a failing spec before fixing them.
 - Run `bash scripts/verify.sh fast` for every change and `bash scripts/verify.sh ui` for anything visible. UI verification uses a throwaway local `turso dev` DB and a read-only staging schema dump; never write to prod or shared staging.
+- `bash scripts/verify.sh look <spec name>` takes fresh screenshots without the unit tests, for agreeing on a design. It is not verification and writes `.verify/look.json`, never `last.json`. Run `ui` once, after B approves the look.
 - Screenshots are in `.verify/shots/`; verification evidence is in `.verify/last.json`.
 - Update `FEATURES.md` when adding a page, API route or component.
 
@@ -112,7 +113,7 @@ For user-facing fixes, prefer a Vercel Preview deployment from the repo root aft
 - DB access in routes should import from `@/db`, which uses `@libsql/client/web` (works on Node and Edge) and lazy initialization.
 - Auth uses JWT cookie `mychelin_token`, `jose`, bcrypt password hashing, and 30-day expiry. Auth helpers live in `app/src/lib/auth.ts`.
 - Recipe access should flow through `app/src/lib/recipe-access.ts` when possible. Multi-user isolation is high risk.
-- AI must not run up a bill (B, 2026-11-21). `FREE_AI_ONLY` in `app/src/lib/ai-cost-policy.ts` blocks MiniMax and OpenAI even when their keys are set; DeepSeek is allowed because it runs on prepaid credits. Read paid keys only through `paidProviderKey()` (a test enforces it). Gemini calls go through `app/src/lib/gemini-free.ts` (text) and `app/src/lib/gemini-transcribe.ts` (audio); the Gemini key's Google project must never have billing enabled. Treat transcripts, recordings, and prompts as sensitive.
+- AI must not run up a bill. `app/src/lib/ai-cost-policy.ts` allows prepaid providers only: DeepSeek for text and, since 2026-12-25 (B), OpenAI for recorded-chat transcription. MiniMax stays blocked. OpenAI also has per-user and whole-app daily caps in `rateLimit.ts`; auto-recharge must stay off. Read paid keys only through `paidProviderKey()` (a test enforces it). Gemini calls go through `app/src/lib/gemini-free.ts` (text) and `app/src/lib/gemini-transcribe.ts` (audio); the Gemini key's Google project must never have billing enabled. Treat transcripts, recordings, and prompts as sensitive.
 - Migrations are not guaranteed to auto-run on deploy. For schema changes, add a Drizzle migration under `app/drizzle/`, explain data impact, and verify with app-level checks/scripts. Do not rely on stale Turso migration docs that point to `mychelin-1/`.
 
 ## Work Packet Execution Rule

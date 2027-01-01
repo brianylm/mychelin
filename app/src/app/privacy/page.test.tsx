@@ -13,6 +13,7 @@ describe("privacy notice", () => {
   });
 
   it("names the AI processors and warns about the free tier and overseas processing", () => {
+    expect(privacy).toContain("OpenAI");
     expect(privacy).toContain("Gemini");
     expect(privacy).toContain("DeepSeek");
     expect(privacy).toMatch(/free-tier terms/);

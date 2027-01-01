@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { FREE_AI_ONLY, PAID_PROVIDER_KEYS, PREPAID_PROVIDER_KEYS, paidProviderKey } from "./ai-cost-policy";
+import { PREPAID_AI_ONLY, PAID_PROVIDER_KEYS, PREPAID_PROVIDER_KEYS, paidProviderKey } from "./ai-cost-policy";
 
 const SRC = join(__dirname, "..");
 
@@ -13,25 +13,23 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-describe("free AI policy", () => {
+describe("prepaid AI policy", () => {
   const saved = { ...process.env };
   afterEach(() => {
     process.env = { ...saved };
   });
 
   it("is on", () => {
-    expect(FREE_AI_ONLY).toBe(true);
+    expect(PREPAID_AI_ONLY).toBe(true);
   });
 
-  it("hides OpenAI and MiniMax keys even when they are set", () => {
-    for (const name of ["OPENAI_API_KEY", "MINIMAX_API_KEY"] as const) {
-      process.env[name] = "sk-set-in-vercel";
-      expect(paidProviderKey(name)).toBe("");
-    }
+  it("hides the MiniMax key even when it is set", () => {
+    process.env.MINIMAX_API_KEY = "sk-set-in-vercel";
+    expect(paidProviderKey("MINIMAX_API_KEY")).toBe("");
   });
 
-  it("allows only DeepSeek (prepaid credits)", () => {
-    expect(PREPAID_PROVIDER_KEYS).toEqual(["DEEPSEEK_API_KEY"]);
+  it("allows only DeepSeek and OpenAI (prepaid credits)", () => {
+    expect(PREPAID_PROVIDER_KEYS).toEqual(["DEEPSEEK_API_KEY", "OPENAI_API_KEY"]);
     process.env.DEEPSEEK_API_KEY = " sk-deepseek ";
     expect(paidProviderKey("DEEPSEEK_API_KEY")).toBe("sk-deepseek");
     expect(PAID_PROVIDER_KEYS).toContain("DEEPSEEK_API_KEY");
@@ -48,8 +46,7 @@ describe("free AI policy", () => {
       "lib/deepseek.ts",
       "lib/ai-extract.ts",
       "app/api/capture/draft-recipe/route.ts",
-      "app/api/capture/transcribe-whisper/route.ts",
-      "app/api/capture/realtime-transcription/route.ts",
+      "lib/openai-transcribe.ts",
     ]);
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC)) {

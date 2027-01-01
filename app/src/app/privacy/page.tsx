@@ -58,7 +58,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Cookies and browser storage:</strong> one sign-in cookie, plus storage in your
-            browser for drafts, preferences and dismissed notices.
+            browser for drafts, preferences and dismissed notices. A first-party cookie also
+            remembers which link brought you to Mychelin, with no third-party trackers.
           </li>
         </ul>
       </LegalSection>
@@ -79,7 +80,11 @@ export default function PrivacyPage() {
         </p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <strong>Google (Gemini):</strong> turns your voice recordings into text, helps
+            <strong>OpenAI:</strong> turns recorded recipe conversations into text. OpenAI says it
+            does not use what is sent this way to train its models.
+          </li>
+          <li>
+            <strong>Google (Gemini):</strong> turns recordings into text when OpenAI is unavailable, helps
             structure recipe text, and restyles recipe photos. We use Google&apos;s free service
             tier. Under Google&apos;s free-tier terms, what you send may be used to improve
             Google&apos;s products and may be read by people reviewing it.
@@ -101,6 +106,7 @@ export default function PrivacyPage() {
           <li>Vercel: hosts the app (servers in Tokyo) and stores uploaded photos and voice files.</li>
           <li>Turso: hosts the database.</li>
           <li>Google: sign-in, AI features above, and Google Calendar if you connect it.</li>
+          <li>OpenAI: turning recorded conversations into text, as above.</li>
           <li>DeepSeek: AI text processing above.</li>
           <li>Resend: sends account emails such as password resets.</li>
           <li>Your browser&apos;s push service: delivers reminders if you turn them on.</li>

@@ -11,6 +11,7 @@ import {
 import { eq } from "drizzle-orm";
 import { requestPath, trackUsageEvent } from "@/lib/usage-events";
 import { ensureUserOAuthColumns } from "@/db/ensure-schema";
+import { REF_COOKIE, signupRef } from "@/lib/acquisition";
 import { MINIMUM_AGE } from "@/lib/legal";
 import { clientEmailVerified, emailLinkBaseUrl, issueEmailVerification } from "@/lib/email-verification";
 
@@ -97,6 +98,7 @@ export async function POST(request: NextRequest) {
       userId: newUser.id,
       eventName: "user_signed_up",
       source: "auth",
+      properties: { ref: signupRef(request.cookies.get(REF_COOKIE)?.value) },
       path: requestPath(request),
     });
 

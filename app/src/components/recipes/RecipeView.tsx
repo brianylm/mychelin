@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { Menu } from "@/components/ui/Menu";
-import { ArrowLeft, BookOpen, ChefHat, Check, ChevronRight, Clock3, Flag, Link2, Mic2, PencilLine, Plus, Share2, Shuffle, Target, Trash2, Users, Utensils } from "lucide-react";
+import { ArrowLeft, BookOpen, ChefHat, Check, ChevronRight, CircleDot, Clock3, Flag, Link2, Mic2, PencilLine, Plus, Share2, Shuffle, Target, Trash2, Users, Utensils } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRecipeStore } from "@/store/RecipeStore";
 import { useToast } from "@/context/ToastContext";
 import { useConfirm } from "@/context/ConfirmContext";
 import { useAuth } from "@/context/AuthContext";
+import { DishCollection, type CollectionDish } from "@/components/collection/DishCollection";
+import { isPlaceholderTitle } from "@/lib/dish-name";
 import { RecipeTitleCard } from "./RecipeTitleCard";
 import { RecipeDetailsCard } from "./RecipeDetailsCard";
 import { DishTypeEditor } from "./DishTypeEditor";
@@ -48,7 +50,7 @@ import { CookingPrinciples } from "@/components/books/CookingPrinciples";
 import { PilotFeedbackPrompt } from "@/components/pilot/PilotFeedbackPrompt";
 import type { Recipe } from "@/db/schema";
 import { RECIPE_FLAG_OPTIONS, recipeFlagShortLabel, type RecipeFlag } from "@/lib/recipe-flags";
-import { bookTitlesForRecipe, booksQueryKey, fetchBooks, type BookSummary } from "@/lib/books-client";
+import { booksQueryKey, fetchBooks, type BookSummary } from "@/lib/books-client";
 import { fetchViewJson, viewCacheKey, viewUrls } from "@/lib/view-cache";
 import { HouseholdSharedRecipes } from "@/components/household/HouseholdSharedRecipes";
 import { BabyFitNote } from "@/components/baby/BabyFitNote";
@@ -56,10 +58,13 @@ import { useBabyFitFor, useBabyVersionFor } from "@/components/baby/useBabyFit";
 import { BabyVersionPanel } from "@/components/baby/BabyVersionPanel";
 
 interface RecipeViewProps {
-  onOpenSidebar: () => void;
   onCookRecipe?: (recipeId: number) => void;
   /** Re-opens the onboarding welcome choices from the empty library. */
   onShowStartOptions?: () => void;
+  /** Opens the photo-first flow for a new dish. */
+  onAddDish: () => void;
+  /** Opens plate and photo styling for a dish the user can edit. */
+  onEditPlate: (dish: CollectionDish) => void;
 }
 
 type RecipeCard = Pick<Recipe, "id" | "title" | "description" | "imageUrl" | "cuisine" | "prepTime" | "cookTime" | "status"> & {
@@ -371,7 +376,7 @@ function NextTryPanel({
   );
 }
 
-export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: RecipeViewProps) {
+export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEditPlate }: RecipeViewProps) {
   const {
     recipes,
     loading,
@@ -1266,14 +1271,11 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
             </p>
             <button
               type="button"
-              onClick={() => {
-                onOpenSidebar();
-                window.dispatchEvent(new CustomEvent("mychelin:create-recipe"));
-              }}
+              onClick={onAddDish}
               className="mx-auto mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add your first recipe
+              Add your first dish
             </button>
             {onShowStartOptions && (
               <button
@@ -1446,7 +1448,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
                       Your Recipes
                     </h2>
                     <p className="mt-1.5 text-sm text-ui-muted">
-                      {recipes.length} recipe{recipes.length === 1 ? "" : "s"} in your collection
+                      {recipes.length} dish{recipes.length === 1 ? "" : "es"} in your collection
                     </p>
                     {onShowStartOptions && recipes.every((recipe) => recipe.status === "draft") && (
                       <button
@@ -1494,18 +1496,19 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
                     </Menu.Root>
                     <button
                       type="button"
-                      onClick={() => {
-                        onOpenSidebar();
-                        window.dispatchEvent(new CustomEvent("mychelin:create-recipe"));
-                      }}
-                      className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover md:hidden"
+                      onClick={onAddDish}
+                      className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
                     >
                       <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="truncate">Add recipe</span>
+                      <span className="truncate">Add a dish</span>
                     </button>
                   </div>
                 </div>
               </header>
+
+              <section className="mb-12">
+                <DishCollection dishes={recipes} onSelect={selectRecipe} />
+              </section>
 
               {books.length > 0 && (
                 <section className="mb-8">
@@ -1554,33 +1557,6 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
                   <HouseholdSharedRecipes onCookRecipe={onCookRecipe} />
                 </section>
               )}
-
-              <section>
-                <div className="mb-3 flex items-center justify-between gap-3 border-b border-ui-border pb-2">
-                  <h3 className="flex min-w-0 items-center gap-2 text-xs font-semibold text-ui-muted">
-                    <ChefHat className="h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
-                    All recipes
-                  </h3>
-                  <span className="shrink-0 text-xs font-medium text-ui-muted">
-                    {recipes.length} total
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {recipes.map((recipe) => (
-                    <RecipeLibraryCard
-                      key={recipe.id}
-                      recipe={recipe}
-                      onSelect={() => selectRecipe(recipe.id)}
-                      bookTitles={bookTitlesForRecipe(books, recipe.id)}
-                      onCook={
-                        onCookRecipe && recipe.status !== "draft"
-                          ? () => onCookRecipe(recipe.id)
-                          : undefined
-                      }
-                    />
-                  ))}
-                </div>
-              </section>
             </>
           )}
         </div>
@@ -1686,6 +1662,16 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
                 <Share2 className="h-3.5 w-3.5" />
                 Share
               </button>
+              {recipeEditMode && (
+                <button
+                  type="button"
+                  onClick={() => onEditPlate(recipes.find((recipe) => recipe.id === selectedRecipe.id) ?? selectedRecipe)}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition-colors duration-150 hover:bg-ui-surface-subtle"
+                >
+                  <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
+                  Plate
+                </button>
+              )}
               {recipeEditMode ? (
                 <button
                   type="button"
@@ -1818,7 +1804,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
                     </span>
                   </span>
                   <span className="mt-0.5 hidden text-xs leading-relaxed text-ui-muted sm:block">
-                    Record a family recipe while Mychelin helps you ask follow-up questions.
+                    Record how it is made. Mychelin writes the recipe after.
                   </span>
                 </span>
               </button>
@@ -2187,8 +2173,8 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
       )}
 
       {/* Live conversation modal — opened from the empty-state CTA above.
-          Uses OpenAI/browser live captions with chunked fallback, surfaces
-          live assistance, then PATCHes this recipe after speaker review. */}
+          Records the chat, turns it into text the user can correct, then
+          PATCHes this recipe after review. */}
       {showCaptureModal && selectedRecipe && (
         <ConversationCapture
           recipeId={selectedRecipe.id}
@@ -2207,6 +2193,7 @@ export function RecipeView({ onOpenSidebar, onCookRecipe, onShowStartOptions }: 
           recipeId={selectedRecipe.id}
           onClose={() => setShowPasteModal(false)}
           initialMode={pasteMode}
+          keepTitle={!isPlaceholderTitle(selectedRecipe.title)}
           onRecipeUpdated={() => {
             qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
             qc.invalidateQueries({ queryKey: ["recipes"] });

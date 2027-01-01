@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { ensureUserOAuthColumns } from "@/db/ensure-schema";
 import { hashPassword, setAuthCookie, type TokenSubject } from "@/lib/auth";
+import { REF_COOKIE, signupRef } from "@/lib/acquisition";
 import { trackUsageEvent } from "@/lib/usage-events";
 
 export const preferredRegion = "hnd1";
@@ -110,7 +111,11 @@ async function verifyGoogleIdToken(idToken: string, clientId: string): Promise<G
 class AgeConfirmationRequiredError extends Error {}
 class UnverifiedEmailError extends Error {}
 
-async function findOrCreateGoogleUser(profile: GoogleProfile, ageConfirmed: boolean): Promise<TokenSubject> {
+async function findOrCreateGoogleUser(
+  profile: GoogleProfile,
+  ageConfirmed: boolean,
+  refCookie?: string | null
+): Promise<TokenSubject> {
   await ensureUserOAuthColumns();
   const now = new Date().toISOString();
 
@@ -191,7 +196,7 @@ async function findOrCreateGoogleUser(profile: GoogleProfile, ageConfirmed: bool
     userId: created.id,
     eventName: "user_signed_up",
     source: "google_auth",
-    properties: { provider: "google" },
+    properties: { provider: "google", ref: signupRef(refCookie) },
     path: "/api/auth/google/callback",
   });
 
@@ -216,7 +221,11 @@ export async function GET(request: NextRequest) {
     const redirectUri = baseUrl(request) + "/api/auth/google/callback";
     const idToken = await exchangeCodeForIdToken({ code, clientId, clientSecret, redirectUri });
     const profile = await verifyGoogleIdToken(idToken, clientId);
-    const authUser = await findOrCreateGoogleUser(profile, stateCookie.ageConfirmed);
+    const authUser = await findOrCreateGoogleUser(
+      profile,
+      stateCookie.ageConfirmed,
+      request.cookies.get(REF_COOKIE)?.value
+    );
     const host = request.headers.get("host") || undefined;
     await setAuthCookie(authUser, host);
 

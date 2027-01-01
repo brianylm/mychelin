@@ -56,6 +56,13 @@ interface UserUsage {
   promotedVersions30: number;
 }
 
+interface AcquisitionRow {
+  ref: string;
+  landings: number;
+  signups: number;
+  firstRecipes: number;
+}
+
 interface AnalyticsData {
   generatedAt: string;
   windowDays: number;
@@ -69,6 +76,7 @@ interface AnalyticsData {
     averageFeedbackRating: number | null;
   };
   funnel: FunnelItem[];
+  acquisition: AcquisitionRow[];
   eventsByDay: Array<{ day: string; count: number }>;
   eventCounts: CountItem[];
   capture: {
@@ -495,6 +503,37 @@ export default function AnalyticsDashboardPage() {
               ))}
             </div>
           </div>
+        </section>
+
+        <section className="rounded-lg border border-ui-border bg-ui-surface-raised p-5">
+          <h2 className="text-lg font-semibold text-ui-text">Acquisition by ref (last 30 days)</h2>
+          <p className="mt-1 text-sm text-ui-muted">Campaign labels only. Counts are aggregate.</p>
+          {(data.acquisition ?? []).length === 0 ? (
+            <p className="mt-4 text-sm text-ui-muted">No landings or signups with a ref yet.</p>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-ui-muted">
+                  <tr>
+                    <th className="py-2 pr-4 font-semibold">Ref</th>
+                    <th className="py-2 pr-4 font-semibold">Landings</th>
+                    <th className="py-2 pr-4 font-semibold">Signups</th>
+                    <th className="py-2 font-semibold">First recipe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.acquisition.map((row) => (
+                    <tr key={row.ref} className="border-t border-ui-border">
+                      <td className="py-2 pr-4 font-medium text-ui-text">{row.ref}</td>
+                      <td className="py-2 pr-4 text-ui-text">{row.landings}</td>
+                      <td className="py-2 pr-4 text-ui-text">{row.signups}</td>
+                      <td className="py-2 text-ui-text">{row.firstRecipes}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="grid gap-4 lg:grid-cols-3">
