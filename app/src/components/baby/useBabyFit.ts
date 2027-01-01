@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { BABY_FOODS_ENABLED } from "@/lib/feature-flags";
-import { classifyBabyFit, type BabyFit, type BabyFitIngredient, type BabyFitStep } from "@/lib/baby-fork";
+import type { BabyFit, BabyFitIngredient, BabyFitStep } from "@/lib/baby-fork";
+import { babyGuidance } from "@/lib/baby-guidance";
 import { buildBabyVersion, type BabyVersion } from "@/lib/baby-version";
 import { babyAgeInMonths } from "@/lib/baby-recipes";
 import { useBabyFoods } from "@/components/baby/useBabyFoods";
@@ -25,7 +26,7 @@ export function useBabyFitFor(
   return useMemo(() => {
     if (!BABY_FOODS_ENABLED || !profile?.enabled || !foods || !ingredients || !instructions) return null;
     if (ingredients.length === 0 && instructions.length === 0) return null;
-    return classifyBabyFit(ingredients, instructions, foods);
+    return babyGuidance(ingredients, instructions, foods);
   }, [profile?.enabled, foods, ingredients, instructions]);
 }
 

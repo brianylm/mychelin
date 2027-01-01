@@ -67,7 +67,7 @@ describe("GET /api/baby/fit", () => {
     const body = await response.json();
     expect(body.enabled).toBe(true);
     expect(Object.keys(body.fits).sort()).toEqual(["100", "101", "102"]);
-    expect(body.fits[100]).toMatchObject({ verdict: "fork", forkBeforeStep: 1 });
+    expect(body.fits[100]).toMatchObject({ verdict: "fork", mode: "same_pot", forkBeforeStep: null });
     expect(body.fits[101].verdict).toBe("not_suitable");
     expect(body.fits[102].verdict).toBe("fits");
   });

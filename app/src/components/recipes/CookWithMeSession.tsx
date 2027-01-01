@@ -22,6 +22,7 @@ import { matchIngredientsForStep } from "@/lib/step-ingredient-amounts";
 import { requestLeftovers } from "@/lib/leftovers-prompt";
 import { useBabyFitFor, useBabyVersionFor } from "@/components/baby/useBabyFit";
 import { splitBabyNote } from "@/components/baby/BabyVersionPanel";
+import { isBabyGuidance } from "@/lib/baby-guidance";
 import { babyFitCopy } from "@/lib/baby-fit-copy";
 
 interface CookWithMeSessionProps {
@@ -762,18 +763,37 @@ export function CookWithMeSession({
               </div>
 
               <section className="rounded-2xl bg-ui-surface-raised p-5 text-ui-text sm:p-7">
-                {fit && fitCopy && (
-                  (fit.verdict === "fork" && stepIndex === fit.forkBeforeStep) ||
-                  (fit.verdict === "adjust" && stepIndex === 0) ||
-                  (fit.verdict === "not_suitable" && stepIndex === 0)
-                ) && (
-                  <div data-testid="baby-fork-banner" className={`mb-5 space-y-1 border-l-4 pl-4 ${fit.verdict === "not_suitable" ? "border-ui-danger text-ui-danger" : "border-ui-accent text-ui-accent"}`}>
-                    <h2 className="text-xl font-bold leading-tight sm:text-2xl">
-                      {fit.verdict === "fork" ? "Take baby's portion out now" : fit.verdict === "adjust" ? "Baby's portion: cook it separately" : "Not for baby"}
-                    </h2>
-                    <p className="text-lg leading-7">{fit.verdict === "not_suitable" ? fitCopy.detail : fitCopy.leaveOut}</p>
-                  </div>
-                )}
+                {fit && fitCopy && (() => {
+                  // One banner at the step where the baby's share leaves, from
+                  // the same rules as the Baby version notes below the step.
+                  const guidance = isBabyGuidance(fit) ? fit : null;
+                  const mode = guidance?.mode ?? (fit.verdict === "adjust" ? "separate" : fit.verdict);
+                  const at = guidance?.portionStep ?? (fit.verdict === "fork" ? fit.forkBeforeStep : null);
+                  const title =
+                    mode === "not_suitable" ? "Not for baby"
+                    : mode === "fork" ? "Take baby's portion out now"
+                    : mode === "split" ? "Set aside baby's share now"
+                    : mode === "separate" ? "Baby's portion: cook it separately"
+                    : mode === "check" ? "Check the baby's portion"
+                    : mode === "same_pot" ? "Take baby's portion out now"
+                    : null;
+                  const show =
+                    title !== null && (
+                      mode === "same_pot" ? stepIndex === totalSteps - 1
+                      : mode === "not_suitable" || mode === "check" ? stepIndex === 0
+                      : stepIndex === (at ?? 0)
+                    );
+                  if (!show) return null;
+                  const body = mode === "not_suitable" || mode === "check" ? fitCopy.detail
+                    : mode === "same_pot" ? "When it is cooked, before the adults' seasoning goes in."
+                    : fitCopy.leaveOut;
+                  return (
+                    <div data-testid="baby-fork-banner" className={`mb-5 space-y-1 border-l-4 pl-4 ${mode === "not_suitable" ? "border-ui-danger text-ui-danger" : "border-ui-accent text-ui-accent"}`}>
+                      <h2 className="text-xl font-bold leading-tight sm:text-2xl">{title}</h2>
+                      {body && <p className="text-lg leading-7">{body}</p>}
+                    </div>
+                  );
+                })()}
                 {currentStepMeta.heat && <HeatChip heat={currentStepMeta.heat} />}
 
                 <p className="mt-2 text-3xl font-semibold leading-tight tracking-normal sm:text-5xl">

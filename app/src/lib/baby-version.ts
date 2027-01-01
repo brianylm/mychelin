@@ -29,6 +29,12 @@ export interface BabyVersion {
   check: boolean;
   /** One-line summary for the top of the panel. */
   headline: string;
+  /**
+   * Step (0-based, in cooking order) where the baby's share leaves the adults'
+   * cooking: taken out (fork), set aside (split) or cooked separately from
+   * (separate). Null when it leaves at the end or does not apply.
+   */
+  portionStep: number | null;
   /** Global changes that apply before cooking starts. */
   swaps: string[];
   /** Steps in cooking order, with "Baby:" / "Adults:" lines to show under each. */
@@ -116,11 +122,11 @@ export function buildBabyVersion(
 
   if (fit.verdict === "not_suitable") {
     const blockers = [...new Set(fit.blockers.map((blocker) => blocker.matched))];
-    return { ...base, mode: "not_suitable", blockers,
+    return { ...base, mode: "not_suitable", blockers, portionStep: null,
       headline: `Not for the baby: it uses ${listText(blockers)}, which is on your Never list.` };
   }
   if (fit.verdict === "fits") {
-    return { ...base, mode: "fits", blockers: [], headline: "Nothing to change: the baby can eat this as it is." };
+    return { ...base, mode: "fits", blockers: [], portionStep: null, headline: "Nothing to change: the baby can eat this as it is." };
   }
 
   const heatAt = stepTexts.map((text) => findTerms(text, HEAT_TERMS).length > 0);
@@ -160,10 +166,10 @@ export function buildBabyVersion(
   const splitIndex = prep.length > 0 ? Math.min(...prep.map((item) => item.stepIndex as number)) : null;
   const potIndex = inPot.length > 0 ? Math.min(...inPot.map((item) => item.stepIndex as number)) : null;
   const check = unresolved.length > 0;
-  const finish = (mode: BabyVersionMode, headline: string): BabyVersion => {
+  const finish = (mode: BabyVersionMode, headline: string, portionStep: number | null = null): BabyVersion => {
     if (tableOnly.length > 0) base.finalNotes.push(`Adults: add ${listText(tableOnly)} to your portion only.`);
     if (check) base.finalNotes.push(`Check: ${listText(unresolved)} ${isAre(unresolved)} not in the steps. Leave ${unresolved.length > 1 ? "them" : "it"} out of the baby's share; if that is not possible, cook something else for the baby.`);
-    return { ...base, swaps, unresolved, check, blockers: [], mode, headline };
+    return { ...base, swaps, unresolved, check, blockers: [], mode, headline, portionStep };
   };
 
   // 1. Something is mixed in before cooking starts: the baby's share leaves first.
@@ -172,8 +178,8 @@ export function buildBabyVersion(
       .filter((item) => item.stepIndex !== null && item.stepIndex >= splitIndex && !matchesAny(item.name, LIQUID_TERMS))
       .map((item) => item.name);
     steps[splitIndex].notes.push(`Baby: before this step, set aside ${shareOf(mainsForStep(stepTexts[splitIndex], mains))}. Cook it the same way in a separate pan or steamer, leaving out anything made with ${listText(without)}. Ginger, garlic and spring onion are fine.`);
-    if (splitIndex === 0) return finish("separate", "Cook the baby's share separately from the start, the same way but without the kept-out items.");
-    return finish("split", `Set aside the baby's share before step ${splitIndex + 1}, then cook it the same way without the kept-out items.`);
+    if (splitIndex === 0) return finish("separate", "Cook the baby's share separately from the start, the same way but without the kept-out items.", 0);
+    return finish("split", `Set aside the baby's share before step ${splitIndex + 1}, then cook it the same way without the kept-out items.`, splitIndex);
   }
 
   // 2. Condiments added while cooking: leave them out, add them for the adults at the fork.
@@ -185,7 +191,7 @@ export function buildBabyVersion(
     if (!mainCookedBefore) {
       const items = inPot.filter((item) => item.stepIndex === potIndex).map((item) => item.name);
       steps[potIndex].notes.push(`Baby: ${listText(items)} ${isAre(items)} added before the main ingredients are cooked. Cook ${shareOf(mains)} separately instead: steam or boil it plain until soft.`);
-      return finish("separate", `Cook the baby's share separately: ${listText(items)} ${isAre(items)} part of the base of this dish.`);
+      return finish("separate", `Cook the baby's share separately: ${listText(items)} ${isAre(items)} part of the base of this dish.`, potIndex);
     }
     forkIndex = potIndex;
   }
@@ -198,7 +204,7 @@ export function buildBabyVersion(
   if (forkIndex !== null) {
     const items = inPot.filter((item) => item.stepIndex === forkIndex).map((item) => item.name);
     steps[forkIndex].notes.push(`Baby: before this step, take the baby's portion out (before ${listText(items)}).${adultsLine}`);
-    return finish("fork", `Take the baby's portion out before step ${forkIndex + 1}.`);
+    return finish("fork", `Take the baby's portion out before step ${forkIndex + 1}.`, forkIndex);
   }
   if (check && adultsAdd.length === 0 && swaps.length === 0) {
     // Nothing we can place: do not suggest one pot when the main item may be the problem.

@@ -28,7 +28,7 @@ test("baby fit appears in recipe reading and at the fork step", async ({ page })
     instructions: [{ content: "Boil test meat A in water" }, { content: "Add salt" }],
   });
   await page.goto(`/app?recipe=${recipe.id}`);
-  await expect(page.getByTestId("baby-fit-note")).toContainText("before step 2");
+  await expect(page.getByTestId("baby-fit-note")).toContainText("leave out Salt until the baby's portion is out");
   await expect(page.getByTestId("baby-fit-note")).toContainText("Leave out of baby's portion: Salt");
   await page.getByTestId("baby-fit-note").screenshot({ path: path.join(shots, "baby-fit-note.png") });
   // The recipe's own button (it carries the chef-hat icon). A new account may
