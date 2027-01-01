@@ -144,24 +144,18 @@ async function installSignedSession(page: Page) {
   await signup(page, uniqueEmail(PREFIX), "E2eMocked123!", "Mock Cook");
 }
 
-test("shows visible book subtitles and initial counts without eager book-content requests", async ({ page }) => {
+test("shows plain dish names and initial book counts without eager book-content requests", async ({ page }) => {
   await installSignedSession(page);
   const requests = await installApiMocks(page);
   await page.goto("/app");
 
   await expect(page.getByRole("heading", { name: "Your Recipes" })).toBeVisible();
 
-  const allRecipes = page.locator("section").filter({
-    has: page.getByRole("heading", { name: "All recipes" }),
-  });
-  await expect(allRecipes.getByRole("button", { name: "Open Claypot Rice" }))
-    .toContainText("In Family favourites");
-  await expect(allRecipes.getByRole("button", { name: "Open Steamed Fish" }))
-    .toContainText("In Family favourites · Weeknight suppers");
-  await expect(allRecipes.getByRole("button", { name: "Open Draft Dumplings" }))
-    .toContainText("In Family favourites");
-  await expect(allRecipes.getByRole("button", { name: "Open Plain Congee" }))
-    .not.toContainText("In ");
+  // The collection shows plain dish names; books are listed below it.
+  const dishes = page.getByRole("list", { name: "Your dishes" });
+  await expect(dishes.getByRole("button", { name: "Open Claypot Rice" })).toHaveText("Claypot Rice");
+  await expect(dishes.getByRole("button", { name: "Open Steamed Fish" })).toHaveText("Steamed Fish");
+  await expect(dishes.getByRole("button", { name: "Open Draft Dumplings" })).toHaveText("Draft Dumplings");
 
   await expect(
     page.getByRole("button", { name: /Family favourites/ }).filter({ hasText: "3 recipes" })

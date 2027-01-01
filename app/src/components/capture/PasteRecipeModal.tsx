@@ -43,6 +43,8 @@ interface PasteRecipeModalProps {
   onClose: () => void;
   onRecipeUpdated?: () => void;
   initialMode?: "paste" | "url";
+  // The dish already has a name the user chose: never replace it.
+  keepTitle?: boolean;
 }
 
 type Step = "paste" | "processing" | "review" | "saving" | "error";
@@ -124,6 +126,7 @@ export function PasteRecipeModal({
   onClose,
   onRecipeUpdated,
   initialMode = "paste",
+  keepTitle = false,
 }: PasteRecipeModalProps) {
   const [text, setTextState] = useState(() => loadCaptureDraft(DRAFT_KEY)?.text ?? "");
   const [step, setStep] = useState<Step>("paste");
@@ -156,7 +159,7 @@ export function PasteRecipeModal({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: inferTitle(trimmed),
+          ...(keepTitle ? {} : { title: inferTitle(trimmed) }),
           description: trimmed,
           ...(sourceUrl ? { sourceUrl } : {}),
         }),
@@ -182,7 +185,7 @@ export function PasteRecipeModal({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: recipe.title || undefined,
+        title: keepTitle ? undefined : recipe.title || undefined,
         description: recipe.description || undefined,
         cuisine: recipe.cuisine || undefined,
         yield: recipe.yield || undefined,

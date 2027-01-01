@@ -711,6 +711,37 @@ export async function ensureRecipeDishTypesTable(): Promise<void> {
   recipeDishTypesEnsured = true;
 }
 
+let recipePlatesEnsured = false;
+export async function ensureRecipePlatesTable(): Promise<void> {
+  if (recipePlatesEnsured) return;
+  const client = getClient();
+  if (!client) return;
+
+  try {
+    if ((await existingObjects(client, ["recipe_plates"])).has("recipe_plates")) {
+      recipePlatesEnsured = true;
+      return;
+    }
+  } catch (e: unknown) {
+    console.warn("ensureRecipePlatesTable probe:", e instanceof Error ? e.message : String(e));
+    return;
+  }
+
+  await runDdl(client, [
+    `CREATE TABLE IF NOT EXISTS recipe_plates (
+      recipe_id integer PRIMARY KEY NOT NULL REFERENCES recipes(id) ON DELETE cascade,
+      plate text NOT NULL,
+      photo_url text,
+      offset_x real NOT NULL DEFAULT 0,
+      offset_y real NOT NULL DEFAULT 0,
+      zoom real NOT NULL DEFAULT 1,
+      updated_at text NOT NULL
+    )`,
+  ], "ensureRecipePlatesTable");
+
+  recipePlatesEnsured = true;
+}
+
 // One-time cleanup for the removed "try_soon" recipe flag (2026-08-03).
 // Stale rows are invisible (normalizeRecipeFlags drops unknown values) but
 // linger in the table; delete them once per process.

@@ -66,6 +66,7 @@ import {
   recipeFlags,
   recipeNextTries,
   recipePhotos,
+  recipePlates,
   recipes,
   recipeVersions,
   shareLinks,
@@ -294,6 +295,7 @@ async function deleteRecipes(userId: number): Promise<{ count: number; blobs: Bl
     await db.delete(recipeVersions).where(inArray(recipeVersions.recipeId, part));
     await db.delete(bookRecipes).where(inArray(bookRecipes.recipeId, part));
     await ifTableExists(() => db.delete(recipeDishTypes).where(inArray(recipeDishTypes.recipeId, part)));
+    await ifTableExists(() => db.delete(recipePlates).where(inArray(recipePlates.recipeId, part)));
     // Other cascades (household plan slots of these recipes) run here.
     await db.delete(recipes).where(inArray(recipes.id, part));
   }

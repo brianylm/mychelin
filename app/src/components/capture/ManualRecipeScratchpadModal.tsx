@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Flame, PencilLine, Sparkles, Timer } from "lucide-react";
 import { Button } from "@/components/ui";
 import { WorkflowDialog } from "@/components/ui/WorkflowDialog";
+import { DishNameCheck } from "@/components/collection/DishNameCheck";
+import { useRecipeStore } from "@/store/RecipeStore";
 import {
   formatManualIngredientPreview,
   parseManualRecipeScratchpad,
@@ -42,6 +44,9 @@ export function ManualRecipeScratchpadModal({
   initialTitle = "",
   saveLabel = "Create recipe",
 }: ManualRecipeScratchpadModalProps) {
+  const { recipes, selectedRecipeId } = useRecipeStore();
+  // An initial title means this fills in the open recipe, not a new one.
+  const currentRecipeId = initialTitle ? selectedRecipeId : null;
   const [title, setTitleState] = useState(() => {
     const draft = loadCaptureDraft(DRAFT_KEY);
     return initialTitle || draft?.title || "";
@@ -205,6 +210,7 @@ export function ManualRecipeScratchpadModal({
               autoFocus
             />
           </label>
+          <DishNameCheck title={title} dishes={recipes} excludeId={currentRecipeId} onPickName={setTitle} />
 
           <label className="grid gap-2">
             <span className="text-xs font-semibold text-ui-muted">

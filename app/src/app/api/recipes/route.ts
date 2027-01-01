@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dishTypesForRecipes } from "@/lib/dish-type-store";
+import { platesForRecipes } from "@/lib/plate-store";
 import { db } from "@/db";
 import {
   recipes,
@@ -92,8 +93,19 @@ export async function GET(request: NextRequest) {
       currentUser.id,
       orderedRecipes.map((recipe) => recipe.id)
     );
+    const listedIds = orderedRecipes.map((recipe) => recipe.id);
+    // A named dish counts as "active" even with nothing in it, so say
+    // separately whether there is a recipe to cook from.
+    const [platesByRecipe, withIngredients, withSteps] = await Promise.all([
+      platesForRecipes(listedIds),
+      db.selectDistinct({ id: ingredients.recipeId }).from(ingredients).where(inArray(ingredients.recipeId, listedIds)),
+      db.selectDistinct({ id: instructions.recipeId }).from(instructions).where(inArray(instructions.recipeId, listedIds)),
+    ]);
+    const withRecipe = new Set([...withIngredients, ...withSteps].map((row) => row.id));
     const orderedRecipesWithFlags = orderedRecipes.map((recipe) => ({
       ...recipe,
+      plate: platesByRecipe.get(recipe.id) ?? null,
+      hasRecipe: withRecipe.has(recipe.id),
       recipeFlags: flagsByRecipe.get(recipe.id) ?? [],
     }));
 

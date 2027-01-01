@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unknown event" }, { status: 400 });
     }
     const recipeId = Number.isInteger(body?.recipeId) ? Number(body.recipeId) : null;
-    const allowedOptions = new Set(["starter", "voice", "url", "paste"]);
+    const allowedOptions = new Set(["photo", "starter", "voice", "url", "paste"]);
     const option = body?.properties?.option;
     const properties =
       (eventName === "onboarding_option_picked" || eventName === "onboarding_tool_opened") &&

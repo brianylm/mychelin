@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Link2, Mic2, PencilLine, Sparkles } from "lucide-react";
+import { Camera, ChevronDown, Link2, Mic2, PencilLine, Sparkles } from "lucide-react";
 
 interface SidebarToolbarProps {
   onCreateOpen: () => void;
@@ -9,6 +9,7 @@ interface SidebarToolbarProps {
   onImportUrl?: () => void;
   onCaptureConversation?: () => void;
   onAiDraft?: () => void;
+  onPhotoDish?: () => void;
 }
 
 const actionClass =
@@ -36,6 +37,7 @@ export function SidebarToolbar({
   onImportUrl,
   onCaptureConversation,
   onAiDraft,
+  onPhotoDish,
 }: SidebarToolbarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const openWriteOrPaste = onWriteOrPaste ?? onCreateOpen;
@@ -53,7 +55,7 @@ export function SidebarToolbar({
             Create recipe
           </span>
           <span className="mt-1 block text-xs leading-4 text-ui-muted">
-            Record, import, write, or ask for a draft.
+            Start with a photo, a chat, a link or your notes.
           </span>
         </span>
         <ChevronDown
@@ -68,6 +70,17 @@ export function SidebarToolbar({
       {isOpen && (
         <div className="mt-3 grid gap-2.5">
           <GroupLabel>Capture from real life</GroupLabel>
+          <button type="button" className={actionClass} onClick={onPhotoDish} disabled={!onPhotoDish}>
+            <ActionIcon>
+              <Camera className="h-4 w-4" aria-hidden="true" />
+            </ActionIcon>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-ui-text">Photo of a dish</span>
+              <span className="mt-0.5 block text-xs leading-4 text-ui-muted">
+                Put it on a plate, name it, and add the recipe after.
+              </span>
+            </span>
+          </button>
           <button
             type="button"
             className={actionClass}
@@ -82,7 +95,7 @@ export function SidebarToolbar({
                 Live conversation
               </span>
               <span className="mt-0.5 block text-xs leading-4 text-ui-muted">
-                Record, translate the gist, and get questions to ask while family narrates.
+                Record how it is made. Mychelin writes the recipe after.
               </span>
             </span>
           </button>

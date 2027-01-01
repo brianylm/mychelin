@@ -190,14 +190,22 @@ export const RATE_LIMITS = {
   // Daily ceiling across all non-transcription AI routes, per user.
   aiDaily: { name: "ai_daily", limit: 400, windowSeconds: 24 * 60 * 60 },
 
-  // Live transcription chunks arrive every ~10 s (360/hour if continuous;
-  // a 10-minute conversation is ~60). 240/hour allows 40 minutes nonstop.
-  aiTranscribe: { name: "ai_transcribe", limit: 240, windowSeconds: 60 * 60 },
+  // Recorded chats upload one section per ~2.5 minutes, plus retries.
+  // 40/hour covers over an hour of nonstop talk.
+  aiTranscribe: { name: "ai_transcribe_section", limit: 40, windowSeconds: 60 * 60 },
 
-  // Daily transcription ceiling: about 2.5 hours of live capture.
+  // Per user, per day: about 2.5 hours of audio, at most ~US$0.70.
   aiTranscribeDaily: {
-    name: "ai_transcribe_daily",
-    limit: 900,
+    name: "ai_transcribe_section_daily",
+    limit: 60,
+    windowSeconds: 24 * 60 * 60,
+  },
+
+  // Whole app, per day: 300 sections is ~12.5 hours, at most ~US$3.40 of
+  // OpenAI credit. Past this, transcription uses free-tier Gemini.
+  openAiTranscribeDaily: {
+    name: "openai_transcribe_daily",
+    limit: 300,
     windowSeconds: 24 * 60 * 60,
   },
 

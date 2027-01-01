@@ -18,9 +18,13 @@ import type {
   RecipePhoto,
 } from "@/db/schema";
 import type { RecipeFlag } from "@/lib/recipe-flags";
+import type { DishPlate } from "@/lib/plates";
 
 export interface RecipeWithFlags extends Recipe {
   recipeFlags?: RecipeFlag[];
+  plate?: DishPlate | null;
+  // List responses only: has at least one ingredient or step.
+  hasRecipe?: boolean;
 }
 
 // Extended recipe type with relations

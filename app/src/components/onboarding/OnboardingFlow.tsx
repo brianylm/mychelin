@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Camera } from "lucide-react";
 import { Button } from "@/components/ui";
+import { DishOnPlate } from "@/components/collection/DishOnPlate";
+import { DEFAULT_FRAMING, type PlateId } from "@/lib/plates";
 import { starterRecipes } from "@/lib/starter-recipes";
 
-export type FirstCaptureMode = "starter" | "voice" | "url" | "paste";
+export type FirstCaptureMode = "photo" | "starter" | "voice" | "url" | "paste";
 export type OnboardingStart = FirstCaptureMode | null;
 
 interface OnboardingFlowProps {
@@ -13,11 +16,13 @@ interface OnboardingFlowProps {
 }
 
 const startOptions: Array<{ value: FirstCaptureMode; title: string; body: string }> = [
-  { value: "voice", title: "A dish my family makes", body: "Sit with the cook and capture it as they talk." },
+  { value: "voice", title: "A dish my family makes", body: "Record the cook telling you how, and get a recipe." },
   { value: "url", title: "A link", body: "Bring in a recipe page, blog post, or video." },
   { value: "paste", title: "Notes or a message", body: "Paste WhatsApp messages or rough lists." },
   { value: "starter", title: "Nothing yet", body: "Start from a simple local dish and make it yours." },
 ];
+
+const WELCOME_PLATES: PlateId[] = ["nyonya", "bananaleaf", "bluewave"];
 
 function trackOnboarding(
   eventName: "onboarding_viewed" | "onboarding_option_picked" | "onboarding_skipped",
@@ -202,14 +207,27 @@ export function OnboardingFlow({ userName, onComplete }: OnboardingFlowProps) {
               What do you have to start with?
             </h1>
 
-            <div className="mt-5 rounded-2xl bg-ui-surface-subtle p-4">
-              <p className="text-sm leading-6 text-ui-muted">
-                &ldquo;Soak mushrooms first, one big spoon taucheo, agak agak the water&rdquo;
-              </p>
-              <p className="mt-1 text-sm font-semibold text-ui-text">Mychelin turns it into steps you can cook.</p>
-            </div>
+            <button
+              type="button"
+              onClick={() => pick("photo")}
+              disabled={saving}
+              className="mt-5 rounded-2xl bg-ui-action px-4 pb-5 pt-6 text-left text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover disabled:opacity-60"
+            >
+              <span className="mx-auto mb-5 flex max-w-[17rem] items-center justify-center gap-3" aria-hidden="true">
+                {WELCOME_PLATES.map((plate) => (
+                  <DishOnPlate key={plate} plate={plate} framing={DEFAULT_FRAMING} />
+                ))}
+              </span>
+              <span className="flex items-center gap-2 text-base font-semibold">
+                <Camera className="h-5 w-5" aria-hidden="true" />
+                A photo of a dish
+              </span>
+              <span className="mt-1 block text-sm leading-5">
+                Put it on a plate and start your collection. Add the recipe after.
+              </span>
+            </button>
 
-            <div className="mt-5 flex flex-col gap-2">
+            <div className="mt-4 flex flex-col gap-2">
               {startOptions.map((option) => (
                 <button
                   key={option.value}

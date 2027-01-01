@@ -3069,3 +3069,10 @@ Main thread (Claude Code) orchestrated; bounded subtasks ran on the DeepSeek Fla
 - Files: `app/src/components/baby/BabyFitNote.tsx`, its test, `RecipeView.tsx`, `CookWithMeSession.tsx`, `CookingCard.tsx`, `RecipeSidebar.tsx`, `sidebar/RecipeListItem.tsx`, `app/e2e/baby-foods.spec.ts`, `FEATURES.md`.
 - Checks: focused Vitest passed (4 files, 21 tests); capped `tsc --noEmit` passed; focused ESLint passed with only existing `<img>` warnings; `git diff --check` passed. `bash scripts/verify.sh fast` could not start because its report bootstrap hit `spawnSync git EPERM` (same result when run through `capped`).
 - Follow-up: E2E coverage is authored but not run by the requested validation commands. Full fast-verifier typecheck/lint/all-tests/feature-map sequence was blocked before its first step by the git spawn restriction.
+
+## 2026-12-25: photo-first dishes, plate collection, recorded chat (branch claude/photo-first)
+
+- Library home is a collection of dishes on plates (`components/collection/`), plain names only. New `recipe_plates` table (0037, additive, lazily ensured). New dishes start photo → plate → name → recipe; a rule-based name check suggests clearer names and never blocks.
+- Live conversation rewritten: records ~2.5-minute sections, transcribes with OpenAI `gpt-transcribe` (prepaid, daily caps) then Gemini, lets the user correct the text, then extracts. Live captions, chunk, whisper and realtime routes removed. B approved paid OpenAI for this on 2026-12-25.
+- `seed-staging.mjs` now gives staging its own photo files under `uat/`, and skips voice clips and version photos. Before, deleting a photo in staging could delete the production file.
+- Risks: dialect accuracy and iOS Safari section overlap untested on real devices. Host planner is a draft packet only.

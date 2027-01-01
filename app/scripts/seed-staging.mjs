@@ -9,6 +9,12 @@
 //   STAGING_TURSO_DATABASE_URL / STAGING_TURSO_AUTH_TOKEN  staging
 //   SEED_USER_ID     the account to copy (default 1)
 //   STAGING_PASSWORD password for the staging login (printed if generated)
+//   BLOB_READ_WRITE_TOKEN copies photos to their own files under uat/. Staging
+//     shares production's Blob store, and deleting a photo deletes its file,
+//     so staging rows must never point at a production file. Without the
+//     token, recipes are copied without photos.
+//
+// Voice recordings and the baby profile are never copied.
 //
 // The copied account's email becomes owner@staging.mychelin.test. Share
 // links, push subscriptions, notification jobs, password-reset tokens,
@@ -18,6 +24,7 @@
 import { randomBytes } from "node:crypto";
 import { createClient } from "@libsql/client";
 import bcrypt from "bcryptjs";
+import { del, list, put } from "@vercel/blob";
 
 const PRODUCTION_DB = /\/\/mychelin-brianylm\./;
 const STAGING_EMAIL = "owner@staging.mychelin.test";
@@ -119,9 +126,48 @@ await copy("books", books);
 
 const recipes = await rows("select * from recipes where user_id = ?", [userId]);
 const recipeIds = ids(recipes);
+
+// ── Photos: give staging its own copy of every file ──
+const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
+const isBlobUrl = (url) => typeof url === "string" && /^https:\/\/[^/]+\.blob\.vercel-storage\.com\//.test(url);
+if (blobToken) {
+  // Files from the previous seed only: everything under uat/ is a copy.
+  for (let cursor; ; ) {
+    const page = await list({ prefix: "uat/", cursor, token: blobToken });
+    if (page.blobs.length) await del(page.blobs.map((blob) => blob.url), { token: blobToken });
+    if (!page.hasMore) break;
+    cursor = page.cursor;
+  }
+}
+const photoCopies = new Map();
+async function ownPhoto(url) {
+  if (!isBlobUrl(url)) return url ?? null;
+  if (!blobToken) return null;
+  if (!photoCopies.has(url)) {
+    const response = await fetch(url);
+    if (!response.ok) {
+      console.warn(`Photo skipped (HTTP ${response.status})`);
+      photoCopies.set(url, null);
+    } else {
+      const contentType = response.headers.get("content-type") ?? "image/jpeg";
+      const file = await put(`uat/${randomBytes(16).toString("hex")}`, await response.blob(), {
+        access: "public",
+        contentType,
+        token: blobToken,
+      });
+      photoCopies.set(url, file.url);
+    }
+  }
+  return photoCopies.get(url);
+}
+const withOwnPhoto = async (list, column) => {
+  const out = [];
+  for (const row of list) out.push({ ...row, [column]: await ownPhoto(row[column]) });
+  return out;
+};
 const recipeArgs = [...recipeIds];
 const inRecipes = `(${recipeArgs.map(() => "?").join(",") || "null"})`;
-await copy("recipes", recipes, (row) => ({
+await copy("recipes", await withOwnPhoto(recipes, "image_url"), (row) => ({
   ...row,
   book_id: keep(bookIds)(row.book_id),
   forked_from: keep(recipeIds)(row.forked_from),
@@ -129,8 +175,18 @@ await copy("recipes", recipes, (row) => ({
   shared_to_household_at: row.shared_to_household_by === userId ? row.shared_to_household_at : null,
 }));
 
-for (const table of ["ingredients", "instructions", "recipe_photos", "voice_recordings"]) {
-  await copy(table, await rows(`select * from ${table} where recipe_id in ${inRecipes}`, recipeArgs));
+const ofRecipes = (table) => rows(`select * from ${table} where recipe_id in ${inRecipes}`, recipeArgs);
+await copy("ingredients", await ofRecipes("ingredients"));
+await copy("instructions", await withOwnPhoto(await ofRecipes("instructions"), "image_url"));
+await copy(
+  "recipe_photos",
+  (await withOwnPhoto(await ofRecipes("recipe_photos"), "blob_url")).filter((row) => row.blob_url)
+);
+if (ddl.some((object) => object.name === "recipe_dish_types")) {
+  await copy("recipe_dish_types", await ofRecipes("recipe_dish_types"));
+}
+if (ddl.some((object) => object.name === "recipe_plates")) {
+  await copy("recipe_plates", await withOwnPhoto(await ofRecipes("recipe_plates"), "photo_url"));
 }
 const versions = await rows(
   `select * from recipe_versions where recipe_id in ${inRecipes}`,
@@ -138,6 +194,7 @@ const versions = await rows(
 );
 await copy("recipe_versions", versions, (row) => ({
   ...row,
+  photos: null, // version photos still point at production files
   changed_by: row.changed_by === userId ? userId : null,
 }));
 const inVersions = keep(ids(versions));

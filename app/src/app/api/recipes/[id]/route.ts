@@ -15,6 +15,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { ensureHouseholdSlice3Columns } from "@/db/ensure-schema";
 import { canUserAccessRecipe, canUserEditRecipe, canUserReadRecipe } from "@/lib/recipe-access";
 import { getRecipeFlagsForRecipe, replaceRecipeFlagsForUser } from "@/lib/recipe-flags-db";
+import { platesForRecipes } from "@/lib/plate-store";
 import { collectRecipeBlobUrls, deleteRecipeBlobs } from "@/lib/blob-cleanup";
 
 export const preferredRegion = "hnd1";
@@ -50,6 +51,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       voiceRecordingRows,
       photoRows,
       recipeFlags,
+      plates,
     ] = await Promise.all([
       // Read access includes household-shared recipes (Slice 3); mutation
       // routes still gate on canUserAccessRecipe / canUserEditRecipe.
@@ -78,6 +80,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
         .where(eq(recipePhotos.recipeId, recipeId))
         .orderBy(asc(recipePhotos.sortOrder)),
       getRecipeFlagsForRecipe(currentUser.id, recipeId),
+      platesForRecipes([recipeId]),
     ]);
 
     if (!canAccess) {
@@ -101,6 +104,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
       voiceRecordings: voiceRecordingRows,
       photos: photoRows,
       recipeFlags,
+      plate: plates.get(recipeId) ?? null,
     });
   } catch (error) {
     console.error("GET /api/recipes/[id] error:", error);

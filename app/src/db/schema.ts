@@ -244,6 +244,24 @@ export const recipeDishTypes = sqliteTable("recipe_dish_types", {
     .$defaultFn(() => new Date().toISOString()),
 });
 
+// ─── Recipe plates ─────────────────────────────────────────
+// How a dish looks in the collection: the plate design, and how its cover
+// photo is framed on it. Framing belongs to photo_url; when the cover
+// changes, the framing is ignored and the photo is centred again.
+export const recipePlates = sqliteTable("recipe_plates", {
+  recipeId: integer("recipe_id")
+    .primaryKey()
+    .references(() => recipes.id, { onDelete: "cascade" }),
+  plate: text("plate").notNull(),
+  photoUrl: text("photo_url"),
+  offsetX: real("offset_x").notNull().default(0),
+  offsetY: real("offset_y").notNull().default(0),
+  zoom: real("zoom").notNull().default(1),
+  updatedAt: text("updated_at")
+    .notNull()
+    .$defaultFn(() => new Date().toISOString()),
+});
+
 // ─── Voice Recordings ──────────────────────────────────────
 export const voiceRecordings = sqliteTable("voice_recordings", {
   id: integer("id").primaryKey({ autoIncrement: true }),
