@@ -1,6 +1,7 @@
+import { applyToRecipe, snapshotFromVersion } from "@/lib/recipe-history";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { recipeVersions, recipes } from "@/db/schema";
+import { recipeVersions } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
 import { canUserAccessRecipe, canUserEditRecipe } from "@/lib/recipe-access";
@@ -30,7 +31,7 @@ export async function POST(_request: NextRequest, context: RouteContext) {
 
     if (!(await canUserEditRecipe(currentUser.id, recipeId))) {
       return NextResponse.json(
-        { error: "You do not have permission to set the definitive version" },
+        { error: "You do not have permission to restore this recipe" },
         { status: 403 }
       );
     }
@@ -47,23 +48,29 @@ export async function POST(_request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Set this version as the definitive version
-    await db
-      .update(recipes)
-      .set({
-        activeVersionId: verId,
-        updatedAt: new Date().toISOString() as string,
-      })
-      .where(eq(recipes.id, recipeId));
+    // Restore: this History entry's recipe becomes the current recipe. The
+    // recipe it replaces stays in History.
+    const when = new Date(version.createdAt).toLocaleDateString("en-SG", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Singapore",
+    });
+    const { entry, changed } = await applyToRecipe(recipeId, currentUser.id, snapshotFromVersion(version), {
+      captureMethod: "restore",
+      changeNote: "Restored the recipe from " + when,
+      sourceVersionId: version.id,
+    });
 
     return NextResponse.json({
-      message: "Set definitive version to " + (version.versionLabel ?? version.versionNumber),
-      activeVersionId: verId,
+      message: changed ? "Restored the recipe from " + when : "This is already the current recipe",
+      activeVersionId: entry.id,
+      changed,
     });
   } catch (error) {
     console.error("POST rollback error:", error);
     return NextResponse.json(
-      { error: "Failed to set definitive version" },
+      { error: "Failed to restore this recipe" },
       { status: 500 }
     );
   }

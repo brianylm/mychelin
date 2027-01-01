@@ -3076,3 +3076,11 @@ Main thread (Claude Code) orchestrated; bounded subtasks ran on the DeepSeek Fla
 - Live conversation rewritten: records ~2.5-minute sections, transcribes with OpenAI `gpt-transcribe` (prepaid, daily caps) then Gemini, lets the user correct the text, then extracts. Live captions, chunk, whisper and realtime routes removed. B approved paid OpenAI for this on 2026-12-25.
 - `seed-staging.mjs` now gives staging its own photo files under `uat/`, and skips voice clips and version photos. Before, deleting a photo in staging could delete the production file.
 - Risks: dialect accuracy and iOS Safari section overlap untested on real devices. Host planner is a draft packet only.
+
+## 2027-01-02: recipe history clean-up (branch claude/recipe-history)
+
+- Root cause of the promote/definitive confusion: recipe_versions was a parallel copy; promote and "Set as definitive" only moved recipes.active_version_id, so the recipe on screen never changed.
+- New `app/src/lib/recipe-history.ts` (applyToRecipe, recordCurrentRecipe). Keep this change (next-try/promote), Make this the recipe (attempts/promote), Restore (versions/<id>/rollback) and versions POST setActive now rewrite the ingredient/step rows and keep the replaced recipe in History. New POST history/snapshot on leaving edit mode.
+- UI wording: History, Try next time, Keep this change / Drop it, Cooking log, I cooked this (two steps), Suggest tweaks (saves to Try next time), Make my own copy, "Copied from <title>". Packet: docs/work-packets/recipe-history-cleanup.md.
+- Tests: lib/recipe-history.test.ts, api/recipes/[id]/history/history-routes.test.ts, e2e/recipe-history.spec.ts (phone).
+- Risks: no schema change; old non-definitive versions show in History; autosaves do not create History entries.

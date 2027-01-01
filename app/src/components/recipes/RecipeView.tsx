@@ -288,43 +288,32 @@ function instructionText(step: VersionInstruction): string {
 function NextTryPanel({
   nextTry,
   busy,
-  onPromote,
-  onSetDefinitive,
+  onKeep,
   onDismiss,
 }: {
   nextTry: RecipeNextTry;
   busy: string | null;
-  onPromote: () => void;
-  onSetDefinitive: () => void;
+  onKeep: () => void;
   onDismiss: () => void;
 }) {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-ui-text">
-            Try this before changing the definitive recipe
-          </h2>
+          <h2 className="text-lg font-semibold text-ui-text">Try next time</h2>
           <p className="mt-1 text-sm leading-6 text-ui-muted">
-            This is not shared. Promote it to a version only after you want to preserve it.
+            Cook it this way next time. If it works, keep the change and it becomes the recipe.
+            The current recipe stays in History.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={onPromote}
+            onClick={onKeep}
             disabled={busy !== null}
             className="min-h-11 rounded-xl bg-ui-action px-3 py-2 text-xs font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-60"
           >
-            {busy === "promote" ? "Promoting..." : "Promote to version"}
-          </button>
-          <button
-            type="button"
-            onClick={onSetDefinitive}
-            disabled={busy !== null}
-            className="min-h-11 rounded-xl border border-ui-border bg-ui-surface-raised px-3 py-2 text-xs font-semibold text-ui-accent transition hover:bg-ui-accent-muted disabled:opacity-60"
-          >
-            {busy === "definitive" ? "Setting..." : "Promote + set definitive"}
+            {busy === "keep" ? "Updating recipe..." : "Keep this change"}
           </button>
           <button
             type="button"
@@ -332,7 +321,7 @@ function NextTryPanel({
             disabled={busy !== null}
             className="min-h-11 rounded-xl bg-ui-surface-raised px-3 py-2 text-xs font-semibold text-ui-muted transition hover:bg-ui-surface-raised disabled:opacity-60"
           >
-            {busy === "dismiss" ? "Discarding..." : "Discard"}
+            {busy === "dismiss" ? "Dropping..." : "Drop it"}
           </button>
         </div>
       </div>
@@ -487,6 +476,16 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
     if (window.localStorage.getItem(key) === "1") return;
     window.localStorage.setItem(key, "1");
     afterLeftovers(() => window.setTimeout(() => setShowVersionFeedback(true), 500));
+  }, []);
+
+  // Leaving edit mode saves the recipe to History (only if it changed).
+  const recordHistory = useCallback(async (recipeId: number) => {
+    try {
+      const res = await fetch(`/api/recipes/${recipeId}/history/snapshot`, { method: "POST" });
+      if (res.ok && (await res.json()).created) setVersionTimelineKey((key) => key + 1);
+    } catch {
+      // History catches up before the next Keep or Restore.
+    }
   }, []);
 
   // Cache recipes after a book is opened.
@@ -919,8 +918,9 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
     qc.invalidateQueries({ queryKey: ["recipes"] });
     setRecipeEditMode(false);
     setShowScratchpadModal(false);
+    void recordHistory(selectedRecipe.id);
     addToast("Recipe structured from notes", "success");
-  }, [addToast, qc, selectedRecipe]);
+  }, [addToast, qc, recordHistory, selectedRecipe]);
 
 
   const handleVoiceSave = useCallback(
@@ -1160,6 +1160,7 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
   const handleSaveAndLock = async () => {
     await flushEditableFields({ blurActive: true, notify: true });
     setRecipeEditMode(false);
+    if (selectedRecipe) void recordHistory(selectedRecipe.id);
   };
 
 
@@ -1173,27 +1174,27 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
     />
   ) : null;
 
-  const promoteNextTry = useCallback(async (setDefinitive: boolean) => {
+  const keepNextTry = useCallback(async () => {
     if (!selectedRecipe || !nextTry) return;
-    setNextTryBusy(setDefinitive ? "definitive" : "promote");
+    setNextTryBusy("keep");
     try {
       const response = await fetch("/api/recipes/" + selectedRecipe.id + "/next-try/promote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ setActive: setDefinitive }),
+        body: JSON.stringify({}),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to promote next try");
+        throw new Error(body.error || "Could not update the recipe");
       }
       setNextTry(null);
       setVersionTimelineKey((key) => key + 1);
       qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
       qc.invalidateQueries({ queryKey: ["recipes"] });
-      addToast(setDefinitive ? "Next try promoted and set as definitive" : "Next try promoted to version", "success");
+      addToast("Recipe updated. The old one is in History.", "success");
       promptVersionFeedback();
     } catch (err) {
-      addToast(err instanceof Error ? err.message : "Failed to promote next try", "error");
+      addToast(err instanceof Error ? err.message : "Could not update the recipe", "error");
     } finally {
       setNextTryBusy(null);
     }
@@ -1804,8 +1805,7 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
           <NextTryPanel
             nextTry={nextTry}
             busy={nextTryBusy}
-            onPromote={() => promoteNextTry(false)}
-            onSetDefinitive={() => promoteNextTry(true)}
+            onKeep={() => void keepNextTry()}
             onDismiss={dismissNextTry}
           />
         )}
@@ -1986,13 +1986,13 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
           </>
         )}
 
-        {/* Attempts & versions — the improvement loop sits directly after
+        {/* Cooking log & history — the improvement loop sits directly after
             the core recipe so the next cook is one glance away. */}
         <div className="space-y-3">
           <div className="space-y-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div className="min-w-0">
               <h2 className="text-base font-semibold text-ui-text">
-                Attempts & versions
+                Cooking log & history
               </h2>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:shrink-0 sm:items-center sm:justify-end">
@@ -2008,7 +2008,7 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
                 className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-ui-border-strong bg-ui-surface-raised px-3 text-xs font-semibold text-ui-accent transition-colors hover:bg-ui-accent-muted"
               >
                 <PencilLine className="h-3.5 w-3.5" />
-                Log cook
+                I cooked this
               </button>
             </div>
           </div>
@@ -2018,13 +2018,33 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
             refreshKey={versionTimelineKey}
             onNextTrySaved={() => {
               void loadNextTry();
-              addToast("Next try saved", "success");
+              addToast("Saved to Try next time", "success");
             }}
-            onPromoted={() => {
+            onSuggestTweaks={(attempt) =>
+              setRefinementVersion({
+                id: selectedRecipe.activeVersionId ?? 0,
+                versionNumber: 0,
+                versionLabel: null,
+                captureMethod: "cook_along",
+                closenessRating: null,
+                closenessNotes: [attempt.notes, attempt.nextTime].filter(Boolean).join(". "),
+                changeNote: null,
+                notes: null,
+                createdAt: attempt.cookedAt,
+                ingredients: selectedRecipe.ingredients as unknown as RecipeVersion["ingredients"],
+                instructions: selectedRecipe.instructions as unknown as RecipeVersion["instructions"],
+                sourceVersionId: null,
+              })
+            }
+            onPromoted={(changed) => {
               setVersionTimelineKey((k) => k + 1);
               qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
               qc.invalidateQueries({ queryKey: ["recipes"] });
-              addToast("Attempt promoted to version", "success");
+              if (!changed) {
+                addToast("That is already the recipe", "info");
+                return;
+              }
+              addToast("Recipe updated to what you cooked. The old one is in History.", "success");
               promptVersionFeedback();
             }}
           />
@@ -2032,6 +2052,12 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
           <VersionTimeline
             key={versionTimelineKey}
             recipeId={selectedRecipe.id}
+            onRestored={() => {
+              qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
+              qc.invalidateQueries({ queryKey: ["recipes"] });
+              void loadNextTry();
+              addToast("Recipe restored. The one it replaced is in History.", "success");
+            }}
             onCompare={(baseId, compareId) =>
               setCompareVersions({ base: baseId, compare: compareId })
             }
@@ -2200,7 +2226,8 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
           onComplete={() => {
             setVersionTimelineKey((k) => k + 1);
             qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
-            addToast("Cooking attempt saved", "success");
+            qc.invalidateQueries({ queryKey: ["recipes"] });
+            addToast("Saved to your Cooking log", "success");
           }}
         />
       )}
@@ -2210,12 +2237,11 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
           recipeId={selectedRecipe.id}
           recipeTitle={selectedRecipe.title}
           onClose={() => setShowCookAlong(false)}
-          onComplete={(mode) => {
+          onComplete={() => {
             setVersionTimelineKey((k) => k + 1);
             qc.invalidateQueries({ queryKey: ["recipe", selectedRecipe.id] });
             qc.invalidateQueries({ queryKey: ["recipes"] });
-            addToast(mode === "attempt_only" ? "Attempt saved" : "Attempt and version saved", "success");
-            if (mode === "attempt_and_version") promptVersionFeedback();
+            addToast("Saved to your Cooking log", "success");
           }}
         />
       )}
@@ -2235,7 +2261,10 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
           recipeTitle={selectedRecipe.title}
           version={refinementVersion}
           onClose={() => setRefinementVersion(null)}
-          onComplete={() => setVersionTimelineKey((k) => k + 1)}
+          onComplete={() => {
+            setVersionTimelineKey((k) => k + 1);
+            addToast("Saved to Try next time", "success");
+          }}
         />
       )}
 

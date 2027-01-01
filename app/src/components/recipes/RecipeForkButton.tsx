@@ -36,7 +36,7 @@ export function RecipeForkButton({ recipeId, recipeTitle, onForked, variant = "d
   const [forking, setForking] = useState(false);
 
   const handleFork = async () => {
-    if (!confirm(`Fork "${recipeTitle}"? A copy will be added to your recipes.`)) return;
+    if (!confirm(`Make your own copy of "${recipeTitle}"? Changes you make to your copy will not affect the original.`)) return;
     setForking(true);
     try {
       const res = await fetch(`/api/recipes/${recipeId}/fork`, { method: "POST" });
@@ -45,15 +45,15 @@ export function RecipeForkButton({ recipeId, recipeTitle, onForked, variant = "d
         throw new Error(
           isRecord(err) && typeof err.error === "string"
             ? err.error
-            : "Failed to fork recipe"
+            : "Could not make a copy"
         );
       }
       const forked: unknown = await res.json();
-      if (!isForkedRecipe(forked)) throw new Error("Failed to fork recipe");
-      addToast(`"${forked.title}" forked successfully!`, "success");
+      if (!isForkedRecipe(forked)) throw new Error("Could not make a copy");
+      addToast(`Your copy of "${forked.title}" is in your recipes`, "success");
       onForked?.(forked.id);
     } catch (error) {
-      addToast(errorMessage(error, "Failed to fork recipe"), "error");
+      addToast(errorMessage(error, "Could not make a copy"), "error");
     } finally {
       setForking(false);
     }
@@ -65,7 +65,8 @@ export function RecipeForkButton({ recipeId, recipeTitle, onForked, variant = "d
         onClick={handleFork}
         disabled={forking}
         className="opacity-0 group-hover:opacity-100 flex items-center justify-center rounded-md p-1 text-ui-muted transition hover:bg-ui-accent-muted hover:text-ui-accent disabled:opacity-50"
-        title="Fork this recipe to your collection"
+        title="Make my own copy"
+        aria-label="Make my own copy"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="18" r="3"/>
@@ -83,7 +84,7 @@ export function RecipeForkButton({ recipeId, recipeTitle, onForked, variant = "d
       onClick={handleFork}
       disabled={forking}
       className="flex w-full items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm font-medium text-ui-text transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted disabled:opacity-50"
-      title="Fork this recipe to your own collection"
+      title="Make my own copy"
     >
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="18" r="3"/>
@@ -92,7 +93,7 @@ export function RecipeForkButton({ recipeId, recipeTitle, onForked, variant = "d
         <path d="M18 9v2a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9"/>
         <line x1="12" y1="12" x2="12" y2="15"/>
       </svg>
-      {forking ? "Forking…" : "Fork Recipe"}
+      {forking ? "Copying…" : "Make my own copy"}
     </button>
   );
 }

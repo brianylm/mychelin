@@ -131,6 +131,8 @@ export function CookWithMeSession({
   const [confirmingExit, setConfirmingExit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nextTryBannerDismissed, setNextTryBannerDismissed] = useState(false);
+  // "Did the change work?" at the end of a cook that had a Try next time.
+  const [keepTriedChange, setKeepTriedChange] = useState(false);
   // Household cook-time deduction (Slice 2): when the attempt response
   // carries a deduction proposal (own recipe + meal on the household
   // plan), the session shows a one-click confirm sheet with editable
@@ -401,10 +403,24 @@ export function CookWithMeSession({
 
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to save cooking attempt");
+        throw new Error(body.error || "Could not save this cook");
       }
 
       const savedAttempt = await response.json().catch(() => null);
+
+      // Keep the tried change before saving a new one: saving a new Try next
+      // time replaces the active one.
+      if (nextTry && keepTriedChange) {
+        const keepResponse = await fetch(`/api/recipes/${recipe.id}/next-try/promote`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        if (!keepResponse.ok) {
+          const body = await keepResponse.json().catch(() => ({}));
+          throw new Error(body.error || "Cook saved, but the recipe could not be updated");
+        }
+      }
 
       if (saveNextTry) {
         const nextTryResponse = await fetch(`/api/recipes/${recipe.id}/next-try`, {
@@ -419,7 +435,7 @@ export function CookWithMeSession({
         });
         if (!nextTryResponse.ok) {
           const body = await nextTryResponse.json().catch(() => ({}));
-          throw new Error(body.error || "Attempt saved, but next try could not be saved");
+          throw new Error(body.error || "Cook saved, but Try next time could not be saved");
         }
       }
 
@@ -454,7 +470,7 @@ export function CookWithMeSession({
     } finally {
       setSaving(false);
     }
-  }, [actualIngredients, actualInstructions, changeNotes, ephemeral, mealPlanId, nextTimeNotes, nextTryIngredients, nextTryInstructions, onClose, onComplete, recipe, saveNextTry, sessionSummary]);
+  }, [actualIngredients, actualInstructions, changeNotes, ephemeral, keepTriedChange, mealPlanId, nextTimeNotes, nextTry, nextTryIngredients, nextTryInstructions, onClose, onComplete, recipe, saveNextTry, sessionSummary]);
 
   const finishDeduction = useCallback(
     async (confirm: boolean) => {
@@ -531,7 +547,7 @@ export function CookWithMeSession({
             <div className="mx-auto flex max-w-2xl items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-ui-highlight">
-                  From your next try
+                  Try next time
                 </p>
                 {nextTry.notes && (
                   <p className="mt-1 text-sm leading-5 text-ui-night-text">{nextTry.notes}</p>
@@ -546,7 +562,7 @@ export function CookWithMeSession({
                 type="button"
                 onClick={() => setNextTryBannerDismissed(true)}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ui-night-muted transition hover:bg-ui-night-raised hover:text-ui-action-text"
-                aria-label="Dismiss next try notes"
+                aria-label="Hide Try next time"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -577,9 +593,27 @@ export function CookWithMeSession({
                 </h3>
                 <p className="mt-3 text-sm leading-6 text-ui-night-muted">
                   {ephemeral
-                    ? "This is a practice cook of a shared recipe — nothing is saved. Import it to keep your own attempts."
-                    : "Rate how the dish tasted later from Activity after eating."}
+                    ? "This is a practice cook of a shared recipe — nothing is saved. Make your own copy to keep a cooking log."
+                    : "Rate how the dish tasted later from the Cooking log after eating."}
                 </p>
+
+                {!ephemeral && nextTry && (
+                  <label className="mt-6 flex items-start gap-3 rounded-2xl border border-ui-night-line bg-ui-night-raised p-4">
+                    <input
+                      type="checkbox"
+                      checked={keepTriedChange}
+                      onChange={(event) => setKeepTriedChange(event.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-ui-night-line bg-ui-night-raised accent-ui-highlight"
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold text-ui-action-text">The change worked. Keep it in the recipe.</span>
+                      <span className="block text-xs leading-5 text-ui-night-muted">
+                        {nextTry.notes ? `"${nextTry.notes}" becomes part of the recipe. ` : "Your Try next time becomes the recipe. "}
+                        The current recipe stays in History.
+                      </span>
+                    </span>
+                  </label>
+                )}
 
                 {!ephemeral && (
                   <label className="mt-6 block text-sm font-medium text-ui-night-text">
@@ -609,8 +643,8 @@ export function CookWithMeSession({
                       className="mt-1 h-4 w-4 rounded border-ui-night-line bg-ui-night-raised accent-ui-highlight"
                     />
                     <span>
-                      <span className="block text-sm font-semibold text-ui-action-text">Save as private next try</span>
-                      <span className="block text-xs leading-5 text-ui-night-muted">Keeps this as the version to test next time without changing the definitive recipe.</span>
+                      <span className="block text-sm font-semibold text-ui-action-text">Try this next time</span>
+                      <span className="block text-xs leading-5 text-ui-night-muted">Saves these changes to try on your next cook. The recipe stays as it is until you keep them.</span>
                     </span>
                   </label>
 
@@ -622,7 +656,7 @@ export function CookWithMeSession({
                     }}
                     className="mt-3 rounded-xl border border-ui-highlight px-3 py-2 text-xs font-semibold text-ui-highlight transition hover:bg-ui-night-raised"
                   >
-                    {showNextTryEditor ? "Hide next try draft" : "Edit next try draft"}
+                    {showNextTryEditor ? "Hide the changes" : "Edit the changes"}
                   </button>
 
                   {showNextTryEditor && (

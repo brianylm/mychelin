@@ -35,8 +35,6 @@ interface Version {
   notes: string | null;
 }
 
-const labelOf = (v: { versionLabel?: string | null; versionNumber: number }) =>
-  v.versionLabel ?? String(v.versionNumber);
 
 interface Suggestion {
   ingredient: string;
@@ -69,8 +67,7 @@ export function RefinementPanel({ recipeId, recipeTitle, version, onClose, onCom
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text: `Based on this cook-along session for "${recipeTitle}":
-Closeness rating: ${version.closenessRating}/5
-What was different: ${version.closenessNotes || "No specific notes"}
+${version.closenessRating ? `How close to home: ${version.closenessRating}/5\n` : ""}What was different: ${version.closenessNotes || "No specific notes"}
 Current ingredients:
 ${version.ingredients.map((i) => `- ${i.name}: ${i.quantity ?? ""} ${i.unit ?? ""} ${i.notes ? `(${i.notes})` : ""}`).join("\n")}
 Please suggest specific ingredient adjustments to make this recipe closer to the original.
@@ -136,17 +133,23 @@ Return ONLY the JSON array, no other text.`,
           selectedSuggestions.has(i) && s.ingredient.toLowerCase() === ing.name.toLowerCase());
         if (suggestion) {
           const match = suggestion.suggestedAmount.match(/^([\d.]+)\s*(.*)$/);
-          if (match) return { ...ing, quantity: parseFloat(match[1]), unit: match[2] || ing.unit, notes: `${ing.notes ? ing.notes + " | " : ""}Refined: ${suggestion.reason}` };
+          if (match) return { ...ing, quantity: parseFloat(match[1]), unit: match[2] || ing.unit };
         }
         return ing;
       });
-      const res = await fetch(`/api/recipes/${recipeId}/versions`, {
+      // Picked tweaks go to Try next time. The recipe changes only when the
+      // cook keeps them after trying.
+      const picked = suggestions
+        .filter((_, i) => selectedSuggestions.has(i))
+        .map((s) => `${s.ingredient} ${s.suggestedAmount}`);
+      const res = await fetch(`/api/recipes/${recipeId}/next-try`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          baseVersionId: version.id, captureMethod: "refinement", ingredients: refinedIngredients,
-          instructions: version.instructions, notes: version.notes,
-          changeNote: `AI refinement based on v${labelOf(version)} cook-along feedback`, setActive: false,
+          sourceVersionId: version.id || null,
+          ingredients: refinedIngredients,
+          instructions: version.instructions,
+          notes: "Suggested tweaks: " + picked.join(", "),
         }),
       });
       if (res.ok) { onComplete?.(); onClose(); }
@@ -159,7 +162,7 @@ Return ONLY the JSON array, no other text.`,
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-ui-border bg-ui-surface-raised px-4 py-3 rounded-t-2xl">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-ui-text">AI Refinement</h3>
+            <h3 className="text-sm font-semibold text-ui-text">Suggest tweaks</h3>
           </div>
           <button onClick={onClose} className="rounded-lg p-1 text-ui-muted hover:bg-ui-surface-subtle">
             <X className="h-4 w-4" />
@@ -170,7 +173,7 @@ Return ONLY the JSON array, no other text.`,
         <div className="px-4 py-3">
           <div>
             <div className="flex items-center gap-2 text-xs text-ui-accent">
-              <span>Based on v{labelOf(version)} cook-along</span>
+              <span>Based on your notes from this cook</span>
               {version.closenessRating && (
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((s) =>
@@ -197,11 +200,11 @@ Return ONLY the JSON array, no other text.`,
           ) : suggestions.length === 0 ? (
             <div className="py-8 text-center">
               <p className="text-sm text-ui-muted">No specific suggestions could be generated.</p>
-              <p className="mt-1 text-xs text-ui-muted">Try adding more detailed notes about what was different.</p>
+              <p className="mt-1 text-xs text-ui-muted">Add more detail about how it went, then try again.</p>
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="mb-3 text-xs text-ui-muted">Select which suggestions to apply:</p>
+              <p className="mb-3 text-xs text-ui-muted">Pick the tweaks to try next time:</p>
               {suggestions.map((suggestion, i) => (
                 <button key={i} onClick={() => toggleSuggestion(i)}
                   className={`flex w-full items-start gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
@@ -237,7 +240,7 @@ Return ONLY the JSON array, no other text.`,
             <button onClick={handleApply} disabled={saving || selectedSuggestions.size === 0}
               className="flex items-center gap-1 rounded-xl bg-ui-accent px-4 py-3 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-50 min-h-11">
               {saving ? <div className="h-3 w-3 animate-spin rounded-full border-2 border-ui-action-text border-t-transparent" /> : <span>✨</span>}
-              Apply {selectedSuggestions.size} Suggestion{selectedSuggestions.size !== 1 ? "s" : ""}
+              Try {selectedSuggestions.size === 1 ? "this tweak" : `${selectedSuggestions.size} tweaks`} next time
             </button>
           </div>
         )}

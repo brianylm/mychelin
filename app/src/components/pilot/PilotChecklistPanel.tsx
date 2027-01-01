@@ -25,8 +25,8 @@ const ITEM_DETAILS: Record<string, string> = {
   capture: "Create one usable recipe from a prompt, paste, URL, conversation, or manual entry.",
   plan: "Put that recipe on the meal plan so cooking becomes a concrete commitment.",
   shopping: "Generate a shopping list from planned meals or a recipe.",
-  cook: "Finish cook-with-me and save the result as an attempt, not a new version.",
-  version: "Promote useful attempt notes into a version, then set it definitive only if it is the best one.",
+  cook: "Finish Cook with me and note how it went in the Cooking log.",
+  version: "Save a change to Try next time, cook it, then keep it if it worked.",
 };
 
 function formatDate(value: string | null): string | null {

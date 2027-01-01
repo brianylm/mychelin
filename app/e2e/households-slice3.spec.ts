@@ -194,6 +194,6 @@ test.describe("households slice 3", () => {
     // same-named recipes can be told apart.
     await expect(pageB.getByText("rice", { exact: true })).toBeVisible();
     // A non-owner shared recipe offers the member actions.
-    await expect(pageB.getByRole("button", { name: "Import" }).first()).toBeVisible();
+    await expect(pageB.getByRole("button", { name: "Make my own copy" }).first()).toBeVisible();
   });
 });

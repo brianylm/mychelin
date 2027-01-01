@@ -126,13 +126,13 @@ export function HouseholdSharedRecipes({
         method: "POST",
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Failed to import recipe");
-      addToast(`Imported "${data.title ?? "recipe"}" to your library`, "success");
+      if (!res.ok) throw new Error(data.error || "Could not make a copy");
+      addToast(`Your copy of "${data.title ?? "this recipe"}" is in your recipes`, "success");
       setViewingRecipeId(null);
       await loadRecipes();
       await qc.invalidateQueries({ queryKey: ["recipes"] });
     } catch (err) {
-      addToast(err instanceof Error ? err.message : "Failed to import recipe", "error");
+      addToast(err instanceof Error ? err.message : "Could not make a copy", "error");
     } finally {
       setImportingId(null);
     }
@@ -215,6 +215,8 @@ export function HouseholdSharedRecipes({
                       type="button"
                       onClick={() => handleImportRecipe(recipe.id)}
                       disabled={importingId != null}
+                      aria-label="Make my own copy"
+                      title="Make my own copy"
                       className="flex items-center gap-1 rounded-lg border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
                     >
                       {importingId === recipe.id ? (
@@ -222,7 +224,7 @@ export function HouseholdSharedRecipes({
                       ) : (
                         <Download className="h-3 w-3" />
                       )}
-                      Import
+                      Copy
                     </button>
                   </div>
                 )}
@@ -335,7 +337,7 @@ export function HouseholdSharedRecipes({
                     ) : (
                       <Download className="h-4 w-4" />
                     )}
-                    Import to my recipes
+                    Make my own copy
                   </button>
                 </div>
               </>

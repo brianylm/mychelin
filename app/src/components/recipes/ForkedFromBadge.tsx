@@ -36,7 +36,7 @@ export function ForkedFromBadge({ forkedFrom, onNavigate }: ForkedFromBadgeProps
 
   if (!originalId) return null;
 
-  const displayTitle = embeddedTitle || fetchedTitle || `Recipe #${originalId}`;
+  const displayTitle = embeddedTitle || fetchedTitle || "another cook's recipe";
 
   return (
     <div className="flex items-center gap-1.5 rounded-lg border border-ui-border bg-ui-accent-muted px-3 py-2 text-sm text-ui-accent">
@@ -47,7 +47,7 @@ export function ForkedFromBadge({ forkedFrom, onNavigate }: ForkedFromBadgeProps
         <path d="M18 9v2a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9"/>
         <line x1="12" y1="12" x2="12" y2="15"/>
       </svg>
-      <span>Saved from{" "}</span>
+      <span>Copied from{" "}</span>
       {onNavigate ? (
         <button
           onClick={() => onNavigate(originalId)}

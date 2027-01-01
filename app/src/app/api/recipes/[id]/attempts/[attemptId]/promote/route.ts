@@ -1,7 +1,8 @@
+import { applyToRecipe, normalizeIngredients, normalizeInstructions } from "@/lib/recipe-history";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { recipeAttempts, recipeVersions, recipes } from "@/db/schema";
-import { and, desc, eq, max } from "drizzle-orm";
+import { recipeAttempts, recipeVersions } from "@/db/schema";
+import { and, desc, eq } from "drizzle-orm";
 import {
   ensureRecipeAttemptsTable,
   ensureVersionLabelColumn,
@@ -78,7 +79,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const setActive = body.setActive === true;
 
     const ingredientsSnapshot = parseJsonArray(attempt.ingredientsSnapshot);
     const instructionsSnapshot = parseJsonArray(attempt.instructionsSnapshot);
@@ -102,51 +102,40 @@ export async function POST(request: NextRequest, context: RouteContext) {
       }
     }
 
-    const maxResult = await db
-      .select({ maxVer: max(recipeVersions.versionNumber) })
-      .from(recipeVersions)
-      .where(eq(recipeVersions.recipeId, recipeId));
-
-    const nextVersion = (maxResult[0]?.maxVer ?? 0) + 1;
     const cookedDate = attempt.cookedAt
       ? new Date(attempt.cookedAt).toLocaleDateString("en-SG", {
           day: "numeric",
           month: "short",
           year: "numeric",
+          timeZone: "Asia/Singapore",
         })
-      : "cook attempt";
+      : null;
 
-    const [newVersion] = await db
-      .insert(recipeVersions)
-      .values({
-        recipeId,
-        versionNumber: nextVersion,
-        versionLabel: String(nextVersion),
-        sourceVersionId: attempt.versionId ?? null,
+    // "Keep what I cooked": the attempt's snapshot (with any amounts adjusted
+    // while logging) becomes the recipe.
+    const { entry: newVersion, changed } = await applyToRecipe(
+      recipeId,
+      currentUser.id,
+      { ingredients: normalizeIngredients(ingredientsData), instructions: normalizeInstructions(instructionsData) },
+      {
         captureMethod: "attempt_promotion",
-        ingredients: JSON.stringify(ingredientsData),
-        instructions: JSON.stringify(instructionsData),
+        changeNote:
+          typeof body.changeNote === "string" && body.changeNote.trim()
+            ? body.changeNote.trim()
+            : cookedDate
+              ? "Kept what was cooked on " + cookedDate
+              : "Kept what was cooked",
+        sourceVersionId: attempt.versionId ?? null,
         notes: attempt.notes ?? null,
-        changedBy: currentUser.id,
-        changeNote: body.changeNote ?? "Promoted from " + cookedDate,
-        closenessRating: null,
         closenessNotes: attempt.nextTime ?? null,
         cookingSessionDate: cookedAtToUnix(attempt.cookedAt),
-        photos: null,
-      })
-      .returning();
+      }
+    );
 
     await db
       .update(recipeAttempts)
       .set({ promotedVersionId: newVersion.id })
       .where(eq(recipeAttempts.id, attempt.id));
-
-    if (setActive) {
-      await db
-        .update(recipes)
-        .set({ activeVersionId: newVersion.id })
-        .where(eq(recipes.id, recipeId));
-    }
 
     await trackUsageEvent({
       userId: currentUser.id,
@@ -156,7 +145,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       properties: {
         attempt_id: attempt.id,
         version_id: newVersion.id,
-        set_definitive: setActive,
+        changed,
         has_next_time: Boolean(attempt.nextTime),
         ingredients_count: ingredientsData.length,
         steps_count: instructionsData.length,
@@ -170,7 +159,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
         ingredients: ingredientsData,
         instructions: instructionsData,
         photos: [],
-        activeVersionId: setActive ? newVersion.id : null,
+        activeVersionId: newVersion.id,
+        changed,
       },
       { status: 201 }
     );

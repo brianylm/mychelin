@@ -1,3 +1,4 @@
+import { applyToRecipe, normalizeIngredients, normalizeInstructions } from "@/lib/recipe-history";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { recipeAttempts, recipeVersions, recipes } from "@/db/schema";
@@ -211,31 +212,42 @@ export async function POST(request: NextRequest, context: RouteContext) {
       }
     }
 
-    const [newVersion] = await db
-      .insert(recipeVersions)
-      .values({
-        recipeId,
-        versionNumber: nextVersion,
-        versionLabel: String(nextVersion),
-        sourceVersionId: baseVersionId ? Number(baseVersionId) : null,
-        captureMethod,
-        ingredients: ingredientsData ? JSON.stringify(ingredientsData) : null,
-        instructions: instructionsData ? JSON.stringify(instructionsData) : null,
-        notes: notes ?? null,
-        changeNote: changeNote ?? null,
-        closenessRating: closenessRating ?? null,
-        closenessNotes: closenessNotes ?? null,
-        cookingSessionDate: cookingSessionDate ?? null,
-        photos: photos ? JSON.stringify(photos) : null,
-      })
-      .returning();
-
-    // Set as active version if requested
+    // setActive means "make this the recipe": the rows change and the old
+    // recipe stays in History. Without it, only a History entry is added.
+    let newVersion: typeof recipeVersions.$inferSelect;
     if (setActive) {
-      await db
-        .update(recipes)
-        .set({ activeVersionId: newVersion.id })
-        .where(eq(recipes.id, recipeId));
+      ({ entry: newVersion } = await applyToRecipe(
+        recipeId,
+        currentUser.id,
+        { ingredients: normalizeIngredients(ingredientsData), instructions: normalizeInstructions(instructionsData) },
+        {
+          captureMethod,
+          changeNote: typeof changeNote === "string" && changeNote.trim() ? changeNote.trim() : "Changed the recipe",
+          sourceVersionId: baseVersionId ? Number(baseVersionId) : null,
+          notes: notes ?? null,
+          closenessNotes: closenessNotes ?? null,
+          cookingSessionDate: cookingSessionDate ?? null,
+        }
+      ));
+    } else {
+      [newVersion] = await db
+        .insert(recipeVersions)
+        .values({
+          recipeId,
+          versionNumber: nextVersion,
+          versionLabel: String(nextVersion),
+          sourceVersionId: baseVersionId ? Number(baseVersionId) : null,
+          captureMethod,
+          ingredients: ingredientsData ? JSON.stringify(ingredientsData) : null,
+          instructions: instructionsData ? JSON.stringify(instructionsData) : null,
+          notes: notes ?? null,
+          changeNote: changeNote ?? null,
+          closenessRating: closenessRating ?? null,
+          closenessNotes: closenessNotes ?? null,
+          cookingSessionDate: cookingSessionDate ?? null,
+          photos: photos ? JSON.stringify(photos) : null,
+        })
+        .returning();
     }
 
     let createdAttempt: typeof recipeAttempts.$inferSelect | null = null;

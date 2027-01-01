@@ -18,8 +18,10 @@ interface RecipeAttempt {
 interface AttemptHistoryProps {
   recipeId: number;
   refreshKey?: number;
-  onPromoted?: () => void;
+  onPromoted?: (changed: boolean) => void;
   onNextTrySaved?: () => void;
+  // Opens Suggest tweaks for this cook's notes.
+  onSuggestTweaks?: (attempt: { cookedAt: string; notes: string | null; nextTime: string | null }) => void;
 }
 
 function formatCookedAt(value: string): string {
@@ -49,7 +51,7 @@ function RatingNote({ rating, label }: { rating: number | null; label: string })
   );
 }
 
-export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySaved }: AttemptHistoryProps) {
+export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySaved, onSuggestTweaks }: AttemptHistoryProps) {
   const [attempts, setAttempts] = useState<RecipeAttempt[]>([]);
   const [loading, setLoading] = useState(true);
   const [promotingId, setPromotingId] = useState<number | null>(null);
@@ -86,32 +88,26 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
   }, [loadAttempts, refreshKey]);
 
   const promoteAttempt = useCallback(async (attemptId: number) => {
-    const attempt = attempts.find((item) => item.id === attemptId);
     setPromotingId(attemptId);
     setError(null);
     try {
       const response = await fetch("/api/recipes/" + recipeId + "/attempts/" + attemptId + "/promote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          setActive: false,
-          changeNote: attempt?.nextTime
-            ? "Promoted next-time changes: " + attempt.nextTime
-            : undefined,
-        }),
+        body: JSON.stringify({}),
       });
+      const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to promote attempt to version");
+        throw new Error(body.error || "Could not update the recipe");
       }
       await loadAttempts();
-      onPromoted?.();
+      onPromoted?.(body.changed !== false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to promote attempt to version");
+      setError(err instanceof Error ? err.message : "Could not update the recipe");
     } finally {
       setPromotingId(null);
     }
-  }, [attempts, loadAttempts, onPromoted, recipeId]);
+  }, [loadAttempts, onPromoted, recipeId]);
 
   const saveAsNextTry = useCallback(async (attempt: RecipeAttempt) => {
     setNextTrySavingId(attempt.id);
@@ -193,7 +189,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
   }, [recipeId]);
 
   const deleteAttempt = useCallback(async (attemptId: number) => {
-    if (!window.confirm("Delete this attempt? This cannot be undone.")) return;
+    if (!window.confirm("Delete this cook from the log? This cannot be undone.")) return;
     setSavingId(attemptId);
     setError(null);
     try {
@@ -219,7 +215,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
     <div>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-ui-text">Attempts</h3>
+          <h3 className="text-sm font-semibold text-ui-text">Cooking log</h3>
         </div>
       </div>
 
@@ -237,8 +233,8 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
       ) : attempts.length === 0 ? (
         <EmptyState
           className="mt-4"
-          title="No attempts yet"
-          description="Use Log cook or finish a cook-with-me session to record an attempt, changes, and next-time notes. Rate the dish here or from Activity after eating."
+          title="No cooks logged yet"
+          description="Tap I cooked this, or finish Cook with me, to note how it went and what to try next time. Rate the dish here or from the Cooking log after eating."
         />
       ) : (
         <div className="mt-4 space-y-3">
@@ -254,7 +250,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <p className="text-sm font-semibold text-ui-text">
-                        Attempt {attemptNumber}
+                        Cook {attemptNumber}
                       </p>
                       <span className="text-xs text-ui-muted">
                         {formatCookedAt(attempt.cookedAt)}{time ? ` · ${time}` : ""}
@@ -265,7 +261,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                       {attempt.promotedVersionId && (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-ui-success">
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          Saved as a version
+                          Kept in the recipe
                         </span>
                       )}
                     </div>
@@ -281,10 +277,20 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                       loading={nextTrySavingId === attempt.id}
                       onClick={() => saveAsNextTry(attempt)}
                     >
-                      Use next time
+                      Try next time
                     </Button>
                   )}
-                  {!attempt.promotedVersionId && (
+                  {onSuggestTweaks && (attempt.notes || attempt.nextTime) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="min-h-11"
+                      onClick={() => onSuggestTweaks(attempt)}
+                    >
+                      Suggest tweaks
+                    </Button>
+                  )}
+                  {!attempt.promotedVersionId && attempt.changeNotes.length > 0 && (
                     <Button
                       size="sm"
                       className="min-h-11"
@@ -292,7 +298,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                       loading={promotingId === attempt.id}
                       onClick={() => promoteAttempt(attempt.id)}
                     >
-                      Promote to version
+                      Make this the recipe
                     </Button>
                   )}
                   <span className="flex-1" />
@@ -302,7 +308,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                     className="min-h-11"
                     iconStart={<Pencil className="h-3.5 w-3.5" />}
                     onClick={() => isEditing ? setEditingId(null) : startEdit(attempt)}
-                    aria-label={isEditing ? "Cancel editing attempt" : "Edit attempt"}
+                    aria-label={isEditing ? "Cancel editing cook" : "Edit cook"}
                   >
                     {isEditing ? "Cancel" : "Edit"}
                   </Button>
@@ -313,7 +319,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                     iconStart={<Trash2 className="h-3.5 w-3.5" />}
                     loading={savingId === attempt.id && !isEditing}
                     onClick={() => deleteAttempt(attempt.id)}
-                    aria-label="Delete attempt"
+                    aria-label="Delete cook"
                   >
                     Delete
                   </Button>
@@ -322,7 +328,7 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                 {isEditing ? (
                 <div className="mt-6 space-y-4">
                     <label className="block text-xs font-semibold text-ui-muted">
-                      Attempt notes
+                      Notes
                       <textarea
                         value={draftNotes}
                         onChange={(event) => setDraftNotes(event.target.value)}

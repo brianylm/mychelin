@@ -43,21 +43,24 @@ interface Version {
   sourceVersionId: number | null;
 }
 
-const labelOf = (v: { versionLabel?: string | null; versionNumber: number }) =>
-  v.versionLabel ?? String(v.versionNumber);
 
 interface VersionTimelineProps {
   recipeId: number;
   onCompare?: (baseId: number, compareId: number) => void;
   onVersionSelect?: (version: Version) => void;
+  // Called after Restore changed the recipe, so the screen can reload it.
+  onRestored?: () => void;
 }
 
-const METHOD_LABELS: Record<string, string> = {
-  ai_capture: "AI Capture",
-  cook_along: "Logged Cook",
-  attempt_promotion: "Promoted Attempt",
-  manual: "Manual Edit",
-  refinement: "Refinement",
+// Why this copy of the recipe was saved, in the cook's words.
+export const HISTORY_REASON_LABELS: Record<string, string> = {
+  ai_capture: "Captured",
+  cook_along: "Logged a cook",
+  attempt_promotion: "Kept what was cooked",
+  next_try_promotion: "Kept a change",
+  restore: "Restored",
+  manual: "Edited",
+  refinement: "Suggested tweaks",
 };
 
 function ClosenessStars({ rating }: { rating: number }) {
@@ -72,7 +75,7 @@ function ClosenessStars({ rating }: { rating: number }) {
   );
 }
 
-export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: VersionTimelineProps) {
+export function VersionTimeline({ recipeId, onCompare, onVersionSelect, onRestored }: VersionTimelineProps) {
   const [versions, setVersions] = useState<Version[]>([]);
   const [activeVersionId, setActiveVersionId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -92,7 +95,8 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
       const res = await fetch(`/api/recipes/${recipeId}/versions`);
       if (res.ok) {
         const data = await res.json();
-        setVersions(data.versions);
+        // Entries copied from another cook's recipe are not this recipe's history.
+        setVersions((data.versions as Version[]).filter((v) => v.recipeId === recipeId));
         setActiveVersionId(data.activeVersionId);
       }
     } catch { /* silent */ } finally {
@@ -102,17 +106,18 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
 
   useEffect(() => { fetchVersions(); }, [fetchVersions]);
 
-  const handleSetDefinitive = async (versionId: number) => {
+  const handleRestore = async (versionId: number) => {
+    if (!window.confirm("Make this the recipe again? The current recipe stays in History.")) return;
     setError(null);
+    setMenuOpen(null);
     try {
       const res = await fetch(`/api/recipes/${recipeId}/versions/${versionId}/rollback`, { method: "POST" });
-      if (res.ok) { setActiveVersionId(versionId); setMenuOpen(null); }
-      else {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to set definitive version");
-      }
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Could not restore this recipe");
+      await fetchVersions();
+      onRestored?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to set definitive version");
+      setError(err instanceof Error ? err.message : "Could not restore this recipe");
     }
   };
 
@@ -137,31 +142,31 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to update version");
+        throw new Error(body.error || "Could not save the note");
       }
       setEditingVersionId(null);
       await fetchVersions();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update version");
+      setError(err instanceof Error ? err.message : "Could not save the note");
     } finally {
       setSavingVersionId(null);
     }
   };
 
   const deleteVersion = async (versionId: number) => {
-    if (!window.confirm("Delete this version? This cannot be undone.")) return;
+    if (!window.confirm("Delete this copy from History? This cannot be undone.")) return;
     setSavingVersionId(versionId);
     setError(null);
     try {
       const res = await fetch(`/api/recipes/${recipeId}/versions/${versionId}`, { method: "DELETE" });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to delete version");
+        throw new Error(body.error || "Could not delete it");
       }
       setMenuOpen(null);
       await fetchVersions();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete version");
+      setError(err instanceof Error ? err.message : "Could not delete it");
     } finally {
       setSavingVersionId(null);
     }
@@ -187,7 +192,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
     return (
       <div className="rounded-2xl border border-ui-border bg-ui-surface-raised p-4">
         <div className="flex items-center gap-2 text-sm text-ui-muted">
-          <Clock className="h-4 w-4" aria-hidden="true" /> Loading versions…
+          <Clock className="h-4 w-4" aria-hidden="true" /> Loading history…
         </div>
       </div>
     );
@@ -202,7 +207,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold text-ui-text">Versions</h3>
+          <h3 className="text-sm font-semibold text-ui-text">History</h3>
         </div>
         {versions.length >= 2 && (
           <button
@@ -216,7 +221,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
 
       {compareMode && (
         <div className="px-4 py-2 text-sm text-ui-muted">
-          Select two versions to compare ({compareSelection.length}/2)
+          Pick two to compare ({compareSelection.length}/2)
         </div>
       )}
 
@@ -229,9 +234,12 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
       {/* Timeline */}
       <div className="space-y-4 px-4">
         {displayVersions.map((version) => {
-          const method = METHOD_LABELS[version.captureMethod] ?? METHOD_LABELS.manual;
+          const isFirst = version.versionNumber === Math.min(...versions.map((v) => v.versionNumber));
+          const reason =
+            isFirst && (version.captureMethod === "manual" || !HISTORY_REASON_LABELS[version.captureMethod])
+              ? "First saved"
+              : HISTORY_REASON_LABELS[version.captureMethod] ?? HISTORY_REASON_LABELS.manual;
           const isActive = version.id === activeVersionId;
-          const isAncestor = version.recipeId !== recipeId;
           return (
             <div
               key={version.id}
@@ -247,72 +255,60 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
             >
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-ui-muted">{method}</span>
-                    <span className="text-sm font-medium text-ui-text">v{labelOf(version)}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-ui-text">
+                      {new Date(version.createdAt).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Singapore" })}
+                    </span>
+                    <span className="text-xs text-ui-muted">{reason}</span>
                     {isActive && (
-                      <span className="text-sm text-ui-accent">Definitive</span>
-                    )}
-                    {isAncestor && (
-                      <span className="text-sm text-ui-muted">Ancestor</span>
+                      <span className="text-xs font-semibold text-ui-accent">Current recipe</span>
                     )}
                     {version.closenessRating && <ClosenessStars rating={version.closenessRating} />}
                   </div>
                   {version.changeNote && (
                     <p className="mt-0.5 text-xs text-ui-muted line-clamp-1">{version.changeNote}</p>
                   )}
-                  <p className="mt-0.5 text-[11px] text-ui-muted">
-                    {new Date(version.createdAt).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" })}
-                    {version.sourceVersionId && (
-                      <span className="ml-1">
-                        · forked from v{(() => {
-                          const src = versions.find((v) => v.id === version.sourceVersionId);
-                          return src ? labelOf(src) : "?";
-                        })()}
-                      </span>
-                    )}
-                  </p>
                 </div>
 
                 {!compareMode && (
                   <div className="relative">
                     <button
                       onClick={(e) => { e.stopPropagation(); setMenuOpen(menuOpen === version.id ? null : version.id); }}
+                      aria-label={`Options for ${reason.toLowerCase()} copy${isActive ? " (current recipe)" : ""}`}
+                      aria-expanded={menuOpen === version.id}
                       className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
                     >
                       <EllipsisVertical className="h-3.5 w-3.5" />
                     </button>
                     {menuOpen === version.id && (
                       <div className="absolute right-0 top-8 z-10 w-40 rounded-xl border border-ui-border bg-ui-surface-raised py-1">
-                        {!isActive && !isAncestor && (
+                        {!isActive && (
                           <button
-                            onClick={(e) => { e.stopPropagation(); handleSetDefinitive(version.id); }}
+                            onClick={(e) => { e.stopPropagation(); void handleRestore(version.id); }}
                             className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-xs text-ui-text hover:bg-ui-surface-subtle"
                           >
-                            <History className="h-3 w-3" aria-hidden="true" /> Set as definitive
+                            <History className="h-3 w-3" aria-hidden="true" /> Restore
                           </button>
                         )}
-                        {!isAncestor && (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); startEditVersion(version); }}
-                            className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-xs text-ui-text hover:bg-ui-surface-subtle"
-                          >
-                            <Pencil className="h-3 w-3" aria-hidden="true" /> Edit notes
-                          </button>
-                        )}
+                        <button
+                          onClick={(e) => { e.stopPropagation(); startEditVersion(version); }}
+                          className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-xs text-ui-text hover:bg-ui-surface-subtle"
+                        >
+                          <Pencil className="h-3 w-3" aria-hidden="true" /> Edit note
+                        </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); onVersionSelect?.(version); setMenuOpen(null); }}
                           className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-xs text-ui-text hover:bg-ui-surface-subtle"
                         >
-                          <Clock className="h-3 w-3" aria-hidden="true" /> View Details
+                          <Clock className="h-3 w-3" aria-hidden="true" /> View
                         </button>
-                        {!isActive && !isAncestor && (
+                        {!isActive && (
                           <button
                             onClick={(e) => { e.stopPropagation(); void deleteVersion(version.id); }}
                             className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-xs text-ui-danger hover:bg-ui-danger-soft"
                             disabled={savingVersionId === version.id}
                           >
-                            <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete version
+                            <Trash2 className="h-3 w-3" aria-hidden="true" /> Delete
                           </button>
                         )}
                       </div>
@@ -327,7 +323,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
                   onClick={(event) => event.stopPropagation()}
                 >
                   <label className="block text-xs font-semibold text-ui-muted">
-                    Version note
+                    Note
                     <input
                       value={draftChangeNote}
                       onChange={(event) => setDraftChangeNote(event.target.value)}
@@ -350,7 +346,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
                       disabled={savingVersionId === version.id}
                       className="rounded-md bg-ui-action px-3 py-2 text-xs font-semibold text-ui-action-text disabled:opacity-50"
                     >
-                      {savingVersionId === version.id ? "Saving..." : "Save version"}
+                      {savingVersionId === version.id ? "Saving..." : "Save note"}
                     </button>
                     <button
                       type="button"
@@ -374,7 +370,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect }: Versio
         >
           {expanded
             ? <><ChevronUp className="h-3 w-3" aria-hidden="true" /> Show less</>
-            : <><ChevronDown className="h-3 w-3" aria-hidden="true" /> Show all {versions.length} versions</>}
+            : <><ChevronDown className="h-3 w-3" aria-hidden="true" /> Show all {versions.length}</>}
         </button>
       )}
     </div>
