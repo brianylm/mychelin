@@ -151,11 +151,12 @@ test("shows plain dish names and initial book counts without eager book-content 
 
   await expect(page.getByRole("heading", { name: "Your Recipes" })).toBeVisible();
 
-  // The collection shows plain dish names; books are listed below it.
+  // Each dish shows its name with its book names underneath (B, 2027-01-01:
+  // a short dish name needs the book for context); books are listed below.
   const dishes = page.getByRole("list", { name: "Your dishes" });
-  await expect(dishes.getByRole("button", { name: "Open Claypot Rice" })).toHaveText("Claypot Rice");
-  await expect(dishes.getByRole("button", { name: "Open Steamed Fish" })).toHaveText("Steamed Fish");
-  await expect(dishes.getByRole("button", { name: "Open Draft Dumplings" })).toHaveText("Draft Dumplings");
+  await expect(dishes.getByRole("button", { name: "Open Claypot Rice" })).toHaveText("Claypot RiceFamily favourites");
+  await expect(dishes.getByRole("button", { name: "Open Steamed Fish" })).toHaveText("Steamed FishFamily favourites · Weeknight suppers");
+  await expect(dishes.getByRole("button", { name: "Open Draft Dumplings" })).toContainText("Draft Dumplings");
 
   await expect(
     page.getByRole("button", { name: /Family favourites/ }).filter({ hasText: "3 recipes" })

@@ -2,6 +2,7 @@
 // cooking card and Cook with me so every surface says the same thing.
 
 import type { BabyFit } from "@/lib/baby-fork";
+import { isBabyGuidance } from "@/lib/baby-guidance";
 
 export type BabyFitTone = "good" | "action" | "blocked";
 
@@ -28,6 +29,27 @@ export function babyFitCopy(fit: BabyFit): BabyFitCopy {
   const allergen = fit.newAllergens.length > 0
     ? `New for baby: ${list(fit.newAllergens)}. Offer ${fit.newAllergens.length === 1 ? "it" : "each"} on its own first.`
     : null;
+
+  // Guidance from the Baby version rules: the label is its summary, so the
+  // library, recipe, cooking card and Baby version always agree.
+  if (isBabyGuidance(fit) && fit.mode !== "not_suitable") {
+    const step = fit.portionStep !== null ? fit.portionStep + 1 : null;
+    switch (fit.mode) {
+      case "fits":
+        return { short: "Baby: fits as is", detail: "Baby can eat this as cooked.", leaveOut: null, allergen, tone: "good" };
+      case "same_pot":
+        return { short: "Baby: one pot, portion out at the end", detail: fit.headline, leaveOut, allergen, tone: "action" };
+      case "fork":
+        return { short: `Baby: portion out before step ${step}`, detail: fit.headline, leaveOut, allergen, tone: "action" };
+      case "split":
+        return { short: `Baby: set aside a share before step ${step}`, detail: fit.headline, leaveOut, allergen, tone: "action" };
+      case "check":
+        return { short: "Baby: check the recipe first", detail: fit.headline, leaveOut, allergen, tone: "action" };
+      case "separate":
+      default:
+        return { short: "Baby: cook a separate portion", detail: fit.headline, leaveOut, allergen, tone: "action" };
+    }
+  }
 
   switch (fit.verdict) {
     case "not_suitable": {

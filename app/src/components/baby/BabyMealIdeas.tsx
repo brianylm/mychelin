@@ -8,6 +8,7 @@ import { BABY_STAGE_LABELS, babyAgeInMonths, babyStageForAge, type BabyStage } f
 import { BABY_IDEA_SLOT_LABELS, babyIdeasWeek, pickBabyIdeas, reviewBabyRecipes, type BabyIdea, type BabyIdeaSlot } from "@/lib/baby-proposals";
 import { useBabyFoods } from "./useBabyFoods";
 import { useRecipeStore } from "@/store/RecipeStore";
+import { useBabyGuidanceOn } from "@/components/baby/useBabyGuidance";
 
 const inputClass = "min-h-11 w-full min-w-0 rounded-lg border border-ui-border-strong bg-ui-surface-raised px-3 py-2 text-sm text-ui-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus";
 
@@ -182,4 +183,10 @@ export function BabyMealIdeas({ variant, onPlanned }: { variant: "card" | "secti
       </div>}
     </Dialog>
   </section>;
+}
+
+// Plan tab card: hidden while the header switch says "Adults only".
+export function PlanBabyMealIdeas({ onPlanned }: { onPlanned?: () => void }) {
+  const [guidanceOn] = useBabyGuidanceOn();
+  return guidanceOn ? <BabyMealIdeas variant="card" onPlanned={onPlanned} /> : null;
 }

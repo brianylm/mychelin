@@ -8,11 +8,12 @@ interface RecipeSaveStatusProps {
   isSaving: boolean;
   updatedAt: string;
   compact?: boolean;
+  onPhoto?: boolean;
 }
 
 // Inline status row shown above the editable recipe body. It stays visually
 // quiet so it does not read as a second panel below the top navigation.
-export function RecipeSaveStatus({ isSaving, updatedAt, compact = false }: RecipeSaveStatusProps) {
+export function RecipeSaveStatus({ isSaving, updatedAt, compact = false, onPhoto = false }: RecipeSaveStatusProps) {
   // Debounce the "just saved" glow so it's visible even when saves are fast.
   const [justSaved, setJustSaved] = useState(false);
   const prevSavingRef = useRef(isSaving);
@@ -35,6 +36,25 @@ export function RecipeSaveStatus({ isSaving, updatedAt, compact = false }: Recip
       window.clearTimeout(hideTimer);
     };
   }, [isSaving]);
+
+  // On a cover photo: a dark chip with light text, readable on any image.
+  if (onPhoto) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-ui-scrim px-2.5 py-1 text-xs font-medium text-ui-night-text backdrop-blur-sm" aria-live="polite">
+        {isSaving ? (
+          <>
+            <RotateCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+            Saving
+          </>
+        ) : (
+          <>
+            <Check className={`h-3 w-3 ${justSaved ? "text-ui-highlight" : ""}`} aria-hidden="true" />
+            {justSaved ? "Saved" : `Autosaved ${formatDateTime(updatedAt)}`}
+          </>
+        )}
+      </span>
+    );
+  }
 
   if (compact) {
     return (

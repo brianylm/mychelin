@@ -4,10 +4,12 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { BABY_FOODS_ENABLED } from "@/lib/feature-flags";
-import { classifyBabyFit, type BabyFit, type BabyFitIngredient, type BabyFitStep } from "@/lib/baby-fork";
+import type { BabyFit, BabyFitIngredient, BabyFitStep } from "@/lib/baby-fork";
+import { babyGuidance } from "@/lib/baby-guidance";
 import { buildBabyVersion, type BabyVersion } from "@/lib/baby-version";
 import { babyAgeInMonths } from "@/lib/baby-recipes";
 import { useBabyFoods } from "@/components/baby/useBabyFoods";
+import { useBabyGuidanceOn } from "@/components/baby/useBabyGuidance";
 
 /**
  * Baby fit for one recipe that is already loaded with ingredients and steps.
@@ -18,31 +20,33 @@ export function useBabyFitFor(
   recipe: { ingredients?: readonly BabyFitIngredient[] | null; instructions?: readonly BabyFitStep[] | null } | null | undefined,
 ): BabyFit | null {
   const { data } = useBabyFoods();
+  const [guidanceOn] = useBabyGuidanceOn();
   const profile = data?.profile;
   const foods = data?.foods;
   const ingredients = recipe?.ingredients;
   const instructions = recipe?.instructions;
   return useMemo(() => {
-    if (!BABY_FOODS_ENABLED || !profile?.enabled || !foods || !ingredients || !instructions) return null;
+    if (!BABY_FOODS_ENABLED || !guidanceOn || !profile?.enabled || !foods || !ingredients || !instructions) return null;
     if (ingredients.length === 0 && instructions.length === 0) return null;
-    return classifyBabyFit(ingredients, instructions, foods);
-  }, [profile?.enabled, foods, ingredients, instructions]);
+    return babyGuidance(ingredients, instructions, foods);
+  }, [guidanceOn, profile?.enabled, foods, ingredients, instructions]);
 }
 
 export function useBabyVersionFor(
   recipe: { ingredients?: readonly BabyFitIngredient[] | null; instructions?: readonly BabyFitStep[] | null } | null | undefined,
 ): { version: BabyVersion; ageMonths: number } | null {
   const { data } = useBabyFoods();
+  const [guidanceOn] = useBabyGuidanceOn();
   const profile = data?.profile;
   const birthMonth = profile?.birthMonth;
   const foods = data?.foods;
   const ingredients = recipe?.ingredients;
   const instructions = recipe?.instructions;
   return useMemo(() => {
-    if (!BABY_FOODS_ENABLED || !profile?.enabled || !birthMonth || !foods || !ingredients || !instructions) return null;
+    if (!BABY_FOODS_ENABLED || !guidanceOn || !profile?.enabled || !birthMonth || !foods || !ingredients || !instructions) return null;
     if (ingredients.length === 0 && instructions.length === 0) return null;
     return { version: buildBabyVersion(ingredients, instructions, foods), ageMonths: babyAgeInMonths(birthMonth) };
-  }, [profile?.enabled, birthMonth, foods, ingredients, instructions]);
+  }, [guidanceOn, profile?.enabled, birthMonth, foods, ingredients, instructions]);
 }
 
 interface BabyFitMap {
@@ -58,7 +62,8 @@ interface BabyFitMap {
 export function useBabyFitMap(): BabyFitMap {
   const userId = useAuth().user?.id;
   const { data: babyData } = useBabyFoods();
-  const active = BABY_FOODS_ENABLED && Boolean(userId) && Boolean(babyData?.profile?.enabled);
+  const [guidanceOn] = useBabyGuidanceOn();
+  const active = BABY_FOODS_ENABLED && guidanceOn && Boolean(userId) && Boolean(babyData?.profile?.enabled);
   const query = useQuery({
     queryKey: ["baby-foods", userId, "fit"],
     queryFn: async (): Promise<BabyFitMap> => {

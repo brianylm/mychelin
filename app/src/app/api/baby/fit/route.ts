@@ -8,7 +8,8 @@ import { BABY_FOODS_ENABLED } from "@/lib/feature-flags";
 import { resolveBabyProfile } from "@/lib/baby-access";
 import { listBabyFoods } from "@/lib/baby-foods-store";
 import { recipesVisibleTo } from "@/lib/recipe-access";
-import { classifyBabyFit, type BabyFit, type BabyFitIngredient, type BabyFitStep } from "@/lib/baby-fork";
+import type { BabyFit, BabyFitIngredient, BabyFitStep } from "@/lib/baby-fork";
+import { babyGuidance } from "@/lib/baby-guidance";
 
 export const preferredRegion = "hnd1";
 
@@ -61,7 +62,7 @@ export async function GET() {
 
     const fits: Record<number, BabyFit> = {};
     for (const id of recipeIds) {
-      fits[id] = classifyBabyFit(ingredientsByRecipe.get(id) ?? [], stepsByRecipe.get(id) ?? [], foods);
+      fits[id] = babyGuidance(ingredientsByRecipe.get(id) ?? [], stepsByRecipe.get(id) ?? [], foods);
     }
     return NextResponse.json({ enabled: true, fits });
   } catch {

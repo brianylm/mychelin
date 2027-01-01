@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { Menu, Search } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { BabyGuidanceToggle } from "@/components/baby/BabyGuidanceToggle";
 
 interface HeaderProps {
   onMenuClick?: () => void;
@@ -64,6 +65,7 @@ export function Header({
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
+          {user && <BabyGuidanceToggle />}
           {onSearchClick && (
             <button
               type="button"
