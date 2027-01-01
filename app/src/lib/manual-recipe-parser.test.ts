@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   recipeToScratchpadText,
   formatManualIngredientPreview,
@@ -392,5 +394,54 @@ describe("parseManualRecipeScratchpad short comma lists", () => {
   it("keeps the written unit in a range", () => {
     const result = parseManualRecipeScratchpad("Ingredients\n2-3 cloves garlic, minced");
     expect(result.ingredients[0]).toMatchObject({ name: "Garlic", quantityText: "2–3 cloves", notes: "minced" });
+  });
+});
+
+// B pasted this on 2027-01-01. Every line starts with U+200B (zero-width space),
+// as text copied from chat apps and AI tools often does.
+describe("parseManualRecipeScratchpad pasted structured recipe", () => {
+  const text = readFileSync(join(__dirname, "__fixtures__/shepherds-pie-zwsp.txt"), "utf8");
+  const result = parseManualRecipeScratchpad(text);
+  const names = result.ingredients.map((i) => i.name.toLowerCase());
+  const previews = result.ingredients.map((i) => formatManualIngredientPreview(i));
+
+  it("fixture really contains zero-width spaces", () => {
+    expect(text).toContain("​");
+  });
+
+  it("reads Ingredients and Instructions headings behind invisible characters", () => {
+    expect(names).not.toContain("ingredients");
+    expect(names.some((n) => n.includes("​"))).toBe(false);
+    expect(result.instructions[0].content).toMatch(/^Prep the seafood trays/);
+  });
+
+  it("keeps decimal quantities", () => {
+    expect(previews).toContain("2.1 kg Indonesian sweet potatoes");
+  });
+
+  it("keeps title, yield and times out of ingredients and steps", () => {
+    const all = [...names, ...result.instructions.map((s) => s.content.toLowerCase())].join("\n");
+    expect(all).not.toMatch(/shepherd|yield|prep time|cook time/);
+    expect(result.unclassified.join("\n")).toMatch(/Yield: ~15 servings/);
+  });
+
+  it("skips ingredient sub-headings", () => {
+    for (const heading of ["seafood base", "creamy herb & scallop sauce", "sweet potato mash topping"]) {
+      expect(names).not.toContain(heading);
+    }
+  });
+
+  it("keeps prep phrases and 'agak' as notes, not ingredients", () => {
+    expect(names.some((n) => n.startsWith("cut into"))).toBe(false);
+    expect(names).not.toContain("agak");
+    expect(names).toContain("salmon");
+    expect(names).toContain("dried scallops");
+  });
+
+  it("keeps each numbered step whole", () => {
+    const steps = result.instructions.map((s) => s.content);
+    expect(steps.find((s) => s.startsWith("Infuse the scallop"))).toMatch(/leaving the scallops in the sauce\.$/);
+    expect(steps.some((s) => s.startsWith("Bring to a gentle simmer"))).toBe(false);
+    expect(steps).toHaveLength(10);
   });
 });
