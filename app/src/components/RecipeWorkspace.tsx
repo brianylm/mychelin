@@ -21,7 +21,7 @@ import { afterLeftovers } from "@/lib/leftovers-prompt";
 import { MealReviewController } from "@/components/planner/MealReviewController";
 import { LeftoversPrompt } from "@/components/planner/LeftoversPrompt";
 import { NextMealCard, loadNextMeal } from "@/components/planner/NextMealCard";
-import { BabyMealIdeas } from "@/components/baby/BabyMealIdeas";
+import { PlanBabyMealIdeas } from "@/components/baby/BabyMealIdeas";
 import type { CollectionDish } from "@/components/collection/DishCollection";
 import type { RecipeRoute } from "@/components/collection/PhotoDishFlow";
 import { isPlaceholderTitle } from "@/lib/dish-name";
@@ -1000,7 +1000,7 @@ function RecipeWorkspaceContent({
           <div className="flex min-w-0 flex-1 flex-col">
             <NextMealCard onStartPrep={(dishes) => void handleCookMealBatch(dishes)} />
             <MealPlanView
-              renderHeader={({ reloadPlans }) => <BabyMealIdeas variant="card" onPlanned={reloadPlans} />}
+              renderHeader={({ reloadPlans }) => <PlanBabyMealIdeas onPlanned={reloadPlans} />}
               onCookMeal={handleCookMealPlan}
               onCookMeals={handleCookMealBatch}
               onOpenShoppingList={(range) => {

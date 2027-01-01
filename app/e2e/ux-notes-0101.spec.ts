@@ -1,0 +1,58 @@
+import { test, expect } from "@playwright/test";
+import { cleanupUsers, createRecipe, signup, uniqueEmail } from "./helpers";
+
+// B's 2027-01-01 notes: search the plate collection, book names under dish
+// names, a readable save status in the recipe header, and a switch to cook
+// for adults only.
+const PREFIX = "e2e-ux-0101";
+const month = () => new Date().toISOString().slice(0, 7);
+
+test.afterAll(async () => {
+  await cleanupUsers(PREFIX);
+});
+
+test("collection search, book names, header save chip and the adults-only switch", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "Phone behaviour.");
+  test.setTimeout(120_000);
+  await signup(page, uniqueEmail(PREFIX), "UxNotes0101!", "Ux Cook", { onboarded: true });
+  const kaya = await createRecipe(page, { title: "Kaya" });
+  await createRecipe(page, { title: "Braised pork" });
+  const book = await (await page.request.post("/api/books", { data: { title: "Ah Ma's kitchen" } })).json();
+  expect((await page.request.post(`/api/books/${book.id}/recipes`, { data: { recipeId: kaya.id } })).ok()).toBe(true);
+
+  await page.goto("/app");
+  const dishes = page.getByRole("list", { name: "Your dishes" });
+  await expect(dishes.getByRole("button", { name: "Open Kaya" })).toBeVisible();
+  await expect(dishes.getByText("Ah Ma's kitchen")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search dishes" }).fill("pork");
+  await expect(dishes.getByRole("button", { name: "Open Braised pork" })).toBeVisible();
+  await expect(dishes.getByRole("button", { name: "Open Kaya" })).toHaveCount(0);
+  // Book names match too.
+  await page.getByRole("searchbox", { name: "Search dishes" }).fill("ah ma");
+  await expect(dishes.getByRole("button", { name: "Open Kaya" })).toBeVisible();
+  await expect(dishes.getByRole("button", { name: "Open Braised pork" })).toHaveCount(0);
+
+  // Edit mode: the save status is a chip on the photo, next to Editing.
+  await page.goto(`/app?recipe=${kaya.id}`);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByText("Editing", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Autosaved /)).toBeVisible();
+  await page.screenshot({ path: "../.verify/shots/recipe-edit-header.png" });
+
+  // Adults only hides baby guidance on every page and survives a reload.
+  expect((await page.request.post("/api/baby", { data: { birthMonth: month() } })).status()).toBe(201);
+  const salted = await createRecipe(page, {
+    title: "Salted porridge",
+    ingredients: [{ name: "rice" }, { name: "salt" }],
+    instructions: [{ content: "Boil rice in water" }, { content: "Add salt" }],
+  });
+  await page.goto(`/app?recipe=${salted.id}`);
+  await expect(page.getByTestId("baby-fit-note")).toBeVisible();
+  await page.getByRole("button", { name: /Baby guidance on/ }).click();
+  await expect(page.getByTestId("baby-fit-note")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Adults only/ })).toBeVisible();
+  await expect(page.getByTestId("baby-fit-note")).toHaveCount(0);
+  await page.getByRole("button", { name: /Adults only/ }).click();
+  await expect(page.getByTestId("baby-fit-note")).toBeVisible();
+});
