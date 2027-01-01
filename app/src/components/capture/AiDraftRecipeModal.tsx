@@ -66,7 +66,7 @@ export function AiDraftRecipeModal({ onClose, onCreateDraft }: AiDraftRecipeModa
       open
       onClose={onClose}
       title="Ask Mychelin for a first draft"
-      subtitle="Tell Mychelin what you want to cook. You will get an editable draft, not a definitive family recipe."
+      subtitle="Tell Mychelin what you want to cook. You will get a draft you can edit, not a finished family recipe."
       mobileFullHeight={false}
       footer={
         <div className="flex gap-2">

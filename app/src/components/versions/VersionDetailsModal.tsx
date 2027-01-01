@@ -1,6 +1,7 @@
 "use client";
 
 import { Star, X } from "lucide-react";
+import { HISTORY_REASON_LABELS } from "./VersionTimeline";
 
 interface Ingredient {
   name: string;
@@ -38,16 +39,21 @@ interface VersionDetailsModalProps {
   onRefine?: () => void;
 }
 
-const METHOD_LABELS: Record<string, { icon: string; label: string }> = {
-  ai_capture: { icon: "🎙️", label: "AI Capture" },
-  cook_along: { icon: "👨‍🍳", label: "Logged Cook" },
-  manual: { icon: "✏️", label: "Manual Edit" },
-  refinement: { icon: "🔄", label: "Refinement" },
+const METHOD_ICONS: Record<string, string> = {
+  ai_capture: "🎙️",
+  cook_along: "👨‍🍳",
+  attempt_promotion: "👨‍🍳",
+  next_try_promotion: "🎯",
+  restore: "↩️",
+  manual: "✏️",
+  refinement: "🔄",
 };
 
 export function VersionDetailsModal({ version, onClose, onRefine }: VersionDetailsModalProps) {
-  const label = version.versionLabel ?? String(version.versionNumber);
-  const method = METHOD_LABELS[version.captureMethod] ?? METHOD_LABELS.manual;
+  const method = {
+    icon: METHOD_ICONS[version.captureMethod] ?? METHOD_ICONS.manual,
+    label: HISTORY_REASON_LABELS[version.captureMethod] ?? HISTORY_REASON_LABELS.manual,
+  };
   const canRefine =
     version.captureMethod === "cook_along" &&
     version.closenessRating !== null &&
@@ -67,13 +73,14 @@ export function VersionDetailsModal({ version, onClose, onRefine }: VersionDetai
           <div className="flex items-center gap-2">
             <span>{method.icon}</span>
             <div>
-              <h3 className="text-sm font-semibold text-ui-text">Version v{label}</h3>
+              <h3 className="text-sm font-semibold text-ui-text">Saved copy of the recipe</h3>
               <p className="text-[11px] text-ui-muted">
                 {method.label} ·{" "}
                 {new Date(version.createdAt).toLocaleDateString("en-SG", {
                   day: "numeric",
                   month: "short",
                   year: "numeric",
+                  timeZone: "Asia/Singapore",
                 })}
               </p>
             </div>
@@ -95,7 +102,7 @@ export function VersionDetailsModal({ version, onClose, onRefine }: VersionDetai
               )}
               {version.closenessRating !== null && (
                 <div className="mt-1 flex items-center gap-1.5">
-                  <span>Closeness:</span>
+                  <span>How close to home:</span>
                   <div className="flex items-center gap-0.5">
                     {[1, 2, 3, 4, 5].map((star) =>
                       star <= (version.closenessRating ?? 0) ? (
@@ -190,7 +197,7 @@ export function VersionDetailsModal({ version, onClose, onRefine }: VersionDetai
               onClick={onRefine}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-ui-action px-4 py-3 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent"
             >
-              ✨ Refine with AI
+              ✨ Suggest tweaks
             </button>
           )}
         </div>

@@ -35,8 +35,9 @@ interface CompareData {
   compareNotes: string | null;
 }
 
-const labelOf = (v: { versionLabel?: string | null; versionNumber: number }) =>
-  v.versionLabel ?? String(v.versionNumber);
+// History entries are named by the day they were saved.
+const labelOf = (v: { createdAt: string }) =>
+  new Date(v.createdAt).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Singapore" });
 
 interface VersionCompareProps {
   recipeId: number;
@@ -92,7 +93,7 @@ export function VersionCompare({ recipeId, baseVersionId, compareVersionId, onCl
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-ui-border bg-ui-surface-raised px-4 py-3 rounded-t-2xl">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-ui-text">Compare Versions</h3>
+            <h3 className="text-sm font-semibold text-ui-text">Compare</h3>
           </div>
           <button onClick={onClose} className="rounded-lg p-1 text-ui-muted hover:bg-ui-surface-subtle">
             <X className="h-4 w-4" />
@@ -108,13 +109,13 @@ export function VersionCompare({ recipeId, baseVersionId, compareVersionId, onCl
             {/* Version headers */}
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-ui-surface-raised px-4 py-3">
-                <div className="text-xs font-medium text-ui-muted">Base</div>
-                <div className="text-sm font-semibold text-ui-text">v{labelOf(data.base)}</div>
+                <div className="text-xs font-medium text-ui-muted">Older</div>
+                <div className="text-sm font-semibold text-ui-text">{labelOf(data.base)}</div>
                 <ClosenessStars rating={data.base.closenessRating} />
               </div>
               <div className="bg-ui-surface-raised px-4 py-3">
-                <div className="text-xs font-medium text-ui-muted">Compare</div>
-                <div className="text-sm font-semibold text-ui-text">v{labelOf(data.compare)}</div>
+                <div className="text-xs font-medium text-ui-muted">Newer</div>
+                <div className="text-sm font-semibold text-ui-text">{labelOf(data.compare)}</div>
                 <ClosenessStars rating={data.compare.closenessRating} />
               </div>
             </div>
@@ -171,7 +172,7 @@ export function VersionCompare({ recipeId, baseVersionId, compareVersionId, onCl
                 <div className="grid grid-cols-2 gap-3">
                   {[{ label: labelOf(data.base), items: data.baseInstructions }, { label: labelOf(data.compare), items: data.compareInstructions }].map((col, ci) => (
                     <div key={ci}>
-                      <div className="mb-2 text-xs font-medium text-ui-muted">v{col.label}</div>
+                      <div className="mb-2 text-xs font-medium text-ui-muted">{col.label}</div>
                       {col.items.length === 0 ? (
                         <p className="text-xs text-ui-muted">No instructions</p>
                       ) : (
@@ -193,7 +194,7 @@ export function VersionCompare({ recipeId, baseVersionId, compareVersionId, onCl
                 <div className="grid grid-cols-2 gap-3">
                   {[{ label: labelOf(data.base), text: data.baseNotes }, { label: labelOf(data.compare), text: data.compareNotes }].map((col, ci) => (
                     <div key={ci}>
-                      <div className="mb-2 text-xs font-medium text-ui-muted">v{col.label}</div>
+                      <div className="mb-2 text-xs font-medium text-ui-muted">{col.label}</div>
                       <p className="text-xs leading-relaxed text-ui-muted">
                         {col.text || <span className="text-ui-muted">No notes</span>}
                       </p>

@@ -6,6 +6,17 @@ export interface ChangelogEntry {
 
 export const changelogEntries: ChangelogEntry[] = [
   {
+    date: "2027-01-02",
+    title: "Simpler recipe history",
+    items: [
+      "The recipe on screen is always the current recipe. Versions, definitive and promote are gone.",
+      "Try next time holds changes you want to test. After cooking, tap Keep this change and it becomes the recipe.",
+      "History keeps a copy every time the recipe changes. Restore brings an older one back, and nothing is lost.",
+      "I cooked this notes how a cook went in the Cooking log. Suggest tweaks turns your notes into changes to try next time.",
+      "Fork is now Make my own copy.",
+    ],
+  },
+  {
     date: "2026-08-03",
     title: "Cooking Card groups ingredients by step",
     items: [

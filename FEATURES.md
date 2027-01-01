@@ -133,14 +133,14 @@ All app taps below start at `/app` with a signed-in, onboarded user unless state
 - **Tests:** `app/e2e/meal-pilot.spec.ts`, `app/src/lib/meal-cooking-duration.test.ts`
 - **Traps:** Household-shared recipes the cook does not own run with different attempt permissions. Starting prep is not confirming consumption; confirm effects and retries must remain idempotent. Kitchen controls must remain usable with large touch targets and timers.
 
-### Attempts, next try and recipe versions {#attempts-versions}
-- **B calls it:** log cook, cooking notes, next try, closer to home, definitive version, rollback
-- **Reach it:** open a recipe → “Attempts & versions” → “Log cook”; attempt history and version timeline follow ingredients/steps. Expand/select an attempt or version for its actions.
-- **Set up:** `signup`, `createRecipe`; POST `/api/recipes/<id>/attempts` for synthetic attempts; use version/next-try routes to build compare/promotion state.
-- **Code:** `app/src/components/recipes/AttemptHistory.tsx`, `app/src/components/versions/`, `app/src/app/api/recipes/[id]/attempts/`, `app/src/app/api/recipes/[id]/versions/`, `app/src/app/api/recipes/[id]/next-try/`, `app/src/lib/recipe-lineage.ts`
-- **API / tables:** nested attempts, attempts/<id>/promote, versions, versions/compare, versions/<id>/rollback, next-try, next-try/promote; recipe_attempts, recipe_versions, recipe_next_tries, recipes.
-- **Tests:** `app/src/lib/recipe-lineage.test.ts`, `app/e2e/meal-pilot.spec.ts`
-- **Traps:** Attempts, suggested next tries and active versions are separate records. Promotion/rollback must keep ingredients/instructions and active version consistent. Preserve owner/access checks; do not overwrite another family member's source recipe.
+### Cooking log, Try next time and History {#attempts-versions}
+- **B calls it:** cooking log, I cooked this, log cook, next try, try next time, keep this change, history, restore, versions, definitive version (old name), rollback, suggest tweaks, refinement
+- **Reach it:** open a recipe → “Cooking log & history” → “I cooked this” (two steps: what you used, how it went). Cooking log entries: “Try next time”, “Suggest tweaks”, “Make this the recipe” (only when amounts were changed). “Try next time” panel above the recipe: “Keep this change” / “Drop it”. “History” list: tap an entry to view; menu → Restore, Edit note, View, Delete; “⇄ Compare”. Cook with me finish screen: “The change worked. Keep it in the recipe.” when a Try next time exists.
+- **Set up:** `signup`, `createRecipe`; POST `/api/recipes/<id>/attempts` for cooks; POST `/api/recipes/<id>/next-try` for a Try next time; POST `/api/recipes/<id>/history/snapshot` to save the current recipe to History.
+- **Code:** `app/src/lib/recipe-history.ts` (applyToRecipe, recordCurrentRecipe), `app/src/components/recipes/AttemptHistory.tsx`, `app/src/components/versions/`, `app/src/components/recipes/CookWithMeSession.tsx`, `app/src/app/api/recipes/[id]/attempts/`, `app/src/app/api/recipes/[id]/versions/`, `app/src/app/api/recipes/[id]/next-try/`, `app/src/app/api/recipes/[id]/history/`, `app/src/lib/recipe-lineage.ts`
+- **API / tables:** attempts, attempts/<id>/promote (keep what was cooked), versions, versions/compare, versions/<id>/rollback (Restore), next-try, next-try/promote (Keep this change), history/snapshot; recipe_attempts, recipe_versions (= History), recipe_next_tries, recipes.active_version_id (= the History entry matching the current recipe), ingredients, instructions.
+- **Tests:** `app/src/lib/recipe-history.test.ts`, `app/src/app/api/recipes/[id]/history/history-routes.test.ts`, `app/src/lib/recipe-lineage.test.ts`, `app/e2e/meal-pilot.spec.ts`
+- **Traps:** The recipe on screen is the ingredients/instructions rows; recipe_versions is History. Anything that should become the recipe goes through applyToRecipe, which saves the current rows to History first, rewrites the rows in a transaction, and points active_version_id at the new entry; an empty ingredient or step list keeps the current one. Replacing instruction rows sets meal_station_assignments.instruction_id to NULL. Manual edits reach History when the owner leaves edit mode (history/snapshot) or before the next Keep/Restore; autosaves do not create entries. versions POST without setActive still adds a History-only entry (legacy callers). Entries whose recipe_id is another recipe (copied lineage) are hidden from History. Preserve owner/access checks; do not overwrite another family member's source recipe.
 
 ## Planning
 

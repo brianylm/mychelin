@@ -32,7 +32,8 @@ let owner: { id: number; name: string; email: string };
 let stranger: { id: number; name: string; email: string };
 let recipeId: number;
 
-const ctx = (extra: Record<string, string> = {}) => ({ params: Promise.resolve({ id: String(recipeId), ...extra }) });
+const ctx = (extra: Record<string, string> = {}) =>
+  ({ params: Promise.resolve({ id: String(recipeId), versionId: "", attemptId: "", ...extra }) }) as { params: Promise<{ id: string; versionId: string; attemptId: string }> };
 const post = (body: unknown = {}) =>
   new NextRequest("http://localhost/api", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
 
