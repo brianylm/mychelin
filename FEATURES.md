@@ -39,7 +39,7 @@ All app taps below start at `/app` with a signed-in, onboarded user unless state
 
 ### Signup age confirmation {#age-gate}
 - **B calls it:** age gate, age box, signup, minimum age
-- **Reach it:** signed-out `/login?mode=signup`; use the “I'm 13 or older.” checkbox. Non-production layout trials use `ageGate=a`, `b`, or `c` on that URL.
+- **Reach it:** signed-out `/login?mode=signup`; use the “I'm 13 or older.” checkbox.
 - **Set up:** fresh context for UI; signup route tests supply ageConfirmed. `signup` deliberately bypasses this gate and cannot validate it.
 - **Code:** `app/src/components/auth/AuthScreen.tsx`, `app/src/components/auth/LoginPageClient.tsx`, `app/src/app/api/auth/signup/route.ts`, `app/src/lib/legal.ts`
 - **API / tables:** `/api/auth/signup` requires ageConfirmed true; Google start/callback enforce age confirmation for account creation; users, auth_rate_limits.
