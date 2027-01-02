@@ -25,8 +25,9 @@ import { NextMealCard, loadNextMeal } from "@/components/planner/NextMealCard";
 import { PlanBabyMealIdeas } from "@/components/baby/BabyMealIdeas";
 import type { CollectionDish } from "@/components/collection/DishCollection";
 import type { RecipeRoute } from "@/components/collection/PhotoDishFlow";
+import { QuickAddSheet } from "@/components/collection/QuickAddSheet";
 import { isPlaceholderTitle } from "@/lib/dish-name";
-import { Camera, ChevronLeft, Link, Mic2, PencilLine, Sparkles } from "lucide-react";
+import { ChevronLeft, Link, Mic2, PencilLine, Sparkles } from "lucide-react";
 
 // Household settings and the cooking log open from Profile rather than
 // the main nav, so they carry a way back.
@@ -584,32 +585,14 @@ function RecipeWorkspaceContent({
   const [pasteMode, setPasteMode] = useState<"paste" | "url">("paste");
   const [conversationRecipeId, setConversationRecipeId] = useState<number | null>(null);
   const [aiDraftOpen, setAiDraftOpen] = useState(false);
-  const [photoFlow, setPhotoFlow] = useState<{ existing: CollectionDish | null } | null>(null);
+  const [photoFlow, setPhotoFlow] = useState<{ existing: CollectionDish | null; initialPhoto?: File | null } | null>(null);
   const captureCommittedRef = useRef(false);
   const conversationCommittedRef = useRef(false);
   const fabRef = useRef<HTMLDivElement>(null);
 
-  // Close speed-dial on outside tap
-  useEffect(() => {
-    if (!fabOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (fabRef.current && !fabRef.current.contains(e.target as Node)) {
-        setFabOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [fabOpen]);
-
-  // Close speed-dial on Escape
-  useEffect(() => {
-    if (!fabOpen) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFabOpen(false);
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [fabOpen]);
+  // The quick-add sheet closes itself (scrim, Close, Escape). No outside-tap
+  // handler: the sheet sits outside fabRef, so one would close it on mousedown
+  // before the shutter's click registers.
 
   const handleFromScratch = useCallback(() => {
     setFabOpen(false);
@@ -1036,95 +1019,31 @@ function RecipeWorkspaceContent({
           the sidebar drawer is open. */}
       {showFab && (
         <>
-          {/* Scrim behind speed-dial when open */}
           {fabOpen && (
-            <button
-              type="button"
-              aria-label="Close create recipe menu"
-              className="fixed inset-0 z-40 bg-ui-scrim"
-              onClick={() => setFabOpen(false)}
+            <QuickAddSheet
+              onClose={() => setFabOpen(false)}
+              onPhoto={(file) => {
+                setFabOpen(false);
+                setSidebarOpen(false);
+                setCurrentView("recipes", { replace: true });
+                setPhotoFlow({ existing: null, initialPhoto: file });
+              }}
+              actions={[
+                { label: "Import from link", icon: <Link className="h-4 w-4" aria-hidden="true" />, onClick: handleImportUrl },
+                { label: "Write or paste recipe", icon: <PencilLine className="h-4 w-4" aria-hidden="true" />, onClick: handleFromScratch },
+                { label: "Live conversation", icon: <Mic2 className="h-4 w-4" aria-hidden="true" />, onClick: () => void createDraftForConversation() },
+                { label: "Ask Mychelin", icon: <Sparkles className="h-4 w-4" aria-hidden="true" />, onClick: () => { setFabOpen(false); setAiDraftOpen(true); } },
+              ]}
             />
           )}
 
           <div
             ref={fabRef}
             // In line with the floating nav on phones (same height and bottom
-            // edge). Below dialogs and Cook with me (z-50) unless its menu is open.
-            className={`fixed right-4 flex flex-col items-end gap-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:right-8 md:bottom-8 ${fabOpen ? "z-50" : "z-30"}`}
+            // edge), below dialogs and Cook with me (z-50). Hidden while the
+            // quick-add sheet is open: the sheet has its own Close.
+            className={`fixed right-4 z-30 flex flex-col items-end gap-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:right-8 md:bottom-8 ${fabOpen ? "hidden" : ""}`}
           >
-            {/* Speed-dial options */}
-            {fabOpen && (
-              <div id="create-recipe-menu" className="mb-1 flex flex-col items-end gap-2">
-                <button
-                  type="button"
-                  onClick={openPhotoDish}
-                  className="flex w-52 items-center gap-2.5 rounded-full bg-ui-surface-raised py-2 pl-4 pr-3 shadow-ui-raised ring-1 ring-ui-border transition-[transform,box-shadow] duration-150 hover:shadow-ui-overlay active:scale-[0.98]"
-                >
-                  <span className="flex-1 text-sm font-medium text-ui-text">
-                    Photo of a dish
-                  </span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent">
-                    <Camera className="h-[18px] w-[18px]" />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleImportUrl}
-                  className="flex w-52 items-center gap-2.5 rounded-full bg-ui-surface-raised py-2 pl-4 pr-3 shadow-ui-raised ring-1 ring-ui-border transition-[transform,box-shadow] duration-150 hover:shadow-ui-overlay active:scale-[0.98]"
-                >
-                  <span className="flex-1 text-sm font-medium text-ui-text">
-                    Import from link
-                  </span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent">
-                    <Link className="h-[18px] w-[18px]" />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleFromScratch}
-                  className="flex w-52 items-center gap-2.5 rounded-full bg-ui-surface-raised py-2 pl-4 pr-3 shadow-ui-raised ring-1 ring-ui-border transition-[transform,box-shadow] duration-150 hover:shadow-ui-overlay active:scale-[0.98]"
-                >
-                  <span className="flex-1 text-sm font-medium text-ui-text">
-                    Write or paste recipe
-                  </span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent">
-                    <PencilLine className="h-[18px] w-[18px]" />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={createDraftForConversation}
-                  className="flex w-52 items-center gap-2.5 rounded-full bg-ui-surface-raised py-2 pl-4 pr-3 shadow-ui-raised ring-1 ring-ui-border transition-[transform,box-shadow] duration-150 hover:shadow-ui-overlay active:scale-[0.98]"
-                >
-                  <span className="flex-1 text-sm font-medium text-ui-text">
-                    Live conversation
-                  </span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent">
-                    <Mic2 className="h-[18px] w-[18px]" />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFabOpen(false);
-                    setAiDraftOpen(true);
-                  }}
-                  className="flex w-52 items-center gap-2.5 rounded-full bg-ui-surface-raised py-2 pl-4 pr-3 shadow-ui-raised ring-1 ring-ui-border transition-[transform,box-shadow] duration-150 hover:shadow-ui-overlay active:scale-[0.98]"
-                >
-                  <span className="flex-1 text-sm font-medium text-ui-text">
-                    Ask Mychelin
-                  </span>
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent">
-                    <Sparkles className="h-[18px] w-[18px]" />
-                  </span>
-                </button>
-              </div>
-            )}
-
             {/* Main FAB button */}
             <button
               type="button"
@@ -1158,6 +1077,7 @@ function RecipeWorkspaceContent({
         <PhotoDishFlow
           dishes={recipes.filter((recipe) => recipe.userId === user?.id)}
           existing={photoFlow.existing}
+          initialPhoto={photoFlow.initialPhoto ?? null}
           onClose={() => setPhotoFlow(null)}
           onSaved={handlePhotoDishSaved}
           onAddRecipe={handlePhotoDishRecipe}

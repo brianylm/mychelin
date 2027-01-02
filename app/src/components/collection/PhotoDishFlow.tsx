@@ -23,6 +23,8 @@ interface PhotoDishFlowProps {
   // The dish (or its photo) is saved; refresh lists.
   onSaved: (recipeId: number) => void;
   onAddRecipe: (recipeId: number, route: RecipeRoute) => void;
+  // A photo already taken (the + camera sheet): start on the plate step.
+  initialPhoto?: File | null;
 }
 
 // A little zoom from the start, so dragging moves the photo straight away.
@@ -46,7 +48,7 @@ const json = (method: string, data: unknown): RequestInit => ({
   body: JSON.stringify(data),
 });
 
-export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAddRecipe }: PhotoDishFlowProps) {
+export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAddRecipe, initialPhoto = null }: PhotoDishFlowProps) {
   const current = existing ? resolvePlate(existing) : null;
   const [step, setStep] = useState<Step>(existing?.imageUrl ? "plate" : "photo");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -88,6 +90,14 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
       setBusy(false);
     }
   };
+
+  const startedWithPhoto = useRef(false);
+  useEffect(() => {
+    if (!initialPhoto || startedWithPhoto.current) return;
+    startedWithPhoto.current = true;
+    void choosePhoto(initialPhoto);
+    // choosePhoto only uses setters and refs; run once for the handed-in photo.
+  }, [initialPhoto]);
 
   const saveLook = async (recipeId: number) => {
     const alreadyUploaded =
