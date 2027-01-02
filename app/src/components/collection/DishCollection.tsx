@@ -64,7 +64,7 @@ export function DishCollection({
     {query && ordered.length === 0 && (
       <p className="py-8 text-center text-sm text-ui-muted">No dishes match “{query.trim()}”.</p>
     )}
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4" aria-label="Your dishes">
+    <ul className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-5" aria-label="Your dishes">
       {ordered.map((dish) => {
         const { plate, framing, shape } = resolvePlate(dish);
         return (
@@ -76,16 +76,16 @@ export function DishCollection({
               className="group block w-full rounded-xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus focus-visible:ring-offset-4"
             >
               <DishOnPlate plate={plate} shape={shape} photoUrl={dish.imageUrl} framing={framing} />
-              <span className="mt-2.5 line-clamp-2 break-words px-1 text-sm font-semibold leading-5 text-ui-text transition-colors duration-150 group-hover:text-ui-accent">
+              <span className="mt-2 line-clamp-2 break-words px-0.5 text-[13px] font-semibold leading-[1.15rem] text-ui-text transition-colors duration-150 group-hover:text-ui-accent">
                 {dish.title}
               </span>
               {(bookTitlesById[dish.id] ?? []).length > 0 && (
-                <span className="mt-0.5 block truncate px-1 text-xs text-ui-muted">
+                <span className="mt-0.5 block truncate px-0.5 text-[11px] text-ui-muted">
                   {bookTitlesById[dish.id].join(" · ")}
                 </span>
               )}
               {dish.hasRecipe === false && (
-                <span className="mt-0.5 block text-xs text-ui-muted">No recipe yet</span>
+                <span className="mt-0.5 block text-[11px] text-ui-muted">No recipe yet</span>
               )}
             </button>
           </li>

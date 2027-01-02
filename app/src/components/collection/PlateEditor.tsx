@@ -166,7 +166,7 @@ export function PlateEditor({ photoUrl, plate, framing, onPlateChange, onFraming
                   aria-label={PLATE_NAMES[id]}
                 />
                 <span className="block rounded-xl border-2 border-transparent p-1.5 transition-colors duration-150 hover:bg-ui-surface-subtle peer-checked:border-ui-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ui-focus">
-                  <PlateArt plate={id} eager className="block aspect-square w-full" />
+                  <PlateArt plate={id} eager empty className="block aspect-square w-full" />
                 </span>
               </label>
             ))}
