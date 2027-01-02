@@ -34,9 +34,11 @@ const tabs: { id: AppView; label: string; icon: LucideIcon }[] = [
 ];
 
 export function BottomNav({ current, onChange }: BottomNavProps) {
+  // A floating pill above the bottom edge (and the phone's gesture bar).
   return (
     <nav
-      className="safe-bottom fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-ui-border bg-ui-surface-raised shadow-ui-raised md:hidden"
+      className="fixed inset-x-4 z-30 mx-auto flex h-16 max-w-md items-center justify-around rounded-full border border-ui-border bg-ui-surface-raised/95 px-2 shadow-ui-raised backdrop-blur md:hidden"
+      style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
       aria-label="Primary"
     >
       {tabs.map((tab) => {
@@ -49,13 +51,18 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
             onClick={() => onChange(tab.id)}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors duration-150",
-              active
-                ? "text-ui-accent"
-                : "text-ui-muted hover:text-ui-text"
+              "group flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 transition-colors duration-150",
+              active ? "text-ui-accent" : "text-ui-muted hover:text-ui-text"
             )}
           >
-            <Icon className="h-5 w-5" aria-hidden="true" />
+            <span
+              className={cn(
+                "flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150",
+                active ? "bg-ui-accent-muted" : "group-hover:bg-ui-surface-subtle"
+              )}
+            >
+              <Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
             <span className="max-w-full truncate text-[11px] font-medium">
               {tab.label}
             </span>

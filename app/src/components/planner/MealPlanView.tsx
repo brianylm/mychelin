@@ -1033,7 +1033,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-6">
+    <div className="flex-1 overflow-y-auto bg-ui-bg pb-28 md:pb-6">
       <div className="mx-auto max-w-5xl px-4 py-6">
         {renderHeader?.({ reloadPlans })}
         {/* Header with view toggle and navigation */}
@@ -1485,7 +1485,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
               className="fixed inset-0 z-30 bg-ui-scrim"
               onClick={() => setSelectedDayDate(null)}
             />
-            <div className="fixed inset-x-4 bottom-20 z-40 mx-auto max-w-lg rounded-xl bg-ui-surface-raised p-5 shadow-xl md:bottom-auto md:top-1/2 md:-translate-y-1/2">
+            <div className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-lg rounded-xl bg-ui-surface-raised p-5 shadow-xl md:bottom-auto md:top-1/2 md:-translate-y-1/2">
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-ui-text">
@@ -1857,7 +1857,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
               className="fixed inset-0 z-40 bg-ui-scrim"
               onClick={() => setBlockMenuSlot(null)}
             />
-            <div className="fixed inset-x-4 bottom-20 z-50 mx-auto max-w-sm rounded-xl bg-ui-surface-raised p-5 shadow-xl md:bottom-auto md:top-1/2 md:-translate-y-1/2">
+            <div className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-sm rounded-xl bg-ui-surface-raised p-5 shadow-xl md:bottom-auto md:top-1/2 md:-translate-y-1/2">
               <h3 className="text-sm font-semibold text-ui-text">
                 I&rsquo;m not eating
               </h3>

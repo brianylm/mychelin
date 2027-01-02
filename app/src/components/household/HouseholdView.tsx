@@ -352,7 +352,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-6">
+    <div className="flex-1 overflow-y-auto bg-ui-bg pb-28 md:pb-6">
       <div className="mx-auto max-w-2xl px-4 py-6">
         <div className="mb-6 flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ui-accent-muted text-ui-accent">

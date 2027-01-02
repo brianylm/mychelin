@@ -1044,7 +1044,7 @@ function RecipeWorkspaceContent({
           <div
             ref={fabRef}
             className="fixed right-5 z-50 flex flex-col items-end gap-3 md:hidden"
-            style={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
+            style={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }}
           >
             {/* Speed-dial options */}
             {fabOpen && (
