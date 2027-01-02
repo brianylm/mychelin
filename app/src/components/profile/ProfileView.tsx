@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui";
-import { Bell, BellOff, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Flame, House, Target } from "lucide-react";
+import { Bell, BellOff, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, House, Target } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { EditableField } from "@/components/ui/EditableField";
@@ -538,9 +538,6 @@ export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProp
               </div>
               <ChevronDown className={"mt-1 h-5 w-5 shrink-0 text-ui-muted transition group-hover:text-ui-accent " + (isRhythmOpen ? "rotate-180" : "")} />
             </button>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ui-accent text-ui-action-text">
-              <Flame className="h-5 w-5" />
-            </div>
           </div>
 
           {isRhythmOpen && (

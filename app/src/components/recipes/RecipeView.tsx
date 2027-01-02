@@ -59,6 +59,7 @@ import { BabyVersionPanel } from "@/components/baby/BabyVersionPanel";
 
 interface RecipeViewProps {
   onCookRecipe?: (recipeId: number) => void;
+  showFab?: boolean;
   /** Re-opens the onboarding welcome choices from the empty library. */
   onShowStartOptions?: () => void;
   /** Opens the photo-first flow for a new dish. */
@@ -365,7 +366,7 @@ function NextTryPanel({
   );
 }
 
-export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEditPlate }: RecipeViewProps) {
+export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, onAddDish, onEditPlate }: RecipeViewProps) {
   const {
     recipes,
     loading,
@@ -1687,7 +1688,7 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
   ].filter((v) => v !== null && v !== undefined && v !== "").length;
 
   return (
-    <div className="relative flex-1 overflow-y-auto bg-ui-bg">
+    <div className={`relative flex-1 overflow-y-auto bg-ui-bg ${showFab ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0" : ""}`}>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 py-4 md:gap-7 md:py-6">
         {/* ─── Core tier — always visible ──────────────── */}
 
@@ -1995,10 +1996,10 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
 
         {/* Cooking log & history — the improvement loop sits directly after
             the core recipe so the next cook is one glance away. */}
-        <div className="space-y-3">
+        <div className="space-y-3" aria-labelledby="cooking-log-heading">
           <div className="space-y-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
             <div className="min-w-0">
-              <h2 className="text-base font-semibold text-ui-text">
+              <h2 id="cooking-log-heading" className="text-base font-semibold text-ui-text">
                 Cooking log & history
               </h2>
             </div>
