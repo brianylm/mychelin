@@ -5,7 +5,7 @@ import { Camera, ImagePlus, Link2, Mic2, PencilLine } from "lucide-react";
 import { Button } from "@/components/ui";
 import { WorkflowDialog } from "@/components/ui/WorkflowDialog";
 import { findSimilarDishes } from "@/lib/dish-name";
-import { DEFAULT_FRAMING, PLATE_IDS, resolvePlate, type PlateFraming, type PlateId } from "@/lib/plates";
+import { DEFAULT_FRAMING, ROUND_PLATES, resolvePlate, type DishShape, type PlateFraming, type PlateId } from "@/lib/plates";
 import { preparePhoto } from "@/lib/prepare-photo";
 import type { CollectionDish } from "./DishCollection";
 import { DishNameCheck } from "./DishNameCheck";
@@ -51,7 +51,8 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
   const [step, setStep] = useState<Step>(existing?.imageUrl ? "plate" : "photo");
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(existing?.imageUrl ?? null);
-  const [plate, setPlate] = useState<PlateId>(() => current?.plate ?? PLATE_IDS[dishes.length % PLATE_IDS.length]);
+  const [plate, setPlate] = useState<PlateId>(() => current?.plate ?? ROUND_PLATES[dishes.length % ROUND_PLATES.length]);
+  const [shape, setShape] = useState<DishShape>(current?.shape ?? "circle");
   const [framing, setFraming] = useState<PlateFraming>(current?.framing ?? START_FRAMING);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,7 +107,7 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
         "The photo uploaded, but couldn't be set as the cover."
       );
     }
-    await send(`/api/recipes/${recipeId}/plate`, json("PUT", { plate, ...framing }), "The plate didn't save. Try again.");
+    await send(`/api/recipes/${recipeId}/plate`, json("PUT", { plate, shape, ...framing }), "The plate didn't save. Try again.");
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -195,7 +196,7 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
     <WorkflowDialog open onClose={onClose} title={titles[step]} footer={footer}>
       {step === "photo" && (
         <div className="flex flex-col gap-3">
-          <DishOnPlate plate={plate} photoUrl={null} framing={DEFAULT_FRAMING} className="mx-auto mb-3 max-w-[13rem]" />
+          <DishOnPlate plate={plate} shape={shape} photoUrl={null} framing={DEFAULT_FRAMING} className="mx-auto mb-3 max-w-[13rem]" />
           <PhotoInput capture disabled={busy} onFile={choosePhoto} icon={<Camera className="h-5 w-5" aria-hidden="true" />}>
             {busy ? "Opening photo…" : "Take a photo"}
           </PhotoInput>
@@ -225,6 +226,8 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
             plate={plate}
             framing={framing}
             onPlateChange={setPlate}
+            shape={shape}
+            onShapeChange={setShape}
             onFramingChange={setFraming}
           />
         </>
@@ -237,7 +240,7 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
             if (title) void saveNew();
           }}
         >
-          <DishOnPlate plate={plate} photoUrl={previewUrl} framing={framing} className="mx-auto max-w-[11rem]" />
+          <DishOnPlate plate={plate} shape={shape} photoUrl={previewUrl} framing={framing} className="mx-auto max-w-[11rem]" />
           <label className="mt-5 block text-sm font-semibold text-ui-text" htmlFor="dish-name">
             What do you call it?
           </label>
@@ -269,7 +272,7 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
 
       {step === "saved" && savedId !== null && (
         <div className="flex flex-col gap-2">
-          <DishOnPlate plate={plate} photoUrl={previewUrl} framing={framing} className="mx-auto max-w-[11rem]" />
+          <DishOnPlate plate={plate} shape={shape} photoUrl={previewUrl} framing={framing} className="mx-auto max-w-[11rem]" />
           <p className="mb-4 mt-2 text-center text-sm text-ui-muted">
             <span className="font-semibold text-ui-text">{title}</span> is in your collection.
           </p>

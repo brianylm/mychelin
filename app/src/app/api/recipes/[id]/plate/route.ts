@@ -4,14 +4,14 @@ import { db } from "@/db";
 import { recipes } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { canUserEditRecipe } from "@/lib/recipe-access";
-import { clampFraming, isPlateId, type DishPlate } from "@/lib/plates";
+import { clampFraming, isDishShape, isPlateId, type DishPlate } from "@/lib/plates";
 import { saveRecipePlate } from "@/lib/plate-store";
 
 export const preferredRegion = "hnd1";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-// PUT /api/recipes/[id]/plate  { plate, offsetX?, offsetY?, zoom? }
+// PUT /api/recipes/[id]/plate  { plate, shape?, offsetX?, offsetY?, zoom? }
 // Owner/editor only. Framing is tied to the recipe's current cover photo.
 export async function PUT(request: NextRequest, context: RouteContext) {
   try {
@@ -30,9 +30,13 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       .from(recipes)
       .where(eq(recipes.id, recipeId))
       .limit(1);
+    if (body.shape !== undefined && body.shape !== null && !isDishShape(body.shape)) {
+      return NextResponse.json({ error: "Choose one of the shapes" }, { status: 400 });
+    }
     const saved: DishPlate = {
       plate: body.plate,
       photoUrl: recipe?.imageUrl ?? null,
+      shape: isDishShape(body.shape) ? body.shape : null,
       ...clampFraming({
         offsetX: Number(body.offsetX ?? 0),
         offsetY: Number(body.offsetY ?? 0),

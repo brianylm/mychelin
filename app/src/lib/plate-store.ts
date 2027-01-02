@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { recipePlates } from "@/db/schema";
 import { ensureRecipePlatesTable } from "@/db/ensure-schema";
-import { clampFraming, isPlateId, type DishPlate } from "@/lib/plates";
+import { clampFraming, isDishShape, isPlateId, type DishPlate } from "@/lib/plates";
 
 // Saved plates for many recipes. Recipes without one are simply absent; the
 // client then draws a default plate. Decoration must never break the
@@ -15,7 +15,12 @@ export async function platesForRecipes(recipeIds: readonly number[]): Promise<Ma
     await ensureRecipePlatesTable();
     for (const row of await db.select().from(recipePlates).where(inArray(recipePlates.recipeId, ids))) {
       if (!isPlateId(row.plate)) continue;
-      result.set(row.recipeId, { plate: row.plate, photoUrl: row.photoUrl, ...clampFraming(row) });
+      result.set(row.recipeId, {
+        plate: row.plate,
+        photoUrl: row.photoUrl,
+        shape: isDishShape(row.shape) ? row.shape : null,
+        ...clampFraming(row),
+      });
     }
   } catch (error) {
     console.error("platesForRecipes failed:", error instanceof Error ? error.message : error);
@@ -28,6 +33,7 @@ export async function saveRecipePlate(recipeId: number, plate: DishPlate): Promi
   const values = {
     plate: plate.plate,
     photoUrl: plate.photoUrl,
+    shape: isDishShape(plate.shape) && plate.shape !== "circle" ? plate.shape : null,
     ...clampFraming(plate),
     updatedAt: new Date().toISOString(),
   };
