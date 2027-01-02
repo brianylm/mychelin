@@ -61,8 +61,12 @@ test("photo, plate, clashing name, then the recipe", async ({ page }) => {
     name: "dish.png", mimeType: "image/png", buffer: await drawDish(page),
   });
   await expect(dialog.getByText("Put it on a plate")).toBeVisible();
-  await dialog.getByRole("radio", { name: "Nyonya pink" }).check({ force: true });
+  await dialog.getByRole("radio", { name: "Nyonya phoenix plate" }).check({ force: true });
   await dialog.getByRole("slider", { name: "Zoom" }).fill("1.6");
+  // The photographic plate is an image: wait until it has really loaded.
+  await expect
+    .poll(() => dialog.locator('img[src="/vessels/nyonya-plate.webp"]').first().evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
   await page.screenshot({ path: path.join(shots, "photo-dish-plate.png"), scale: "css" });
   await dialog.getByRole("button", { name: "Name this dish" }).click();
 
@@ -80,7 +84,7 @@ test("photo, plate, clashing name, then the recipe", async ({ page }) => {
   await page.screenshot({ path: path.join(shots, "photo-dish-saved.png"), scale: "css" });
   expect(uploads()).toBe(1);
   const saved = (await recipesOf(page)).find((recipe) => recipe.title === "Mum's fried chicken");
-  expect(saved).toMatchObject({ hasRecipe: false, plate: { plate: "nyonya", zoom: 1.6 } });
+  expect(saved).toMatchObject({ hasRecipe: false, plate: { plate: "nyonya-plate", zoom: 1.6 } });
 
   await dialog.getByRole("button", { name: "Talk it through" }).click();
   await expect(page.getByRole("dialog").getByText("What will you speak?")).toBeVisible({ timeout: 30_000 });
@@ -128,7 +132,7 @@ test("another user cannot restyle someone's dish", async ({ page, browser }) => 
   const context = await browser.newContext();
   const other = await context.newPage();
   await signup(other, uniqueEmail(PREFIX), "PhotoDish123!", "Other Cook");
-  const response = await other.request.put(`http://localhost:3100/api/recipes/${recipe.id}/plate`, { data: { plate: "enamel" } });
+  const response = await other.request.put(`http://localhost:3100/api/recipes/${recipe.id}/plate`, { data: { plate: "enamel-plate" } });
   expect(response.status()).toBe(404);
   await context.close();
 });

@@ -719,6 +719,11 @@ export async function ensureRecipePlatesTable(): Promise<void> {
 
   try {
     if ((await existingObjects(client, ["recipe_plates"])).has("recipe_plates")) {
+      // Added 2027-01-02. Drizzle selects every schema column, so the column
+      // must exist before any read or plates would silently disappear.
+      if (!(await tableColumns(client, "recipe_plates")).has("shape")) {
+        await runDdl(client, [`ALTER TABLE recipe_plates ADD COLUMN shape text`], "ensureRecipePlatesTable shape");
+      }
       recipePlatesEnsured = true;
       return;
     }
@@ -735,6 +740,7 @@ export async function ensureRecipePlatesTable(): Promise<void> {
       offset_x real NOT NULL DEFAULT 0,
       offset_y real NOT NULL DEFAULT 0,
       zoom real NOT NULL DEFAULT 1,
+      shape text,
       updated_at text NOT NULL
     )`,
   ], "ensureRecipePlatesTable");

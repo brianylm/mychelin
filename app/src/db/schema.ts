@@ -257,6 +257,8 @@ export const recipePlates = sqliteTable("recipe_plates", {
   offsetX: real("offset_x").notNull().default(0),
   offsetY: real("offset_y").notNull().default(0),
   zoom: real("zoom").notNull().default(1),
+  // Crop shape on a top-down plate (lib/plates DISH_SHAPES); null = circle.
+  shape: text("shape"),
   updatedAt: text("updated_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString()),

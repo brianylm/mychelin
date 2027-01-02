@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { SharedHouseholdChip } from "@/components/household/SharedHouseholdChip";
 import { mondayOf } from "@/lib/week-start";
 import { readViewCache, useViewCacheMirror, viewUrls, writeViewCache } from "@/lib/view-cache";
+import { displayUnit } from "@/lib/shopping-units";
 
 interface ShoppingItem {
   key: string;
@@ -358,24 +359,17 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
           </Button>
         </div>
 
-        {/* Summary */}
-        {summary && (
-          <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ui-muted">
-            <span>Meals: {summary.mealCount}</span>
-            <span>Recipes: {summary.recipeCount}</span>
-            <span>To buy: {summary.itemCount}</span>
-          </div>
-        )}
-
         {/* Progress */}
         {totalItems > 0 && (
           <div className="mb-4 rounded-2xl border border-ui-border bg-ui-surface-raised p-4">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-medium text-ui-muted">
-                Progress
+                {summary
+                  ? `${summary.mealCount} meal${summary.mealCount === 1 ? "" : "s"} · ${summary.recipeCount} recipe${summary.recipeCount === 1 ? "" : "s"}`
+                  : "Progress"}
               </span>
               <span className="text-xs tabular-nums text-ui-muted">
-                {checkedCount}/{totalItems}
+                {checkedCount}/{totalItems} bought
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-ui-surface-subtle">
@@ -479,7 +473,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
             {Object.entries(grouped).map(([category, catItems]) => (
               <div key={category}>
                 <h3 className="mb-2 text-xs font-medium text-ui-muted">
-                  {category}
+                  {category === "Other" ? category : category.charAt(0).toUpperCase() + category.slice(1)}
                 </h3>
                 <div className="space-y-1">
                   {catItems.map((item) => {
@@ -548,7 +542,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
                           </p>
                           {item.quantityOnHand > 0 && item.quantityToBuy != null && (
                             <p className="text-[10px] text-ui-muted">
-                              {item.quantityOnHand} {item.unit} on hand
+                              {item.quantityOnHand} {displayUnit(item.quantityOnHand, item.unit)} on hand
                             </p>
                           )}
                           {item.approximate && (
@@ -583,7 +577,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
                     {item.name}
                     {item.quantity != null && (
                       <span className="ml-1 tabular-nums">
-                        {item.quantity} {item.unit}
+                        {item.quantity} {displayUnit(item.quantity, item.unit)}
                       </span>
                     )}
                   </p>

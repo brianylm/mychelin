@@ -66,7 +66,7 @@ export function DishCollection({
     )}
     <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4" aria-label="Your dishes">
       {ordered.map((dish) => {
-        const { plate, framing } = resolvePlate(dish);
+        const { plate, framing, shape } = resolvePlate(dish);
         return (
           <li key={dish.id} className="min-w-0">
             <button
@@ -75,7 +75,7 @@ export function DishCollection({
               aria-label={`Open ${dish.title}`}
               className="group block w-full rounded-xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus focus-visible:ring-offset-4"
             >
-              <DishOnPlate plate={plate} photoUrl={dish.imageUrl} framing={framing} />
+              <DishOnPlate plate={plate} shape={shape} photoUrl={dish.imageUrl} framing={framing} />
               <span className="mt-2.5 line-clamp-2 break-words px-1 text-sm font-semibold leading-5 text-ui-text transition-colors duration-150 group-hover:text-ui-accent">
                 {dish.title}
               </span>

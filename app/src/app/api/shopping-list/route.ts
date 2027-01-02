@@ -5,6 +5,7 @@ import {
   householdMemberBlocks,
   householdMembers,
   inventory,
+  ingredientCatalog,
   mealPlans,
   shoppingListItems,
   users,
@@ -16,6 +17,8 @@ import {
   ensurePlanningOwnershipColumns,
 } from "@/db/ensure-schema";
 import { getUserHousehold } from "@/lib/households";
+import { displayUnit } from "@/lib/shopping-units";
+import { buildCategoryResolver } from "@/lib/ingredient-category";
 import {
   blockedMembersForSlot,
   type HouseholdBlockScope,
@@ -71,7 +74,7 @@ function formatQuantity(value: number): string {
 
 function quantityLabel(quantity: number | null, unit: string): string {
   if (quantity == null || !Number.isFinite(quantity) || quantity <= 0) return unit || "as needed";
-  return [formatQuantity(quantity), unit].filter(Boolean).join(" ");
+  return [formatQuantity(quantity), displayUnit(quantity, unit)].filter(Boolean).join(" ");
 }
 
 function manualKey(name: string, unit: string): string {
@@ -122,6 +125,11 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const catalog = await db
+      .select({ name: ingredientCatalog.name, category: ingredientCatalog.category })
+      .from(ingredientCatalog);
+    const resolveCategory = buildCategoryResolver(catalog);
 
     const membership = await getUserHousehold(currentUser.id);
 
@@ -207,7 +215,8 @@ export async function GET(request: NextRequest) {
       for (const ingredient of mealPlan.recipe.ingredients) {
         const name = ingredient.catalogIngredient?.name || ingredient.name;
         const unit = ingredient.unit || "";
-        const category = ingredient.catalogIngredient?.category || null;
+        const category = ingredient.catalogIngredient?.category ||
+          resolveCategory(ingredient.catalogIngredient?.name || ingredient.name);
         const hasNumericQuantity =
           typeof ingredient.quantity === "number" &&
           Number.isFinite(ingredient.quantity) &&

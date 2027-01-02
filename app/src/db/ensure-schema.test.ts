@@ -47,6 +47,26 @@ afterEach(() => {
 });
 
 describe("ensure-schema probes", () => {
+  it("adds the plate shape column to an existing recipe_plates table once", async () => {
+    fake.objects.push("recipe_plates");
+    fake.columns.recipe_plates = ["recipe_id", "plate", "photo_url", "offset_x", "offset_y", "zoom", "updated_at"];
+    const schema = await import("./ensure-schema");
+    await schema.ensureRecipePlatesTable();
+    await schema.ensureRecipePlatesTable();
+    const statements = fake.execute.mock.calls.map(([stmt]) => typeof stmt === "string" ? stmt : stmt.sql);
+    expect(statements.filter((sql) => sql === "ALTER TABLE recipe_plates ADD COLUMN shape text")).toHaveLength(1);
+    expect(statements.some((sql) => sql.startsWith("CREATE TABLE"))).toBe(false);
+  });
+
+  it("leaves recipe_plates alone when the shape column exists", async () => {
+    fake.objects.push("recipe_plates");
+    fake.columns.recipe_plates = ["recipe_id", "plate", "shape"];
+    const schema = await import("./ensure-schema");
+    await schema.ensureRecipePlatesTable();
+    const statements = fake.execute.mock.calls.map(([stmt]) => typeof stmt === "string" ? stmt : stmt.sql);
+    expect(statements.some((sql) => sql.startsWith("ALTER") || sql.startsWith("CREATE"))).toBe(false);
+  });
+
   it("skips baby DDL when both tables and indexes exist", async () => {
     fake.objects.push("baby_profiles", "baby_foods", "baby_profiles_user_id_idx", "baby_foods_baby_profile_id_idx");
     const schema = await import("./ensure-schema");
