@@ -12,6 +12,7 @@ import { Header } from "@/components/layout/Header";
 import { AuthScreen } from "@/components/auth/AuthScreen";
 import { LoadingAnimation } from "@/components/ui/LoadingAnimation";
 import { BottomNav, type AppView } from "@/components/layout/BottomNav";
+import { addButtonImage, useAddButtonStyle } from "@/components/layout/useAddButtonStyle";
 import { DesktopNav } from "@/components/layout/DesktopNav";
 import { useToast } from "@/context/ToastContext";
 import { FIRST_COOK_MISSION_ENABLED, HOUSEHOLDS_ENABLED } from "@/lib/feature-flags";
@@ -25,7 +26,7 @@ import { PlanBabyMealIdeas } from "@/components/baby/BabyMealIdeas";
 import type { CollectionDish } from "@/components/collection/DishCollection";
 import type { RecipeRoute } from "@/components/collection/PhotoDishFlow";
 import { isPlaceholderTitle } from "@/lib/dish-name";
-import { Camera, ChevronLeft, Link, Mic2, PencilLine, Plus, Sparkles } from "lucide-react";
+import { Camera, ChevronLeft, Link, Mic2, PencilLine, Sparkles } from "lucide-react";
 
 // Household settings and the cooking log open from Profile rather than
 // the main nav, so they carry a way back.
@@ -907,6 +908,7 @@ function RecipeWorkspaceContent({
   // "Add recipe" is on every tab (B, 2027-01-02); the add flows switch to the
   // library themselves. RecipeView only uses this for its bottom padding.
   const showFab = !isSidebarOpen;
+  const [addButtonStyle] = useAddButtonStyle();
 
   // First Recipe Guided Mission card: post-onboarding, before the first
   // attempt, and not dismissed this session.
@@ -1046,8 +1048,9 @@ function RecipeWorkspaceContent({
 
           <div
             ref={fabRef}
-            // Below dialogs and Cook with me (z-50) unless its own menu is open.
-            className={`fixed right-4 flex flex-col items-end gap-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:right-8 md:bottom-8 ${fabOpen ? "z-50" : "z-30"}`}
+            // In line with the floating nav on phones (same height and bottom
+            // edge). Below dialogs and Cook with me (z-50) unless its menu is open.
+            className={`fixed right-4 flex flex-col items-end gap-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] md:right-8 md:bottom-8 ${fabOpen ? "z-50" : "z-30"}`}
           >
             {/* Speed-dial options */}
             {fabOpen && (
@@ -1128,13 +1131,16 @@ function RecipeWorkspaceContent({
               onClick={() => setFabOpen((v) => !v)}
               aria-label={fabOpen ? "Close menu" : "Add recipe"}
               aria-expanded={fabOpen}
-              className={`flex h-14 items-center justify-center gap-2 rounded-full bg-ui-accent text-sm font-semibold text-ui-action-text shadow-[0_10px_28px_-8px_rgb(128_0_32/0.55)] ring-1 ring-white/10 transition-[transform,background-color,width] duration-150 hover:brightness-110 active:scale-95 ${fabOpen ? "w-14" : "pl-4 pr-5"}`}
+              className="relative h-16 w-16 rounded-full shadow-[0_8px_20px_-8px_rgb(40_20_20/0.55)] transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus focus-visible:ring-offset-2 active:scale-95"
             >
-              <Plus
-                className={`h-6 w-6 shrink-0 transition-transform duration-150 ${fabOpen ? "rotate-45" : ""}`}
+              {/* The tableware disc turns a quarter so its + reads as an x when the menu is open. */}
+              <img
+                src={addButtonImage(addButtonStyle)}
+                alt=""
                 aria-hidden="true"
+                draggable={false}
+                className={`h-full w-full select-none rounded-full object-contain transition-transform duration-200 ${fabOpen ? "rotate-45" : ""}`}
               />
-              {!fabOpen && <span>Add recipe</span>}
             </button>
           </div>
         </>

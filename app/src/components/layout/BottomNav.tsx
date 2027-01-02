@@ -37,7 +37,8 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
   // A floating pill above the bottom edge (and the phone's gesture bar).
   return (
     <nav
-      className="fixed inset-x-4 z-30 mx-auto flex h-16 max-w-md items-center justify-around rounded-full border border-ui-border bg-ui-surface-raised/95 px-2 shadow-ui-raised backdrop-blur md:hidden"
+      // Leaves room on the right for the round Add recipe button (64 px + gap).
+      className="fixed left-4 right-[5.5rem] z-30 flex h-16 items-center justify-around rounded-full border border-ui-border bg-ui-surface-raised/95 px-2 shadow-ui-raised backdrop-blur md:hidden"
       style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
       aria-label="Primary"
     >

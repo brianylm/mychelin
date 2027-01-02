@@ -17,6 +17,7 @@ import { BABY_FOODS_ENABLED, HOUSEHOLDS_ENABLED } from "@/lib/feature-flags";
 import { BabyProfileSection } from "@/components/baby/BabyProfileSection";
 import { BabyFoodsView } from "@/components/baby/BabyFoodsView";
 import { fetchViewJson, viewCacheKey, viewUrls } from "@/lib/view-cache";
+import { ADD_BUTTON_NAMES, ADD_BUTTON_STYLES, addButtonImage, useAddButtonStyle } from "@/components/layout/useAddButtonStyle";
 
 const GOAL_OPTIONS = [1, 2, 3, 4, 5, 6];
 
@@ -708,6 +709,8 @@ export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProp
           </div>
         </div>
 
+        <AddButtonStylePicker />
+
         <div className="space-y-4">
           <div className={`flex items-center justify-between${showPasswordForm ? " mb-4" : ""}`}>
             <h2 className="text-lg font-semibold text-ui-text">Security</h2>
@@ -909,3 +912,34 @@ export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProp
     </div>
   );
 }
+
+// The round "Add recipe" button's look, saved on this device.
+function AddButtonStylePicker() {
+  const [style, setStyle] = useAddButtonStyle();
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-lg font-semibold text-ui-text">Add recipe button</legend>
+      <p className="text-sm text-ui-muted">Pick the dish for the round + button. Saved on this device.</p>
+      <div className="flex flex-wrap gap-3">
+        {ADD_BUTTON_STYLES.map((id) => (
+          <label key={id} className="cursor-pointer">
+            <input
+              type="radio"
+              name="add-button-style"
+              value={id}
+              checked={style === id}
+              onChange={() => setStyle(id)}
+              className="peer sr-only"
+              aria-label={ADD_BUTTON_NAMES[id]}
+            />
+            <span className="flex w-20 flex-col items-center gap-1.5 rounded-2xl border-2 border-transparent p-2 text-center text-[11px] leading-tight text-ui-muted transition-colors hover:bg-ui-surface-subtle peer-checked:border-ui-accent peer-checked:text-ui-text peer-focus-visible:ring-2 peer-focus-visible:ring-ui-focus">
+              <img src={addButtonImage(id)} alt="" aria-hidden="true" className="h-12 w-12 rounded-full object-contain" />
+              {ADD_BUTTON_NAMES[id]}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
