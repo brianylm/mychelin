@@ -1,6 +1,6 @@
 # Work Packet Draft: Host Planner
 
-Status: NOT READY. Open decisions below must be settled with B before any code.
+Status: READY. Decisions locked with B on 2027-01-02.
 Owner: Claude + B
 Source: B, 2026-12-25.
 Order: after the photo-first collection and recorded-chat capture ship.
@@ -38,13 +38,31 @@ Take the thinking out of hosting. Two ways in, one result: a menu that works tog
 - Guest names and allergies are health data about other people. Store the least possible.
 - Text AI uses prepaid DeepSeek, or free-tier Gemini.
 
-## Open decisions for B
+## Locked decisions (B, 2027-01-02)
 
-1. Dishes come from: B's own collection only, or the collection plus new ideas clearly marked as new?
-   Recommendation: collection first, new ideas to fill gaps.
-2. Guests: typed fresh each time, or saved ("the Tans: no beef")? Recommendation: fresh in v1.
-3. How firm is a preference: at least how many dishes must a non-spicy guest be able to eat?
-4. Default size: how many dishes for 4, 6 and 10 people?
+1. **Dish source:** B's collection first; gaps (for example no vegetable dish) are filled with new
+   ideas, each clearly labelled "New idea" and saveable as a recipe.
+2. **Guests:** guest groups can be saved and reused ("the Tans: 6 people, 1 no beef, 1 no spicy").
+   v1 safeguards, because this is health data about other people:
+   - Store only a label B chooses, the headcount, and the no-go / preference list. No full names,
+     no free-text medical notes.
+   - Owner-only (not shared with the household in v1), included in Download my data and removed by
+     Delete my account; one line on the privacy page.
+   - A group can be edited or deleted at any time; typing a one-off group without saving stays
+     possible.
+3. **Preferences** (for example not spicy): that guest must be able to eat at least 2 of the main
+   dishes, and spicy dishes get a "serve the chilli on the side" tip where the chilli is separable.
+   Allergies and no-gos always remove or swap a dish.
+4. **Menu size (generous):** 4 people: 4 dishes + rice. 6 people: 6 dishes + rice + soup.
+   10 people: 8 dishes + rice + soup. Other sizes interpolate; B can add or remove a dish.
+
+## v1 assumptions
+
+- "Main dishes" excludes rice and soup when counting the 2-dish preference rule.
+- A dish with no ingredient list is "ingredients unknown": never counted as safe for a guest with an
+  allergy or no-go.
+- New ideas come from the built-in recipe set first, then text AI (prepaid DeepSeek or free-tier
+  Gemini), and pass the same rule-based allergy check.
 
 ## Suggested slices
 
