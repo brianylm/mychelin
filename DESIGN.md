@@ -9,7 +9,7 @@ This document applies the central Agrippa doctrine in `/home/cluser/.openclaw/wo
 The next uplift must preserve the parts of the current product that already feel like Mychelin:
 
 - Keep DM Sans for application UI, Newsreader for editorial and recipe titles, and Libre Baskerville for the logo.
-- Keep the rounded top navigation and dark active-tab pills. Use pills only for active tabs and filters, never for flags, statuses, or counts.
+- Keep the rounded top navigation and dark active-tab pills. Buttons are pills (rounded-full; icon-only buttons are circles) since B's 2027-01-03 call; cards, inputs, list rows and photo tiles keep their corners. Still no pills for statuses or counts.
 - Reserve the most rounded shape for branded navigation. Use restrained 8-12px corners for ordinary controls and work surfaces.
 - Keep the warm paper canvas, white work surfaces, and burgundy accents. Borders belong to real objects (cards, inputs, dialogs); pick a border or a shadow, not both.
 - Make desktop layouts properly desktop-aware. The recipe sidebar belongs to Library; Planner, Shopping, Fridge, Activity, and Profile should retain their usable width.
@@ -48,7 +48,7 @@ The uplift is delivered one reversible surface at a time. Shared primitives may 
 
 ## Restraint Rules (2026-10-29)
 
-Follow the "Restraint rules" in `AGRIPPA_UI.md`: no decorative pills or badges, no italics, no negative letter-spacing, one idea per region, whitespace before dividers, one subtle tint per color role, borders only on real objects, no section numbering, no monospace or code-styled labels, card corners 16px or less, no glass or gradient washes. These override older lines in this file.
+Follow the "Restraint rules" in `AGRIPPA_UI.md`: no decorative pills or badges (buttons are pills, see above), no italics except for the cook's own words quoted back to them (B, 2027-01-03), no negative letter-spacing, one idea per region, whitespace before dividers, one subtle tint per color role, borders only on real objects, no section numbering, no monospace or code-styled labels, card corners 16px or less, no glass or gradient washes. These override older lines in this file.
 
 Open product exceptions (to be decided by B, not removed silently): the Cooking Card ingredient × step grid (B's 2026-08-03 merged-block decision) and the hand-drawn loading illustrations.
 
