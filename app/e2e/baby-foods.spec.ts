@@ -82,7 +82,10 @@ test("fresh account opts in, manages foods, restores, disables and deletes data"
   await optIn.getByLabel("Baby's birth month").fill(monthOffset(6));
   await optIn.getByRole("button", { name: "Turn on baby foods" }).click();
   await expect(page.getByRole("heading", { name: "Baby foods", exact: true })).toBeVisible();
-  await expect(page.getByText("Baby meal ideas this week", { exact: true })).toBeVisible();
+  // Meal ideas live on the Plan tab only (2027-01-02).
+  await expect(page.getByText("Baby meal ideas this week", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^(Meal )?Plan$/ }).first().click();
+  await expect(page.getByTestId("baby-meal-ideas")).toBeVisible();
   await expect(page.getByTestId("baby-idea")).toHaveCount(3);
   await page.getByTestId("baby-idea").first().click();
   const ideaDialog = page.getByRole("dialog");
@@ -91,9 +94,9 @@ test("fresh account opts in, manages foods, restores, disables and deletes data"
   await expect(ideaDialog.getByRole("heading", { name: "For the adults" })).toBeVisible();
   await ideaDialog.getByRole("button", { name: "Add to plan" }).click();
   await expect(ideaDialog.getByRole("status")).toContainText("Added to");
-  await ideaDialog.getByRole("button", { name: "Flag to try soon" }).click();
-  await expect(ideaDialog.getByRole("status")).toContainText("Flagged.");
-  await expect(ideaDialog.getByText("Flagged to try soon", { exact: true })).toBeVisible();
+  await ideaDialog.getByRole("button", { name: "Save to my recipes" }).click();
+  await expect(ideaDialog.getByRole("status")).toContainText("Saved.");
+  await expect(ideaDialog.getByText("Saved to your recipes", { exact: true })).toBeVisible();
   // The iron-rich pick for an untried starter list always has at least one untried food.
   const markTried = ideaDialog.getByRole("button", { name: "Mark tried today" });
   const untried = await markTried.count();
@@ -102,8 +105,6 @@ test("fresh account opts in, manages foods, restores, disables and deletes data"
   await expect(markTried).toHaveCount(untried - 1);
   await page.keyboard.press("Escape");
   await expect(ideaDialog).toHaveCount(0);
-  await page.getByRole("button", { name: /^(Meal )?Plan$/ }).first().click();
-  await expect(page.getByTestId("baby-meal-ideas")).toBeVisible();
   expect(plannedTitle).toBeTruthy();
   // The planned idea appears in the calendar as a cookable meal.
   await expect(page.getByRole("button", { name: `Cook ${plannedTitle}`, exact: true }).first()).toBeVisible();

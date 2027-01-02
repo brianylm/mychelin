@@ -13,7 +13,7 @@ export interface BabyFitCopy {
   detail: string;
   /** "Leave out of baby's portion: salt, soy sauce" or null. */
   leaveOut: string | null;
-  /** "New for baby: egg. Offer it on its own first." or null. */
+  /** "New for baby: egg. Offer it early in the day, one new allergen at a time, ..." or null. */
   allergen: string | null;
   tone: BabyFitTone;
 }
@@ -27,7 +27,7 @@ export function babyFitCopy(fit: BabyFit): BabyFitCopy {
   const leaveOutNames = list(fit.leaveOut.map((item) => item.name));
   const leaveOut = leaveOutNames ? `Leave out of baby's portion: ${leaveOutNames}` : null;
   const allergen = fit.newAllergens.length > 0
-    ? `New for baby: ${list(fit.newAllergens)}. Offer ${fit.newAllergens.length === 1 ? "it" : "each"} on its own first.`
+    ? `New for baby: ${list(fit.newAllergens)}. Offer ${fit.newAllergens.length === 1 ? "it" : "each"} early in the day, one new allergen at a time, and watch for a reaction.`
     : null;
 
   // Guidance from the Baby version rules: the label is its summary, so the

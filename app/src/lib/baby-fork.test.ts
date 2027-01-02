@@ -179,3 +179,15 @@ describe("containsPhrase plurals", () => {
     expect(containsPhrase(normalizeFoodText("watercress"), "cress")).toBe(false);
   });
 });
+
+describe("Leave out of baby's portion", () => {
+  it("keeps an item out of the baby's portion exactly like Not yet", () => {
+    const base = [{ name: "Test meat A", status: "offer" as const, foodGroup: "iron" }];
+    const ing = [{ name: "Test meat A" }, { name: "Salt" }];
+    const steps = [{ content: "Boil test meat A", stepNumber: 1 }, { content: "Add salt", stepNumber: 2 }];
+    const notYet = classifyBabyFit(ing, steps, [...base, { name: "Salt", status: "hold_back" as const, foodGroup: "other" }]);
+    const leaveOut = classifyBabyFit(ing, steps, [...base, { name: "Salt", status: "leave_out" as const, foodGroup: "other" }]);
+    expect(leaveOut).toEqual(notYet);
+    expect(leaveOut.leaveOut.map((item) => item.name)).toContain("Salt");
+  });
+});

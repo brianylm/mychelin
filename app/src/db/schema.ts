@@ -859,7 +859,7 @@ export const babyFoods = sqliteTable("baby_foods", {
   name: text("name").notNull(),
   foodGroup: text("food_group").$type<"iron" | "vegetable" | "carb" | "fruit" | "fat" | "other">().notNull(),
   serveNote: text("serve_note").notNull().default(""),
-  status: text("status").$type<"offer" | "hold_back" | "never">().notNull().default("offer"),
+  status: text("status").$type<"offer" | "hold_back" | "leave_out" | "never">().notNull().default("offer"),
   note: text("note").notNull().default(""),
   allergen: integer("allergen", { mode: "boolean" }).notNull().default(false),
   firstTriedAt: text("first_tried_at"),
