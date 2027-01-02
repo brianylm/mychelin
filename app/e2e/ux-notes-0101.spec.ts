@@ -48,8 +48,10 @@ test("collection search, book names, header save chip and the adults-only switch
   });
   await page.goto(`/app?recipe=${salted.id}`);
   await expect(page.getByTestId("baby-fit-note")).toBeVisible();
+  await page.locator("header").first().screenshot({ path: "../.verify/shots/header-baby-on.png" });
   await page.getByRole("button", { name: /Baby guidance on/ }).click();
   await expect(page.getByTestId("baby-fit-note")).toHaveCount(0);
+  await page.locator("header").first().screenshot({ path: "../.verify/shots/header-baby-off.png" });
   await page.reload();
   await expect(page.getByRole("button", { name: /Adults only/ })).toBeVisible();
   await expect(page.getByTestId("baby-fit-note")).toHaveCount(0);
