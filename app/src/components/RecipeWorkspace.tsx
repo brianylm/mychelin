@@ -904,7 +904,9 @@ function RecipeWorkspaceContent({
     }
   }, [createDraftForCapture, createDraftForConversation, onboardingStart, openMission, openPhotoDish, qc]);
 
-  const showFab = currentView === "recipes" && !isSidebarOpen;
+  // "Add recipe" is on every tab (B, 2027-01-02); the add flows switch to the
+  // library themselves. RecipeView only uses this for its bottom padding.
+  const showFab = !isSidebarOpen;
 
   // First Recipe Guided Mission card: post-onboarding, before the first
   // attempt, and not dismissed this session.
@@ -1028,7 +1030,7 @@ function RecipeWorkspaceContent({
 
       {/* ── Mobile FAB speed-dial ─────────────────────────────
           Entry routes: import from link, write or paste, conversation, or Ask Mychelin.
-          Only on the Recipes tab, only on mobile, hidden when
+          On every tab and screen size, hidden when
           the sidebar drawer is open. */}
       {showFab && (
         <>
@@ -1037,15 +1039,15 @@ function RecipeWorkspaceContent({
             <button
               type="button"
               aria-label="Close create recipe menu"
-              className="fixed inset-0 z-40 bg-ui-scrim md:hidden"
+              className="fixed inset-0 z-40 bg-ui-scrim"
               onClick={() => setFabOpen(false)}
             />
           )}
 
           <div
             ref={fabRef}
-            className="fixed right-5 z-50 flex flex-col items-end gap-3 md:hidden"
-            style={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }}
+            // Below dialogs and Cook with me (z-50) unless its own menu is open.
+            className={`fixed right-4 flex flex-col items-end gap-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:right-8 md:bottom-8 ${fabOpen ? "z-50" : "z-30"}`}
           >
             {/* Speed-dial options */}
             {fabOpen && (
@@ -1124,14 +1126,15 @@ function RecipeWorkspaceContent({
             <button
               type="button"
               onClick={() => setFabOpen((v) => !v)}
-              aria-label={fabOpen ? "Close menu" : "New recipe"}
+              aria-label={fabOpen ? "Close menu" : "Add recipe"}
               aria-expanded={fabOpen}
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-ui-action text-ui-action-text shadow-ui-overlay ring-1 ring-ui-night-line transition-transform hover:bg-ui-accent active:scale-95"
+              className={`flex h-14 items-center justify-center gap-2 rounded-full bg-ui-accent text-sm font-semibold text-ui-action-text shadow-[0_10px_28px_-8px_rgb(128_0_32/0.55)] ring-1 ring-white/10 transition-[transform,background-color,width] duration-150 hover:brightness-110 active:scale-95 ${fabOpen ? "w-14" : "pl-4 pr-5"}`}
             >
               <Plus
-                className={`h-6 w-6 transition-transform duration-150 ${fabOpen ? "rotate-45" : ""}`}
+                className={`h-6 w-6 shrink-0 transition-transform duration-150 ${fabOpen ? "rotate-45" : ""}`}
                 aria-hidden="true"
               />
+              {!fabOpen && <span>Add recipe</span>}
             </button>
           </div>
         </>

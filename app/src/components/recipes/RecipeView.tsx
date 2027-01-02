@@ -328,9 +328,10 @@ function NextTryPanel({
       </div>
 
       {nextTry.notes && (
-        <p className="text-sm leading-6 text-ui-text">
-          {nextTry.notes}
-        </p>
+        <div>
+          <p className="text-xs font-semibold text-ui-muted">Your note</p>
+          <p className="mt-0.5 text-sm italic leading-6 text-ui-text">“{nextTry.notes}”</p>
+        </div>
       )}
 
       <div className="grid gap-6 md:grid-cols-2">

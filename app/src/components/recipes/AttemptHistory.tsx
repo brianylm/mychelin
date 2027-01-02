@@ -24,6 +24,15 @@ interface AttemptHistoryProps {
   onSuggestTweaks?: (attempt: { cookedAt: string; notes: string | null; nextTime: string | null }) => void;
 }
 
+// Logged cooks may start with "Close to home: 4/5." (added by the app), then
+// the cook's own words.
+function cookNote(notes: string | null): { closeness: string | null; text: string | null } {
+  if (!notes) return { closeness: null, text: null };
+  const match = notes.match(/^(?:Close to home|Closeness): ([\d.]+)\/5\.?\s*/);
+  const text = (match ? notes.slice(match[0].length) : notes).trim();
+  return { closeness: match ? match[1] : null, text: text || null };
+}
+
 function formatCookedAt(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
@@ -370,11 +379,22 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
                         ))}
                       </ul>
                     )}
+                    {/* The cook's own words are italic and quoted; app text stays upright. */}
+                    {cookNote(attempt.notes).closeness && (
+                      <p className="mt-3 text-xs font-semibold text-ui-muted">
+                        Close to home: {cookNote(attempt.notes).closeness}/5
+                      </p>
+                    )}
+                    {cookNote(attempt.notes).text && (
+                      <div className="mt-3">
+                        <p className="text-xs font-semibold text-ui-muted">Your notes</p>
+                        <p className="mt-0.5 text-sm italic leading-6 text-ui-text">“{cookNote(attempt.notes).text}”</p>
+                      </div>
+                    )}
                     {attempt.nextTime && (
-                      <div className="mt-6">
-                        <p className="text-sm text-ui-muted">
-                          <span className="font-semibold text-ui-text">Next time:</span> {attempt.nextTime}
-                        </p>
+                      <div className="mt-4">
+                        <p className="text-xs font-semibold text-ui-muted">Your note for next time</p>
+                        <p className="mt-0.5 text-sm italic leading-6 text-ui-text">“{attempt.nextTime}”</p>
                       </div>
                     )}
                   </>
