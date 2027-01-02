@@ -1,18 +1,19 @@
 // Plate designs for the dish collection, and how a photo is framed on one.
 // Pure helpers only: safe to import from both client and server.
 
-// The original eight drawn plates (SVG in PlateArt). Saved dishes use them,
-// so their ids never change.
-const DRAWN_PLATE_IDS = [
-  "porcelain",
-  "enamel",
-  "nyonya",
-  "celadon",
-  "bluewave",
-  "kopitiam",
-  "claypot",
-  "bananaleaf",
-] as const;
+// Saved before the photographic set (2027-01-02): the drawn plate ids still
+// in recipe_plates show as their photographic twin. Stored values are not
+// rewritten, so older code keeps working after a rollback.
+const LEGACY_PLATES = {
+  porcelain: "enamel-plate",
+  enamel: "enamel-plate",
+  nyonya: "nyonya-plate",
+  celadon: "celadon-lotus-bowl",
+  bluewave: "bluewhite-plate",
+  kopitiam: "melamine-bowl",
+  claypot: "claypot-pot",
+  bananaleaf: "bluewhite-plate",
+} as const;
 
 // Where the photo sits, as percentages of the square image.
 export interface FoodArea {
@@ -60,34 +61,25 @@ export const PHOTO_VESSELS = {
   "cornflower-oval": { name: "Cornflower dish", group: "home", view: "oval", area: { left: 21.2, top: 29.93, width: 57.6, height: 40.13 } },
 } as const satisfies Record<string, PhotoVessel>;
 
-type PhotoVesselId = keyof typeof PHOTO_VESSELS;
-type DrawnPlateId = (typeof DRAWN_PLATE_IDS)[number];
+export type PlateId = keyof typeof PHOTO_VESSELS;
 
-export type PlateId = DrawnPlateId | PhotoVesselId;
+export const PLATE_IDS = Object.keys(PHOTO_VESSELS) as PlateId[];
 
-export const PLATE_IDS: readonly PlateId[] = [...DRAWN_PLATE_IDS, ...(Object.keys(PHOTO_VESSELS) as PhotoVesselId[])];
-
-const DRAWN_NAMES: Record<DrawnPlateId, string> = {
-  porcelain: "White porcelain",
-  enamel: "Blue-rim enamel",
-  nyonya: "Nyonya pink",
-  celadon: "Celadon",
-  bluewave: "Blue wave",
-  kopitiam: "Kopitiam green",
-  claypot: "Claypot",
-  bananaleaf: "Banana leaf",
-};
-
-export function photoVessel(plate: PlateId): PhotoVessel | null {
-  return plate in PHOTO_VESSELS ? PHOTO_VESSELS[plate as PhotoVesselId] : null;
+export function photoVessel(plate: PlateId): PhotoVessel {
+  return PHOTO_VESSELS[plate];
 }
 
-export const PLATE_NAMES = Object.fromEntries(
-  PLATE_IDS.map((id) => [id, photoVessel(id)?.name ?? DRAWN_NAMES[id as DrawnPlateId]])
-) as Record<PlateId, string>;
+export const PLATE_NAMES = Object.fromEntries(PLATE_IDS.map((id) => [id, PHOTO_VESSELS[id].name])) as Record<PlateId, string>;
 
-export function vesselImage(plate: PlateId): string | null {
-  return photoVessel(plate) ? `/vessels/${plate}.webp` : null;
+export function vesselImage(plate: PlateId): string {
+  return `/vessels/${plate}.webp`;
+}
+
+/** A stored plate id as it should be drawn now: photo ids as is, old drawn ids as their twin. */
+export function normalizePlateId(value: unknown): PlateId | null {
+  if (typeof value !== "string") return null;
+  if (value in PHOTO_VESSELS) return value as PlateId;
+  return value in LEGACY_PLATES ? LEGACY_PLATES[value as keyof typeof LEGACY_PLATES] : null;
 }
 
 const GROUP_TITLES: [VesselGroup, string][] = [
@@ -102,26 +94,22 @@ const GROUP_TITLES: [VesselGroup, string][] = [
 export const VESSEL_GROUPS: { title: string; ids: readonly PlateId[] }[] = [
   ...GROUP_TITLES.map(([group, title]) => ({
     title,
-    ids: (Object.keys(PHOTO_VESSELS) as PhotoVesselId[]).filter((id) => PHOTO_VESSELS[id].group === group),
+    ids: PLATE_IDS.filter((id) => PHOTO_VESSELS[id].group === group),
   })),
-  { title: "Drawn plates", ids: DRAWN_PLATE_IDS },
 ];
 
 /** The photo sits behind the vessel and shows through its opening. */
 export function isSideView(plate: PlateId): boolean {
-  return photoVessel(plate)?.view === "side";
+  return PHOTO_VESSELS[plate].view === "side";
 }
 
 /** Drawn plates and top-down photo plates let the photo be cut to a shape. */
 export function hasShapes(plate: PlateId): boolean {
-  const vessel = photoVessel(plate);
-  return !vessel || vessel.view === "top";
+  return PHOTO_VESSELS[plate].view === "top";
 }
 
-const ROUND_AREA: FoodArea = { left: 18, top: 18, width: 64, height: 64 };
-
 export function foodAreaFor(plate: PlateId): FoodArea {
-  return photoVessel(plate)?.area ?? ROUND_AREA;
+  return PHOTO_VESSELS[plate].area;
 }
 
 // How the photo is cut on a top-down plate. Side views use their opening.
@@ -206,13 +194,12 @@ export function clampFraming(framing: PlateFraming): PlateFraming {
   return { zoom, offsetX: safe(framing.offsetX), offsetY: safe(framing.offsetY) };
 }
 
-// Dishes saved before plates existed still get a varied, stable plate.
-// The original eight round plates. Defaults come only from these, so adding
-// new plates never changes the plate an existing dish already shows.
-export const ROUND_PLATES: readonly PlateId[] = DRAWN_PLATE_IDS;
+// Dishes without a chosen plate get a varied, stable vessel. The kopitiam
+// cup suits drinks, so it is never a default.
+export const DEFAULT_PLATES: readonly PlateId[] = PLATE_IDS.filter((id) => id !== "kopitiam-cup");
 
 export function defaultPlateFor(recipeId: number): PlateId {
-  return ROUND_PLATES[Math.abs(Math.trunc(recipeId)) % ROUND_PLATES.length];
+  return DEFAULT_PLATES[Math.abs(Math.trunc(recipeId)) % DEFAULT_PLATES.length];
 }
 
 // What to draw for a dish. Framing only applies to the photo it was made for.
@@ -220,7 +207,7 @@ export function resolvePlate(
   recipe: { id: number; imageUrl?: string | null; plate?: DishPlate | null }
 ): { plate: PlateId; framing: PlateFraming; shape: DishShape } {
   const saved = recipe.plate;
-  const plate = saved && isPlateId(saved.plate) ? saved.plate : defaultPlateFor(recipe.id);
+  const plate = (saved && normalizePlateId(saved.plate)) || defaultPlateFor(recipe.id);
   const shape = saved && isDishShape(saved.shape) ? saved.shape : "circle";
   const framing =
     saved && saved.photoUrl && saved.photoUrl === recipe.imageUrl

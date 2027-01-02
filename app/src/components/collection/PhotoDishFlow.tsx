@@ -5,7 +5,7 @@ import { Camera, ImagePlus, Link2, Mic2, PencilLine } from "lucide-react";
 import { Button } from "@/components/ui";
 import { WorkflowDialog } from "@/components/ui/WorkflowDialog";
 import { findSimilarDishes } from "@/lib/dish-name";
-import { DEFAULT_FRAMING, ROUND_PLATES, resolvePlate, type DishShape, type PlateFraming, type PlateId } from "@/lib/plates";
+import { DEFAULT_FRAMING, DEFAULT_PLATES, resolvePlate, type DishShape, type PlateFraming, type PlateId } from "@/lib/plates";
 import { preparePhoto } from "@/lib/prepare-photo";
 import type { CollectionDish } from "./DishCollection";
 import { DishNameCheck } from "./DishNameCheck";
@@ -51,7 +51,7 @@ export function PhotoDishFlow({ dishes, existing = null, onClose, onSaved, onAdd
   const [step, setStep] = useState<Step>(existing?.imageUrl ? "plate" : "photo");
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(existing?.imageUrl ?? null);
-  const [plate, setPlate] = useState<PlateId>(() => current?.plate ?? ROUND_PLATES[dishes.length % ROUND_PLATES.length]);
+  const [plate, setPlate] = useState<PlateId>(() => current?.plate ?? DEFAULT_PLATES[dishes.length % DEFAULT_PLATES.length]);
   const [shape, setShape] = useState<DishShape>(current?.shape ?? "circle");
   const [framing, setFraming] = useState<PlateFraming>(current?.framing ?? START_FRAMING);
   const [name, setName] = useState("");

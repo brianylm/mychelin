@@ -22,7 +22,7 @@ const startOptions: Array<{ value: FirstCaptureMode; title: string; body: string
   { value: "starter", title: "Nothing yet", body: "Start from a simple local dish and make it yours." },
 ];
 
-const WELCOME_PLATES: PlateId[] = ["nyonya", "bananaleaf", "bluewave"];
+const WELCOME_PLATES: PlateId[] = ["rooster-bowl", "brass-batil", "nyonya-bowl"];
 
 function trackOnboarding(
   eventName: "onboarding_viewed" | "onboarding_option_picked" | "onboarding_skipped",

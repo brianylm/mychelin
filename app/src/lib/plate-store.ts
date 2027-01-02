@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { recipePlates } from "@/db/schema";
 import { ensureRecipePlatesTable } from "@/db/ensure-schema";
-import { clampFraming, isDishShape, isPlateId, type DishPlate } from "@/lib/plates";
+import { clampFraming, isDishShape, normalizePlateId, type DishPlate } from "@/lib/plates";
 
 // Saved plates for many recipes. Recipes without one are simply absent; the
 // client then draws a default plate. Decoration must never break the
@@ -14,9 +14,10 @@ export async function platesForRecipes(recipeIds: readonly number[]): Promise<Ma
   try {
     await ensureRecipePlatesTable();
     for (const row of await db.select().from(recipePlates).where(inArray(recipePlates.recipeId, ids))) {
-      if (!isPlateId(row.plate)) continue;
+      const plate = normalizePlateId(row.plate);
+      if (!plate) continue;
       result.set(row.recipeId, {
-        plate: row.plate,
+        plate,
         photoUrl: row.photoUrl,
         shape: isDishShape(row.shape) ? row.shape : null,
         ...clampFraming(row),

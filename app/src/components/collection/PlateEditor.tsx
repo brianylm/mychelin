@@ -11,7 +11,6 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   PLATE_NAMES,
-  ROUND_PLATES,
   VESSEL_GROUPS,
   type DishShape,
   type PlateFraming,
@@ -102,7 +101,7 @@ export function PlateEditor({ photoUrl, plate, framing, onPlateChange, onFraming
         onPointerUp={release}
         onPointerCancel={release}
       >
-        <DishOnPlate plate={plate} shape={shape} photoUrl={photoUrl} framing={framing} />
+        <DishOnPlate plate={plate} shape={shape} photoUrl={photoUrl} framing={framing} eager />
       </div>
 
       {photoUrl && (
@@ -138,7 +137,7 @@ export function PlateEditor({ photoUrl, plate, framing, onPlateChange, onFraming
                   aria-label={DISH_SHAPE_NAMES[id]}
                 />
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-transparent transition-colors duration-150 hover:bg-ui-surface-subtle peer-checked:border-ui-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ui-focus">
-                  <span className="block h-8 w-8 bg-ui-text/70" style={{ clipPath: clipPathFor(ROUND_PLATES[0], id) }} />
+                  <span className="block h-8 w-8 bg-ui-text/70" style={{ clipPath: clipPathFor("bluewhite-plate", id) }} />
                 </span>
               </label>
             ))}
@@ -167,7 +166,7 @@ export function PlateEditor({ photoUrl, plate, framing, onPlateChange, onFraming
                   aria-label={PLATE_NAMES[id]}
                 />
                 <span className="block rounded-xl border-2 border-transparent p-1.5 transition-colors duration-150 hover:bg-ui-surface-subtle peer-checked:border-ui-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ui-focus">
-                  <PlateArt plate={id} className="block w-full" />
+                  <PlateArt plate={id} eager className="block aspect-square w-full" />
                 </span>
               </label>
             ))}
