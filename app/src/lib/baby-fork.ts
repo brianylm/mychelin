@@ -232,7 +232,8 @@ export function classifyBabyFit(
   const orderedSteps = orderBabyFitSteps(steps);
   const stepTexts = orderedSteps.map((step) => normalizeFoodText(step.content));
   const neverFoods = foods.filter((food) => food.status === "never");
-  const holdFoods = foods.filter((food) => food.status === "hold_back");
+  // Not yet and Leave out both keep an item out of the baby's portion.
+  const holdFoods = foods.filter((food) => food.status === "hold_back" || food.status === "leave_out");
   const offerFoods = foods.filter((food) => food.status === "offer");
 
   // 1. Never items: ingredient names, notes and step text.

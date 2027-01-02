@@ -6,7 +6,6 @@ import { Button, Dialog } from "@/components/ui";
 import type { BabyFood } from "@/db/schema";
 import type { BabyFoodInput } from "@/lib/baby-starter-foods";
 import { BabyFoodDialog } from "./BabyFoodDialog";
-import { BabyMealIdeas } from "./BabyMealIdeas";
 import { BabyFoodsList } from "./BabyFoodsList";
 import { useBabyFoods } from "./useBabyFoods";
 
@@ -64,7 +63,6 @@ export function BabyFoodsView({ onBack }: { onBack: () => void }) {
       {isPending && <p role="status" className="py-8 text-sm text-ui-muted">Loading baby foods…</p>}
       {error && <div className="py-6"><p role="alert" className="text-sm text-ui-danger">{error.message}</p><Button className="mt-3 min-h-11" variant="secondary" onClick={() => void refetch()}>Try again</Button></div>}
       {data?.profile?.enabled && <>
-        <BabyMealIdeas variant="section" />
         <div className="my-6 flex flex-wrap gap-2">
           <Button className="min-h-11" iconStart={<Plus className="h-4 w-4" aria-hidden="true" />} disabled={mutation.isPending} onClick={() => edit(null)}>Add item</Button>
           <Button className="min-h-11" variant="secondary" disabled={mutation.isPending} onClick={() => void restore()}>Restore starter items</Button>

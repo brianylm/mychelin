@@ -41,7 +41,7 @@ export function BabyFoodDialog({ food, busy, error, onClose, onSave }: {
           {BABY_FOOD_GROUPS.map((group) => <option key={group} value={group}>{BABY_GROUP_LABELS[group]}</option>)}
         </select></Field>
         <Field id="baby-food-status" label="Status"><select id="baby-food-status" className={inputClass} value={draft.status} onChange={(event) => set("status", event.target.value as BabyFoodInput["status"])}>
-          <option value="offer">Offer</option><option value="hold_back">Hold back</option><option value="never">Never</option>
+          <option value="offer">OK to try</option><option value="hold_back">Not yet</option><option value="leave_out">Leave out of baby&apos;s portion</option><option value="never">Never</option>
         </select></Field>
         <Field id="baby-food-serve" label="How to serve"><textarea id="baby-food-serve" rows={2} maxLength={300} className={inputClass} value={draft.serveNote} onChange={(event) => set("serveNote", event.target.value)} /></Field>
         <Field id="baby-food-note" label="Note"><textarea id="baby-food-note" rows={2} maxLength={300} className={inputClass} value={draft.note} onChange={(event) => set("note", event.target.value)} /></Field>

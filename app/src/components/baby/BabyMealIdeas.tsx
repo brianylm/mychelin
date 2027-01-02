@@ -93,7 +93,7 @@ export function BabyMealIdeas({ variant, onPlanned }: { variant: "card" | "secti
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: recipe.title, status: "active", description: babyIdeaDescription(idea, stage), yield: recipe.makes,
         ingredients: recipe.ingredients.map((ingredient) => ({ name: ingredient.name, quantityText: ingredient.amount })),
-        // The API flags new recipes as New unless told otherwise; only "Flag to try soon" should.
+        // The API flags new recipes as New unless told otherwise; Save passes it explicitly.
         instructions: recipe.steps.map((content) => ({ content })), recipeFlags: recipeFlags ?? [] }),
     });
     if (!response.ok) {
@@ -136,7 +136,7 @@ export function BabyMealIdeas({ variant, onPlanned }: { variant: "card" | "secti
       {selected && <div className="space-y-4 text-sm leading-6 text-ui-text">
         <p>{selected.recipe.makes} · {selected.recipe.time}</p>
         <div className="space-y-3">
-          <h3 className="font-semibold">Plan it</h3>
+          <h3 className="font-semibold">Add to plan</h3>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <Field id="baby-plan-day" label="Day"><input id="baby-plan-day" type="date" className={inputClass} value={planDate} disabled={busy} onChange={(event) => setPlanDate(event.target.value)} /></Field>
             <Field id="baby-plan-meal" label="Meal"><select id="baby-plan-meal" className={inputClass} value={mealType} disabled={busy} onChange={(event) => setMealType(event.target.value as typeof mealType)}>
@@ -152,20 +152,20 @@ export function BabyMealIdeas({ variant, onPlanned }: { variant: "card" | "secti
             })}>Add to plan</Button>
           </div>
           <div className="flex flex-wrap gap-2">
+            {/* One Save: a saved idea is flagged New so it comes first when planning. */}
             {flaggedKey === selected.recipe.key || existingRecipe(selected)?.recipeFlags?.includes("newly_added")
-              ? <span className="flex min-h-11 items-center text-sm text-ui-muted">Flagged to try soon</span>
+              ? <span className="flex min-h-11 items-center text-sm text-ui-muted">Saved to your recipes</span>
               : <Button className="min-h-11" variant="secondary" disabled={busy} loading={busy} onClick={() => void runAction(async () => {
               const existing = existingRecipe(selected);
               if (existing) {
                 const flags = [...new Set([...(existing.recipeFlags ?? []), "newly_added"] as string[])];
                 const response = await fetch(`/api/recipes/${existing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipeFlags: flags }) });
-                if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || "Could not flag this recipe. Try again."); }
+                if (!response.ok) { const body = await response.json().catch(() => ({})); throw new Error(body.error || "Could not save this recipe. Try again."); }
               } else await ensureSavedRecipe(selected, ["newly_added"]);
               await queryClient.invalidateQueries({ queryKey: ["recipes"] });
               setFlaggedKey(selected.recipe.key);
-              setStatus("Flagged. It shows as New in your library and comes first when planning.");
-            })}>Flag to try soon</Button>}
-            {existingRecipe(selected) ? <span className="flex min-h-11 items-center text-sm text-ui-muted">In your recipes</span> : <Button className="min-h-11" variant="quiet" disabled={busy} loading={busy} onClick={() => void runAction(async () => { await ensureSavedRecipe(selected); setStatus("Saved to your recipes."); })}>Save to my recipes</Button>}
+              setStatus("Saved. It shows as New in your recipes and comes first when planning.");
+            })}>Save to my recipes</Button>}
           </div>
           {status && <p role="status">{status}</p>}
           {error && <p role="alert" className="text-ui-danger">{error}</p>}

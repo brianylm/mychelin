@@ -1,6 +1,12 @@
 export const BABY_FOOD_GROUPS = ["iron", "vegetable", "carb", "fruit", "fat", "other"] as const;
-export const BABY_FOOD_STATUSES = ["offer", "hold_back", "never"] as const;
+// offer = OK to try (Tried once first_tried_at is set), hold_back = Not yet,
+// leave_out = Leave out of baby's portion (seasonings the adults add later),
+// never = Never. hold_back and leave_out behave the same in the fit rules.
+export const BABY_FOOD_STATUSES = ["offer", "hold_back", "leave_out", "never"] as const;
 export type BabyFoodGroup = typeof BABY_FOOD_GROUPS[number];
+/** Starter seasonings moved from Not yet to Leave out on 2027-01-02 (keys kept). */
+export const LEAVE_OUT_STARTER_KEYS = ["hold-salt", "hold-soy-sauce", "hold-oyster-sauce", "hold-fish-sauce", "hold-stock-cubes", "hold-msg", "hold-sugar", "hold-chilli", "hold-cooking-wine"] as const;
+
 export type BabyFoodStatus = typeof BABY_FOOD_STATUSES[number];
 export const BABY_FOODS_LIMIT = 300;
 
@@ -52,16 +58,16 @@ export const BABY_STARTER_FOODS: readonly BabyStarterFood[] = [
   starter("fat-cooking-oil", "Cooking oil", "fat", "Add to vegetables and porridge"),
   starter("fat-peanut-butter", "Thin smear of peanut butter", "fat", "Add to vegetables and porridge", true),
   // Status controls Hold back; ungrouped items and seasonings belong to Other.
-  starter("hold-salt", "Salt", "other", "", false, "hold_back"),
-  starter("hold-soy-sauce", "Soy sauce", "other", "", true, "hold_back"),
-  starter("hold-oyster-sauce", "Oyster sauce", "other", "", true, "hold_back"),
-  starter("hold-fish-sauce", "Fish sauce", "other", "", true, "hold_back"),
-  starter("hold-stock-cubes", "Stock cubes", "other", "", false, "hold_back"),
-  starter("hold-msg", "MSG", "other", "", false, "hold_back"),
-  starter("hold-sugar", "Sugar", "other", "", false, "hold_back"),
+  starter("hold-salt", "Salt", "other", "", false, "leave_out"),
+  starter("hold-soy-sauce", "Soy sauce", "other", "", true, "leave_out"),
+  starter("hold-oyster-sauce", "Oyster sauce", "other", "", true, "leave_out"),
+  starter("hold-fish-sauce", "Fish sauce", "other", "", true, "leave_out"),
+  starter("hold-stock-cubes", "Stock cubes", "other", "", false, "leave_out"),
+  starter("hold-msg", "MSG", "other", "", false, "leave_out"),
+  starter("hold-sugar", "Sugar", "other", "", false, "leave_out"),
   starter("hold-honey", "Honey", "other", "", false, "hold_back"),
-  starter("hold-chilli", "Chilli", "other", "", false, "hold_back"),
-  starter("hold-cooking-wine", "Cooking wine", "other", "", false, "hold_back"),
+  starter("hold-chilli", "Chilli", "other", "", false, "leave_out"),
+  starter("hold-cooking-wine", "Cooking wine", "other", "", false, "leave_out"),
   starter("hold-whole-nuts", "Whole nuts", "fat", "", true, "hold_back"),
   starter("hold-whole-round-foods", "Whole round foods", "other", "", false, "hold_back"),
   starter("hold-runny-egg", "Runny egg", "iron", "", true, "hold_back"),

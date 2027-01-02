@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  BABY_STARTER_FOODS, isBabyFoodGroup, isBabyFoodStatus, isValidBirthMonth,
+  BABY_STARTER_FOODS, LEAVE_OUT_STARTER_KEYS, isBabyFoodGroup, isBabyFoodStatus, isValidBirthMonth,
   missingBabyStarterFoods, validateBabyFoodInput,
 } from "./baby-starter-foods";
 
 describe("baby food validation", () => {
   it("accepts only the six groups and three statuses", () => {
     for (const group of ["iron", "vegetable", "carb", "fruit", "fat", "other"]) expect(isBabyFoodGroup(group)).toBe(true);
-    for (const status of ["offer", "hold_back", "never"]) expect(isBabyFoodStatus(status)).toBe(true);
+    for (const status of ["offer", "hold_back", "leave_out", "never"]) expect(isBabyFoodStatus(status)).toBe(true);
     for (const value of [null, 1, {}, "unknown", "", " iron "]) expect(isBabyFoodGroup(value)).toBe(false);
     for (const value of [null, 1, {}, "other", "", "Offer"]) expect(isBabyFoodStatus(value)).toBe(false);
   });
@@ -61,7 +61,8 @@ describe("starter identity and missing items", () => {
   it("has 46 unique identities, including two separate group entries for the repeated item", () => {
     expect(BABY_STARTER_FOODS).toHaveLength(46);
     expect(new Set(BABY_STARTER_FOODS.map((food) => food.starterKey)).size).toBe(46);
-    expect(BABY_STARTER_FOODS.filter((food) => food.status === "hold_back")).toHaveLength(16);
+    expect(BABY_STARTER_FOODS.filter((food) => food.status === "hold_back")).toHaveLength(7);
+    expect(BABY_STARTER_FOODS.filter((food) => food.status === "leave_out").map((food) => food.starterKey)).toEqual([...LEAVE_OUT_STARTER_KEYS]);
     expect(BABY_STARTER_FOODS.filter((food) => food.status === "never")).toHaveLength(0);
     expect(["iron", "vegetable", "carb", "fruit", "fat"].map((group) =>
       BABY_STARTER_FOODS.filter((food) => food.status === "offer" && food.foodGroup === group).length))

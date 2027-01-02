@@ -22,7 +22,7 @@ describe("babyFitCopy", () => {
   });
 
   it("mentions untried allergens", () => {
-    expect(babyFitCopy({ ...base, newAllergens: ["Egg"] }).allergen).toBe("New for baby: Egg. Offer it on its own first.");
+    expect(babyFitCopy({ ...base, newAllergens: ["Egg"] }).allergen).toBe("New for baby: Egg. Offer it early in the day, one new allergen at a time, and watch for a reaction.");
   });
 
   it("filters baby-friendly recipes", () => {

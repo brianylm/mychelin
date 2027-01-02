@@ -16,23 +16,27 @@ describe("BabyFoodsList", () => {
     expect(html).toContain(">Never</h2>");
     expect(html).toContain("Add anything your child must never have.");
     expect(html).not.toContain(">Other</h2>");
-    expect(html).not.toContain(">Hold back</h2>");
+    expect(html).not.toContain(">Not yet</h2>");
   });
 
-  it("orders offer groups before status sections and puts each row in just one section", () => {
+  it("orders Tried, OK to try groups, Not yet, Leave out, Never and puts each row in one section", () => {
     const html = render([
       food(1, { status: "never", foodGroup: "iron" }),
       food(2, { status: "hold_back", foodGroup: "vegetable" }),
       food(3), food(4, { foodGroup: "fat" }), food(5, { foodGroup: "fruit" }),
       food(6, { foodGroup: "carb" }), food(7, { foodGroup: "vegetable" }), food(8, { foodGroup: "iron" }),
+      food(9, { status: "leave_out" }), food(10, { foodGroup: "iron", firstTriedAt: "2030-01-01" }),
     ]);
-    const positions = ["Iron-rich", "Vegetables", "Carbs", "Fruit", "Fats", "Other", "Hold back", "Never"]
-      .map((label) => html.indexOf(`>${label}</h2>`));
+    const labels = ["Tried", "OK to try · Iron-rich", "OK to try · Vegetables", "OK to try · Carbs", "OK to try · Fruit",
+      "OK to try · Fats", "OK to try · Other", "Not yet", "Leave out of baby&#x27;s portion", "Never"];
+    const positions = labels.map((label) => html.indexOf(`>${label}</h2>`));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(html.indexOf('>test food 1</p>')).toBeGreaterThan(positions[7]);
-    expect(html.indexOf('>test food 2</p>')).toBeGreaterThan(positions[6]);
-    expect(html.match(/<li /g)).toHaveLength(8);
+    expect(html.indexOf(">test food 10</p>")).toBeLessThan(positions[1]);
+    expect(html.indexOf(">test food 9</p>")).toBeGreaterThan(positions[8]);
+    expect(html.indexOf(">test food 1</p>")).toBeGreaterThan(positions[9]);
+    expect(html.indexOf(">test food 2</p>")).toBeGreaterThan(positions[7]);
+    expect(html.match(/<li /g)).toHaveLength(10);
   });
 
   it("shows notes, accessible actions and introduction guidance only for untried allergens", () => {

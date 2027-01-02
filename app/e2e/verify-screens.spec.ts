@@ -111,8 +111,11 @@ test("verification screenshots of the home cooking loop", async ({ page }, testI
     await expect(page.getByRole("button", { name: "Edit Pork mince", exact: true })).toBeVisible();
     await screenshot("baby-foods", page.getByRole("heading", { name: "Baby foods", exact: true }), [
       page.getByText("General guidance, not medical advice. Follow your doctor's advice for your child."),
-      page.getByRole("heading", { name: "Baby meal ideas this week", exact: true }),
+      page.getByRole("button", { name: "Add item", exact: true }),
     ]);
+    // Meal ideas live on the Plan tab only.
+    await page.getByRole("button", { name: /^(Meal )?Plan$/ }).first().click();
+    await expect(page.getByTestId("baby-meal-ideas")).toBeVisible();
     await page.getByTestId("baby-idea").first().click();
     const idea = page.getByRole("dialog");
     await expect(idea.getByText("How to serve at", { exact: false })).toBeVisible();
