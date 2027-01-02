@@ -51,7 +51,7 @@ export function DishOnPlate({ plate, photoUrl, framing, shape, className, eager 
           />
         </span>
       )}
-      {behind && <PlateArt plate={plate} eager={eager} className="pointer-events-none absolute inset-0 h-full w-full" />}
+      {behind && <PlateArt plate={plate} eager={eager} empty={!showPhoto} className="pointer-events-none absolute inset-0 h-full w-full" />}
     </span>
   );
 }

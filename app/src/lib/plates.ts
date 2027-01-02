@@ -71,8 +71,10 @@ export function photoVessel(plate: PlateId): PhotoVessel {
 
 export const PLATE_NAMES = Object.fromEntries(PLATE_IDS.map((id) => [id, PHOTO_VESSELS[id].name])) as Record<PlateId, string>;
 
-export function vesselImage(plate: PlateId): string {
-  return `/vessels/${plate}.webp`;
+// Side views have their opening cut out so the dish photo shows through. A
+// dish with no photo uses the uncut image instead, or the pot looks hollow.
+export function vesselImage(plate: PlateId, empty = false): string {
+  return empty && PHOTO_VESSELS[plate].view === "side" ? `/vessels/empty/${plate}.webp` : `/vessels/${plate}.webp`;
 }
 
 /** A stored plate id as it should be drawn now: photo ids as is, old drawn ids as their twin. */

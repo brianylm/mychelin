@@ -1741,16 +1741,17 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                 aria-label="Share recipe"
               >
                 <Share2 className="h-3.5 w-3.5" />
-                Share
+                <span className="hidden sm:inline">Share</span>
               </button>
               {recipeEditMode && (
                 <button
                   type="button"
                   onClick={() => onEditPlate(recipes.find((recipe) => recipe.id === selectedRecipe.id) ?? selectedRecipe)}
+                  aria-label="Plate"
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition-colors duration-150 hover:bg-ui-surface-subtle"
                 >
                   <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
-                  Plate
+                  <span className="hidden sm:inline">Plate</span>
                 </button>
               )}
               {recipeEditMode ? (
@@ -1760,7 +1761,8 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Save and lock
+                  <span className="sm:hidden">Save</span>
+                  <span className="hidden sm:inline">Save and lock</span>
                 </button>
               ) : (
                 <button
