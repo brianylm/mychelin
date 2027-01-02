@@ -56,12 +56,22 @@ describe("food areas and shapes", () => {
     }
   });
 
-  it("cuts plates to the chosen shape and bowls and ovals to an ellipse", () => {
+  it("cuts plates to the chosen shape, ovals to an ellipse and bowls to a heaped mound", () => {
     expect(clipPathFor("bluewhite-plate", "circle")).toMatch(/^circle\(/);
     expect(clipPathFor("bluewhite-plate", "flower")).toMatch(/^polygon\(/);
     expect(clipPathFor("bluewhite-plate", null)).toBe(clipPathFor("bluewhite-plate", "circle"));
-    expect(clipPathFor("celadon-lotus-bowl", "flower")).toMatch(/^ellipse\(/);
+    expect(clipPathFor("celadon-lotus-bowl", "flower")).toMatch(/^polygon\(/);
     expect(clipPathFor("cornflower-oval", "flower")).toMatch(/^ellipse\(/);
+  });
+
+  it("heaps side-view food above the rim but keeps the front rim in front", () => {
+    const vessel = PHOTO_VESSELS["celadon-lotus-bowl"];
+    const box = foodAreaFor("celadon-lotus-bowl");
+    const openingBottom = vessel.area.top + vessel.area.height;
+    expect(box.top).toBeLessThan(vessel.area.top);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.top + box.height).toBeLessThan(openingBottom);
+    expect(box.width).toBeLessThan(vessel.area.width);
   });
 
   it("reads a saved shape and falls back to circle", () => {

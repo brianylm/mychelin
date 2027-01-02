@@ -16,16 +16,17 @@ interface DishOnPlateProps {
 }
 
 // A dish photo in the plate's food area: on top of a plate (cut to the chosen
-// shape), or behind a side-view bowl or pot so it shows through the opening.
+// shape), or heaped in a side-view bowl or pot (see sideMound in lib/plates).
 // With no photo (or one that fails to load) the vessel is simply empty.
 export function DishOnPlate({ plate, photoUrl, framing, shape, className, eager = false }: DishOnPlateProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showPhoto = Boolean(photoUrl) && photoUrl !== failedUrl;
   const area = foodAreaFor(plate);
-  const behind = isSideView(plate);
+  const side = isSideView(plate);
   return (
     <span className={cn("relative block aspect-square w-full", className)}>
-      {!behind && <PlateArt plate={plate} eager={eager} className="absolute inset-0 h-full w-full" />}
+      {/* The whole (uncut) vessel sits behind; the photo goes on top. */}
+      <PlateArt plate={plate} eager={eager} empty={side} className="absolute inset-0 h-full w-full" />
       {showPhoto && (
         <span
           className="absolute block overflow-hidden"
@@ -51,7 +52,6 @@ export function DishOnPlate({ plate, photoUrl, framing, shape, className, eager 
           />
         </span>
       )}
-      {behind && <PlateArt plate={plate} eager={eager} empty={!showPhoto} className="pointer-events-none absolute inset-0 h-full w-full" />}
     </span>
   );
 }

@@ -110,8 +110,41 @@ export function hasShapes(plate: PlateId): boolean {
   return PHOTO_VESSELS[plate].view === "top";
 }
 
+// Side views: the food is heaped above the rim so more of the dish shows (a
+// stopgap until the vessels are regenerated at a higher camera angle). The
+// photo sits in front of the vessel: its lower half follows the opening, so
+// the front rim stays in front; its upper half is a dome over the back rim.
+const MOUND_RISE = 2.0; // dome height as a multiple of the opening's half-height
+
+function sideMound(area: FoodArea): { box: FoodArea; ry: number; rise: number } {
+  const width = area.width * 0.97;
+  const ry = (area.height / 2) * 0.95;
+  const centreY = area.top + area.height / 2;
+  const rise = Math.min(ry * MOUND_RISE, centreY - 1);
+  return {
+    box: { left: area.left + (area.width - width) / 2, top: centreY - rise, width, height: rise + ry },
+    ry,
+    rise,
+  };
+}
+
 export function foodAreaFor(plate: PlateId): FoodArea {
-  return PHOTO_VESSELS[plate].area;
+  const vessel = PHOTO_VESSELS[plate];
+  return vessel.view === "side" ? sideMound(vessel.area).box : vessel.area;
+}
+
+function moundClip(plate: PlateId): string {
+  const { ry, rise } = sideMound(PHOTO_VESSELS[plate].area);
+  const total = ry + rise;
+  const points: string[] = [];
+  for (let i = 0; i <= 48; i += 1) {
+    const t = (i / 48) * Math.PI * 2;
+    const x = 50 + 50 * Math.cos(t);
+    // sin > 0 is the lower half (opening); sin < 0 the dome above.
+    const y = ((rise + (Math.sin(t) > 0 ? ry : rise) * Math.sin(t)) / total) * 100;
+    points.push(`${x.toFixed(2)}% ${y.toFixed(2)}%`);
+  }
+  return `polygon(${points.join(", ")})`;
 }
 
 // How the photo is cut on a top-down plate. Side views use their opening.
@@ -157,6 +190,7 @@ const SHAPE_CLIPS: Record<DishShape, string> = {
 
 /** CSS clip-path for a photo on a top-down plate; side views use an ellipse. */
 export function clipPathFor(plate: PlateId, shape: DishShape | null | undefined): string {
+  if (isSideView(plate)) return moundClip(plate);
   if (!hasShapes(plate)) return "ellipse(50% 50% at 50% 50%)";
   return SHAPE_CLIPS[shape && isDishShape(shape) ? shape : "circle"];
 }
