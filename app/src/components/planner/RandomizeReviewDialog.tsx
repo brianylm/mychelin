@@ -126,7 +126,7 @@ export function RandomizeReviewDialog({
                         type="button"
                         onClick={() => setChoices((prev) => ({ ...prev, [key]: "fill" }))}
                         className={
-                          "rounded-md px-2.5 py-1 transition-colors " +
+                          "rounded-full px-2.5 py-1 transition-colors " +
                           (choice === "fill"
                             ? "bg-ui-action text-ui-action-text"
                             : "text-ui-muted hover:text-ui-text")
@@ -139,7 +139,7 @@ export function RandomizeReviewDialog({
                         type="button"
                         onClick={() => setChoices((prev) => ({ ...prev, [key]: "eatingOut" }))}
                         className={
-                          "rounded-md px-2.5 py-1 transition-colors " +
+                          "rounded-full px-2.5 py-1 transition-colors " +
                           (choice === "eatingOut"
                             ? "bg-ui-action text-ui-action-text"
                             : "text-ui-muted hover:text-ui-text")

@@ -208,7 +208,7 @@ export function FridgeView({ onOpenHousehold }: { onOpenHousehold?: () => void }
               key={loc.id}
               onClick={() => setFilter(loc.id)}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition",
+                "flex flex-1 items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-medium transition",
                 filter === loc.id
                   ? "bg-ui-action text-ui-action-text shadow-sm"
                   : "text-ui-muted hover:bg-ui-surface-subtle"
@@ -355,14 +355,14 @@ export function FridgeView({ onOpenHousehold }: { onOpenHousehold?: () => void }
                         <button
                           type="button"
                           onClick={() => saveEdit(item.id)}
-                          className="rounded-lg bg-ui-action px-2.5 py-1 text-xs font-medium text-ui-action-text"
+                          className="rounded-full bg-ui-action px-2.5 py-1 text-xs font-medium text-ui-action-text"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-lg px-2 py-1 text-xs text-ui-muted"
+                          className="rounded-full px-2 py-1 text-xs text-ui-muted"
                         >
                           Cancel
                         </button>

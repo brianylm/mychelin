@@ -184,7 +184,7 @@ export function CookingPrinciples({ bookId, canEdit, isOwner, onTipCountChange }
         <button
           onClick={handleAnalyze}
           disabled={analyzing}
-          className="flex items-center gap-1.5 rounded-lg border border-ui-accent bg-ui-accent-muted px-3 py-1.5 text-xs font-semibold text-ui-text transition-colors hover:bg-ui-accent-muted disabled:opacity-60"
+          className="flex items-center gap-1.5 rounded-full border border-ui-accent bg-ui-accent-muted px-3 py-1.5 text-xs font-semibold text-ui-text transition-colors hover:bg-ui-accent-muted disabled:opacity-60"
         >
           {analyzing ? (
             <>
@@ -253,7 +253,7 @@ export function CookingPrinciples({ bookId, canEdit, isOwner, onTipCountChange }
             <button
               onClick={handleAdd}
               disabled={submitting || !newContent.trim()}
-              className="rounded-lg bg-ui-action px-4 py-1.5 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-50"
+              className="rounded-full bg-ui-action px-4 py-1.5 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-50"
             >
               {submitting ? "Adding…" : "Add Principle"}
             </button>

@@ -212,7 +212,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect, onRestor
         {versions.length >= 2 && (
           <button
             onClick={() => { setCompareMode(!compareMode); setCompareSelection([]); }}
-            className={`flex min-h-11 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors ${
+            className={`flex min-h-11 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-colors ${
               compareMode ? "bg-ui-accent-muted text-ui-accent" : "text-ui-muted hover:bg-ui-surface-subtle"
             }`}
           >⇄ Compare</button>
@@ -276,7 +276,7 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect, onRestor
                       onClick={(e) => { e.stopPropagation(); setMenuOpen(menuOpen === version.id ? null : version.id); }}
                       aria-label={`Options for ${reason.toLowerCase()} copy${isActive ? " (current recipe)" : ""}`}
                       aria-expanded={menuOpen === version.id}
-                      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
                     >
                       <EllipsisVertical className="h-3.5 w-3.5" />
                     </button>
@@ -344,14 +344,14 @@ export function VersionTimeline({ recipeId, onCompare, onVersionSelect, onRestor
                       type="button"
                       onClick={() => void saveVersion(version.id)}
                       disabled={savingVersionId === version.id}
-                      className="rounded-md bg-ui-action px-3 py-2 text-xs font-semibold text-ui-action-text disabled:opacity-50"
+                      className="rounded-full bg-ui-action px-3 py-2 text-xs font-semibold text-ui-action-text disabled:opacity-50"
                     >
                       {savingVersionId === version.id ? "Saving..." : "Save note"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingVersionId(null)}
-                      className="rounded-md bg-ui-surface-subtle px-3 py-2 text-xs font-semibold text-ui-text"
+                      className="rounded-full bg-ui-surface-subtle px-3 py-2 text-xs font-semibold text-ui-text"
                     >
                       Cancel
                     </button>

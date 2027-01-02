@@ -54,7 +54,7 @@ export function DishCollection({
             type="button"
             onClick={() => setQuery("")}
             aria-label="Clear search"
-            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-text"
+            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-text"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

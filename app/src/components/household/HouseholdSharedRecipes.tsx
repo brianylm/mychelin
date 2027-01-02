@@ -148,7 +148,7 @@ export function HouseholdSharedRecipes({
             type="button"
             onClick={handleShareAll}
             disabled={sharing}
-            className="rounded-lg border border-ui-border px-2.5 py-1.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
+            className="rounded-full border border-ui-border px-2.5 py-1.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
           >
             Share all my recipes
           </button>
@@ -199,7 +199,7 @@ export function HouseholdSharedRecipes({
                     <button
                       type="button"
                       onClick={() => openRecipeView(recipe.id)}
-                      className="rounded-lg border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
+                      className="rounded-full border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
                     >
                       View
                     </button>
@@ -207,7 +207,7 @@ export function HouseholdSharedRecipes({
                       type="button"
                       onClick={() => onCookRecipe?.(recipe.id)}
                       title="Cook With Me — practice mode, nothing is saved"
-                      className="rounded-lg border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
+                      className="rounded-full border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
                     >
                       Cook
                     </button>
@@ -217,7 +217,7 @@ export function HouseholdSharedRecipes({
                       disabled={importingId != null}
                       aria-label="Make my own copy"
                       title="Make my own copy"
-                      className="flex items-center gap-1 rounded-lg border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
+                      className="flex items-center gap-1 rounded-full border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
                     >
                       {importingId === recipe.id ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -321,7 +321,7 @@ export function HouseholdSharedRecipes({
                       setViewingRecipeId(null);
                       onCookRecipe?.(viewingRecipe.id);
                     }}
-                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors hover:bg-ui-accent"
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors hover:bg-ui-accent"
                   >
                     <ChefHat className="h-4 w-4" />
                     Cook with me (practice)
@@ -330,7 +330,7 @@ export function HouseholdSharedRecipes({
                     type="button"
                     onClick={() => handleImportRecipe(viewingRecipe.id)}
                     disabled={importingId != null}
-                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-surface-raised px-4 text-sm font-semibold text-ui-accent transition-colors hover:bg-ui-surface-subtle disabled:opacity-40"
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-ui-border bg-ui-surface-raised px-4 text-sm font-semibold text-ui-accent transition-colors hover:bg-ui-surface-subtle disabled:opacity-40"
                   >
                     {importingId === viewingRecipe.id ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

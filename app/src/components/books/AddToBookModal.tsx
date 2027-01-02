@@ -152,7 +152,7 @@ export function AddToBookModal({ recipeId, recipeName, onClose }: AddToBookModal
           </div>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
           >
             ×
           </button>
@@ -199,14 +199,14 @@ export function AddToBookModal({ recipeId, recipeName, onClose }: AddToBookModal
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 rounded-xl border border-ui-border-strong bg-ui-surface-raised px-4 py-3 font-medium text-ui-text transition-colors hover:bg-ui-surface-subtle"
+                className="flex-1 rounded-full border border-ui-border-strong bg-ui-surface-raised px-4 py-3 font-medium text-ui-text transition-colors hover:bg-ui-surface-subtle"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={selectedBooks.size === 0 || submitting}
-                className="flex-1 rounded-xl bg-ui-action px-4 py-3 font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 rounded-full bg-ui-action px-4 py-3 font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting
                   ? "Adding..."

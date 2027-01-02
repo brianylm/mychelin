@@ -38,7 +38,7 @@ function ProfileSubpage({ onBack, children }: { onBack: () => void; children: Re
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
+          className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           Profile

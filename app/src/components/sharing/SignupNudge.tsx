@@ -95,14 +95,14 @@ export function SignupNudge({ context, resourceName }: SignupNudgeProps) {
           </div>
           <button
             onClick={() => setExpanded(true)}
-            className="shrink-0 rounded-xl bg-ui-action px-4 py-2 text-xs font-semibold text-ui-action-text shadow-sm transition-colors hover:bg-ui-accent min-h-11"
+            className="shrink-0 rounded-full bg-ui-action px-4 py-2 text-xs font-semibold text-ui-action-text shadow-sm transition-colors hover:bg-ui-accent min-h-11"
           >
             Sign up
           </button>
           <button
             onClick={persistDismiss}
             aria-label="Dismiss"
-            className="shrink-0 rounded-lg p-1 text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
+            className="shrink-0 rounded-full p-1 text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

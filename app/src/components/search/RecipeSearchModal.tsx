@@ -167,7 +167,7 @@ export function RecipeSearchModal({ onClose, onPickRecipe }: RecipeSearchModalPr
             <button
               type="button"
               onClick={onClose}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
               aria-label="Close search"
               title="Close"
             >

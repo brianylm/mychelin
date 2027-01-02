@@ -655,7 +655,7 @@ export function CookWithMeSession({
                       setShowNextTryEditor((open) => !open);
                       setSaveNextTry(true);
                     }}
-                    className="mt-3 rounded-xl border border-ui-highlight px-3 py-2 text-xs font-semibold text-ui-highlight transition hover:bg-ui-night-raised"
+                    className="mt-3 rounded-full border border-ui-highlight px-3 py-2 text-xs font-semibold text-ui-highlight transition hover:bg-ui-night-raised"
                   >
                     {showNextTryEditor ? "Hide the changes" : "Edit the changes"}
                   </button>
@@ -835,7 +835,7 @@ export function CookWithMeSession({
                         ensureTimer();
                         toggleTimer();
                       }}
-                      className="min-h-11 rounded-xl bg-ui-action px-6 py-3 text-base font-semibold text-ui-action-text transition hover:bg-ui-accent"
+                      className="min-h-11 rounded-full bg-ui-action px-6 py-3 text-base font-semibold text-ui-action-text transition hover:bg-ui-accent"
                     >
                       {currentTimer?.running ? "Pause" : "Start"}
                     </button>
@@ -848,7 +848,7 @@ export function CookWithMeSession({
                           key={`${optionIndex}-${seconds}`}
                           type="button"
                           onClick={() => setTimerDuration(seconds)}
-                          className="min-h-11 rounded-xl px-3 font-mono text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
+                          className="min-h-11 rounded-full px-3 font-mono text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
                         >
                           {formatTime(seconds)}
                         </button>
@@ -859,21 +859,21 @@ export function CookWithMeSession({
                     <button
                       type="button"
                       onClick={() => adjustTimer(-60)}
-                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-xl text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
+                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
                     >
                       <Minus className="h-4 w-4" /> 1 min
                     </button>
                     <button
                       type="button"
                       onClick={resetTimer}
-                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-xl text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
+                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
                     >
                       <TimerReset className="h-4 w-4" /> Reset
                     </button>
                     <button
                       type="button"
                       onClick={() => adjustTimer(60)}
-                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-xl text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
+                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full text-sm font-medium text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
                     >
                       <Plus className="h-4 w-4" /> 1 min
                     </button>
@@ -965,14 +965,14 @@ export function CookWithMeSession({
                       <button
                         type="button"
                         onClick={saveChangeNote}
-                        className="rounded-xl bg-ui-highlight px-4 py-2 text-sm font-semibold text-ui-action"
+                        className="rounded-full bg-ui-highlight px-4 py-2 text-sm font-semibold text-ui-action"
                       >
                         Save structured change
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowChangeCapture(false)}
-                        className="rounded-xl bg-ui-night-raised px-4 py-2 text-sm font-semibold text-ui-action-text"
+                        className="rounded-full bg-ui-night-raised px-4 py-2 text-sm font-semibold text-ui-action-text"
                       >
                         Cancel
                       </button>
@@ -982,7 +982,7 @@ export function CookWithMeSession({
                   <button
                     type="button"
                     onClick={() => setShowChangeCapture(true)}
-                    className="flex w-full items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-3 text-base font-medium text-ui-night-muted transition-colors hover:bg-ui-night-raised hover:text-ui-night-text"
+                    className="flex w-full items-center justify-center gap-2 min-h-11 rounded-full px-4 py-3 text-base font-medium text-ui-night-muted transition-colors hover:bg-ui-night-raised hover:text-ui-night-text"
                   >
                     <PencilLine className="h-5 w-5" />
                     I changed something
@@ -1007,14 +1007,14 @@ export function CookWithMeSession({
                 <button
                   type="button"
                   onClick={() => setConfirmingExit(false)}
-                  className="flex min-h-10 flex-1 items-center justify-center rounded-xl bg-ui-surface-subtle px-4 text-sm font-semibold text-ui-text"
+                  className="flex min-h-10 flex-1 items-center justify-center rounded-full bg-ui-surface-subtle px-4 text-sm font-semibold text-ui-text"
                 >
                   Keep cooking
                 </button>
                 <button
                   type="button"
                   onClick={confirmExit}
-                  className="flex min-h-10 flex-1 items-center justify-center rounded-xl bg-ui-accent px-4 text-sm font-semibold text-ui-action-text"
+                  className="flex min-h-10 flex-1 items-center justify-center rounded-full bg-ui-accent px-4 text-sm font-semibold text-ui-action-text"
                 >
                   Exit session
                 </button>
@@ -1078,7 +1078,7 @@ export function CookWithMeSession({
                   type="button"
                   onClick={() => finishDeduction(true)}
                   disabled={deducting}
-                  className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-ui-accent px-4 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-50"
+                  className="flex min-h-12 flex-1 items-center justify-center rounded-full bg-ui-accent px-4 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-50"
                 >
                   {deducting ? "Updating..." : "Deduct from inventory"}
                 </button>
@@ -1086,7 +1086,7 @@ export function CookWithMeSession({
                   type="button"
                   onClick={() => finishDeduction(false)}
                   disabled={deducting}
-                  className="flex min-h-12 items-center justify-center rounded-xl border border-ui-border px-4 text-sm font-medium text-ui-muted"
+                  className="flex min-h-12 items-center justify-center rounded-full border border-ui-border px-4 text-sm font-medium text-ui-muted"
                 >
                   Skip
                 </button>
@@ -1101,7 +1101,7 @@ export function CookWithMeSession({
               type="button"
               onClick={goBack}
               disabled={!completed && stepIndex === 0}
-              className="flex min-h-12 items-center gap-2 rounded-xl bg-ui-night-raised px-5 text-sm font-semibold text-ui-action-text transition hover:bg-ui-night-line disabled:opacity-35"
+              className="flex min-h-12 items-center gap-2 rounded-full bg-ui-night-raised px-5 text-sm font-semibold text-ui-action-text transition hover:bg-ui-night-line disabled:opacity-35"
             >
               <ArrowLeft className="h-4 w-4" />
               Back
@@ -1112,7 +1112,7 @@ export function CookWithMeSession({
                 type="button"
                 onClick={saveSession}
                 disabled={saving}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover disabled:opacity-60 sm:flex-none"
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover disabled:opacity-60 sm:flex-none"
               >
                 {saving ? "Saving..." : "Save session"}
                 <Check className="h-4 w-4" />
@@ -1121,7 +1121,7 @@ export function CookWithMeSession({
               <button
                 type="button"
                 onClick={goNext}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover sm:flex-none"
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover sm:flex-none"
               >
                 {stepIndex >= totalSteps - 1 ? "Finish" : "Next step"}
                 <ArrowRight className="h-4 w-4" />

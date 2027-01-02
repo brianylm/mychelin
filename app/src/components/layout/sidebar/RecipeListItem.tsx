@@ -108,7 +108,7 @@ export function RecipeListItem({
           <button
             type="button"
             onClick={() => onCook(recipe.id)}
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-ui-muted transition-[background-color,color,opacity] duration-150 hover:bg-ui-action hover:text-ui-action-text lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-ui-muted transition-[background-color,color,opacity] duration-150 hover:bg-ui-action hover:text-ui-action-text lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100"
             aria-label={`Cook ${recipe.title}`}
             title="Cook with me"
           >
@@ -119,7 +119,7 @@ export function RecipeListItem({
           <Menu.Trigger>
             <button
               type="button"
-              className="flex h-11 w-11 items-center justify-center rounded-lg text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
               aria-label={`Recipe options for ${recipe.title}`}
               title="Recipe options"
             >

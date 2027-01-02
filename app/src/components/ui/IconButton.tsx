@@ -28,9 +28,9 @@ const variants: Record<IconButtonVariant, string> = {
 // sm/md keep 44px touch targets per the design system; xs is intentionally
 // not offered — kitchen and senior use needs the full target.
 const sizes: Record<IconButtonSize, string> = {
-  sm: "h-11 w-11 rounded-md",
-  md: "h-11 w-11 rounded-lg",
-  lg: "h-12 w-12 rounded-lg",
+  sm: "h-11 w-11 rounded-full",
+  md: "h-11 w-11 rounded-full",
+  lg: "h-12 w-12 rounded-full",
 };
 
 export function IconButton({

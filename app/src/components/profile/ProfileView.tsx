@@ -585,7 +585,7 @@ export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProp
                       onClick={() => saveWeeklyCookingGoal(goal)}
                       disabled={isSavingWeeklyGoal}
                       className={
-                        "h-10 rounded-lg border text-sm font-semibold transition " +
+                        "h-10 rounded-full border text-sm font-semibold transition " +
                         (notificationPrefs.weeklyCookingGoal === goal
                           ? "border-ui-accent bg-ui-accent text-ui-action-text"
                           : "border-ui-border bg-ui-surface-raised text-ui-text hover:border-ui-border-strong")
@@ -885,7 +885,7 @@ export function ProfileView({ onOpenHousehold, onOpenActivity }: ProfileViewProp
             <button
               type="button"
               onClick={() => setShowAllChangelog((current) => !current)}
-              className="mt-3 w-full rounded-xl border border-ui-border bg-ui-surface-raised px-4 py-2.5 text-sm font-semibold text-ui-text transition hover:border-ui-border-strong hover:text-ui-accent"
+              className="mt-3 w-full rounded-full border border-ui-border bg-ui-surface-raised px-4 py-2.5 text-sm font-semibold text-ui-text transition hover:border-ui-border-strong hover:text-ui-accent"
             >
               {showAllChangelog ? "Show latest 3" : "View more updates (" + hiddenChangelogCount + ")"}
             </button>

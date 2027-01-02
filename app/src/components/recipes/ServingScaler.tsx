@@ -65,7 +65,7 @@ export function ServingScaler({ baseYield, onScaleChange }: ServingScalerProps) 
         <button
           onClick={() => handleChange(currentServings - 1)}
           disabled={currentServings <= 1}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-ui-border text-ui-muted transition-colors hover:bg-ui-surface-subtle disabled:opacity-30 disabled:cursor-not-allowed"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-ui-border text-ui-muted transition-colors hover:bg-ui-surface-subtle disabled:opacity-30 disabled:cursor-not-allowed"
         >
           −
         </button>
@@ -74,7 +74,7 @@ export function ServingScaler({ baseYield, onScaleChange }: ServingScalerProps) 
         </span>
         <button
           onClick={() => handleChange(currentServings + 1)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-ui-border text-ui-muted transition-colors hover:bg-ui-surface-subtle"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-ui-border text-ui-muted transition-colors hover:bg-ui-surface-subtle"
         >
           +
         </button>

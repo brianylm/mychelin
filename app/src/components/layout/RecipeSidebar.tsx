@@ -442,7 +442,7 @@ export function RecipeSidebar({
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent("mychelin:create-book"));
                 }}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-ui-border text-ui-accent transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus focus-visible:ring-offset-1"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ui-border text-ui-accent transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus focus-visible:ring-offset-1"
                 aria-label="Create book"
                 title="Create book"
               >

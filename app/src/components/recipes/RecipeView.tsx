@@ -225,7 +225,7 @@ function RecipeLibraryCard({
           <button
             type="button"
             onClick={onCook}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
             aria-label={`Cook ${recipe.title}`}
           >
             <ChefHat className="h-4 w-4" aria-hidden="true" />
@@ -257,7 +257,7 @@ function RecipeFlagControls({
             onClick={() => onToggle(option.value)}
             disabled={savingFlag !== null}
             className={
-              "inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition disabled:opacity-60 " +
+              "inline-flex h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition disabled:opacity-60 " +
               (active
                 ? "border-ui-highlight bg-ui-highlight text-ui-action"
                 : "border-ui-night-line bg-ui-scrim text-ui-night-text hover:bg-ui-night")
@@ -312,7 +312,7 @@ function NextTryPanel({
             type="button"
             onClick={onKeep}
             disabled={busy !== null}
-            className="min-h-11 rounded-xl bg-ui-action px-3 py-2 text-xs font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-60"
+            className="min-h-11 rounded-full bg-ui-action px-3 py-2 text-xs font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-60"
           >
             {busy === "keep" ? "Updating recipe..." : "Keep this change"}
           </button>
@@ -320,7 +320,7 @@ function NextTryPanel({
             type="button"
             onClick={onDismiss}
             disabled={busy !== null}
-            className="min-h-11 rounded-xl bg-ui-surface-raised px-3 py-2 text-xs font-semibold text-ui-muted transition hover:bg-ui-surface-raised disabled:opacity-60"
+            className="min-h-11 rounded-full bg-ui-surface-raised px-3 py-2 text-xs font-semibold text-ui-muted transition hover:bg-ui-surface-raised disabled:opacity-60"
           >
             {busy === "dismiss" ? "Dropping..." : "Drop it"}
           </button>
@@ -1355,7 +1355,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
             <button
               type="button"
               onClick={onAddDish}
-              className="mx-auto mt-6 inline-flex h-11 items-center gap-2 rounded-lg bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
+              className="mx-auto mt-6 inline-flex h-11 items-center gap-2 rounded-full bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Add your first dish
@@ -1393,7 +1393,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                     <button
                       type="button"
                       onClick={handleCloseBook}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-text"
                       aria-label="Back to recipe library"
                       title="Back to Library"
                     >
@@ -1421,7 +1421,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                               name: activeBook.title,
                             })
                           }
-                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-ui-border-strong bg-ui-surface-raised text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-accent"
+                          className="flex h-11 w-11 items-center justify-center rounded-full border border-ui-border-strong bg-ui-surface-raised text-ui-muted transition-colors duration-150 hover:bg-ui-surface-subtle hover:text-ui-accent"
                           aria-label={`Share ${activeBook.title}`}
                           title="Share book"
                         >
@@ -1432,7 +1432,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                         <button
                           type="button"
                           onClick={() => handleDeleteBook(activeBook)}
-                          className="flex h-11 w-11 items-center justify-center rounded-lg border border-ui-border-strong bg-ui-surface-raised text-ui-muted transition-colors duration-150 hover:bg-ui-danger-soft hover:text-ui-danger"
+                          className="flex h-11 w-11 items-center justify-center rounded-full border border-ui-border-strong bg-ui-surface-raised text-ui-muted transition-colors duration-150 hover:bg-ui-danger-soft hover:text-ui-danger"
                           aria-label={`Delete ${activeBook.title}`}
                           title="Delete book"
                         >
@@ -1458,7 +1458,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                             selectRecipe(newRecipe.id);
                           } catch {}
                         }}
-                        className="inline-flex h-11 items-center gap-2 rounded-lg bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
+                        className="inline-flex h-11 items-center gap-2 rounded-full bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
                       >
                         <Plus className="h-4 w-4" aria-hidden="true" />
                         Add recipe
@@ -1549,7 +1549,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                         <button
                           type="button"
                           data-comfort-hide
-                          className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg border border-ui-border-strong bg-ui-surface-raised px-3 text-sm font-semibold text-ui-text transition-colors duration-150 hover:bg-ui-surface-subtle"
+                          className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-ui-border-strong bg-ui-surface-raised px-3 text-sm font-semibold text-ui-text transition-colors duration-150 hover:bg-ui-surface-subtle"
                         >
                           <Shuffle className="h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
                           <span className="sm:hidden">Surprise</span>
@@ -1580,7 +1580,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                     <button
                       type="button"
                       onClick={onAddDish}
-                      className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
+                      className="inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-ui-action px-3 text-sm font-semibold text-ui-action-text transition-colors duration-150 hover:bg-ui-action-hover"
                     >
                       <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">Add a dish</span>
@@ -1603,7 +1603,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent("mychelin:create-book"))}
-                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-ui-accent transition-colors duration-150 hover:bg-ui-accent-muted"
+                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-ui-accent transition-colors duration-150 hover:bg-ui-accent-muted"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />
                       Create book
@@ -1738,7 +1738,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
               <button
                 type="button"
                 onClick={() => setShowShareModal({ type: "recipe", id: selectedRecipe.id, name: selectedRecipe.title })}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
                 aria-label="Share recipe"
               >
                 <Share2 className="h-3.5 w-3.5" />
@@ -1749,7 +1749,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                   type="button"
                   onClick={() => onEditPlate(recipes.find((recipe) => recipe.id === selectedRecipe.id) ?? selectedRecipe)}
                   aria-label="Plate"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition-colors duration-150 hover:bg-ui-surface-subtle"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition-colors duration-150 hover:bg-ui-surface-subtle"
                 >
                   <CircleDot className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden sm:inline">Plate</span>
@@ -1759,7 +1759,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                 <button
                   type="button"
                   onClick={handleSaveAndLock}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span className="sm:hidden">Save</span>
@@ -1769,7 +1769,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
                 <button
                   type="button"
                   onClick={() => setRecipeEditMode(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ui-surface-raised px-3 text-xs font-semibold text-ui-action shadow-sm transition hover:bg-ui-surface-raised"
                 >
                   <PencilLine className="h-3.5 w-3.5" />
                   Edit
@@ -2009,14 +2009,14 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:shrink-0 sm:items-center sm:justify-end">
               <button
                 onClick={() => setShowCookWithMe(true)}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-ui-action px-3 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-accent"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-ui-action px-3 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-accent"
               >
                 <ChefHat className="h-3.5 w-3.5" />
                 Cook with me
               </button>
               <button
                 onClick={() => setShowCookAlong(true)}
-                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-ui-border-strong bg-ui-surface-raised px-3 text-xs font-semibold text-ui-accent transition-colors hover:bg-ui-accent-muted"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-ui-border-strong bg-ui-surface-raised px-3 text-xs font-semibold text-ui-accent transition-colors hover:bg-ui-accent-muted"
               >
                 <PencilLine className="h-3.5 w-3.5" />
                 I cooked this
@@ -2174,7 +2174,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
           )}
           <button
             onClick={() => setShowShareModal({ type: "recipe", id: selectedRecipe.id, name: selectedRecipe.title })}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm font-medium text-ui-text transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted"
+            className="flex w-full items-center justify-center gap-2 rounded-full border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm font-medium text-ui-text transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="18" cy="5" r="3" />
@@ -2189,7 +2189,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
             <button
               onClick={() => void toggleHouseholdShare()}
               disabled={shareHouseholdBusy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm font-medium text-ui-text transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-ui-border bg-ui-surface-raised px-4 py-3 text-sm font-medium text-ui-text transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted disabled:opacity-50"
             >
               <Users className="h-4 w-4" aria-hidden="true" />
               {isHouseholdShared ? "Shared with household — tap to unshare" : "Share with household"}
@@ -2197,7 +2197,7 @@ export function RecipeView({ onCookRecipe, showFab = false, onShowStartOptions, 
           )}
           <button
             onClick={handleDelete}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-ui-border bg-ui-danger-soft px-4 py-3 text-sm font-medium text-ui-danger transition-colors hover:bg-ui-danger-soft"
+            className="flex w-full items-center justify-center gap-2 rounded-full border border-ui-border bg-ui-danger-soft px-4 py-3 text-sm font-medium text-ui-danger transition-colors hover:bg-ui-danger-soft"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="3 6 5 6 21 6" />
