@@ -5,6 +5,7 @@ import {
   householdMemberBlocks,
   householdMembers,
   inventory,
+  ingredientCatalog,
   mealPlans,
   shoppingListItems,
   users,
@@ -17,6 +18,7 @@ import {
 } from "@/db/ensure-schema";
 import { getUserHousehold } from "@/lib/households";
 import { displayUnit } from "@/lib/shopping-units";
+import { buildCategoryResolver } from "@/lib/ingredient-category";
 import {
   blockedMembersForSlot,
   type HouseholdBlockScope,
@@ -124,6 +126,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const catalog = await db
+      .select({ name: ingredientCatalog.name, category: ingredientCatalog.category })
+      .from(ingredientCatalog);
+    const resolveCategory = buildCategoryResolver(catalog);
+
     const membership = await getUserHousehold(currentUser.id);
 
     const mealPlansInRange = await db.query.mealPlans.findMany({
@@ -208,7 +215,8 @@ export async function GET(request: NextRequest) {
       for (const ingredient of mealPlan.recipe.ingredients) {
         const name = ingredient.catalogIngredient?.name || ingredient.name;
         const unit = ingredient.unit || "";
-        const category = ingredient.catalogIngredient?.category || null;
+        const category = ingredient.catalogIngredient?.category ||
+          resolveCategory(ingredient.catalogIngredient?.name || ingredient.name);
         const hasNumericQuantity =
           typeof ingredient.quantity === "number" &&
           Number.isFinite(ingredient.quantity) &&

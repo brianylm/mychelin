@@ -473,7 +473,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
             {Object.entries(grouped).map(([category, catItems]) => (
               <div key={category}>
                 <h3 className="mb-2 text-xs font-medium text-ui-muted">
-                  {category}
+                  {category === "Other" ? category : category.charAt(0).toUpperCase() + category.slice(1)}
                 </h3>
                 <div className="space-y-1">
                   {catItems.map((item) => {

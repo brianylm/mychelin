@@ -3091,5 +3091,11 @@ Main thread (Claude Code) orchestrated; bounded subtasks ran on the DeepSeek Fla
 - Added `app/src/lib/shopping-units.ts` and its unit test; shopping API labels use the helper so generated quantities also pluralize.
 - First-cook card: phone layout is a 3-column grid (icon, text, close) with the action under the text; one row from sm up.
 - Checks: `bash scripts/verify.sh ui` PASS (typecheck, lint, 943 unit tests, 185 Playwright, privacy, pilot). Screenshots in `.verify/shots/` now render CJK dish names and emoji (Noto fonts added for the VPS user, not the repo).
-- Follow-up: recipe create/edit never links ingredients to the catalogue, so shopping items without a link group under "Other". Flagged to B; not changed.
+- Recipe create/edit never links ingredients to the catalogue; the shopping list now resolves categories at read time instead (entry below).
 - No schema or plate files touched. Preview only; not live.
+
+## 2027-01-02: shopping list ingredient categories (branch claude/checklist-polish)
+
+- Added a read-only category resolver for catalog name, vocabulary alias/plural, and unambiguous last-word matches. Shopping list generation loads catalog names/categories once and applies the resolver only when an ingredient has no linked category. Category headings capitalize their first letter for display.
+- Added `app/src/lib/ingredient-category.test.ts`; no shopping-list route test exists. Ingredient save paths and schema remain unchanged.
+- Validation: `bash scripts/verify.sh ui` PASS (220 Playwright, privacy, pilot); verify screenshot shows garlic under Aromatic, rice under Grain. Preview only; not live.
