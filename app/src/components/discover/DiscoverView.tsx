@@ -108,7 +108,7 @@ export function DiscoverView({ onNavigateToRecipe }: DiscoverViewProps) {
 
   return (
     <div className="flex-1 overflow-y-auto bg-ui-bg">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-8">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-8 pb-28 md:pb-8">
         {/* Header */}
         <div className="text-center">
           <h1 className="text-2xl font-bold text-ui-text mb-2">

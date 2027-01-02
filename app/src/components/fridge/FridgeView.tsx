@@ -175,7 +175,7 @@ export function FridgeView({ onOpenHousehold }: { onOpenHousehold?: () => void }
   ).length;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-6">
+    <div className="flex-1 overflow-y-auto bg-ui-bg pb-28 md:pb-6">
       <div className="mx-auto max-w-3xl px-4 py-6">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">

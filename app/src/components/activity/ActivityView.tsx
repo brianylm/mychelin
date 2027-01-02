@@ -152,7 +152,7 @@ export function ActivityView({ onNavigateToRecipe }: ActivityViewProps) {
   }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-6">
+    <div className="flex-1 overflow-y-auto bg-ui-bg pb-28 md:pb-6">
       <div className="mx-auto max-w-4xl px-5 py-6">
         <div className="mb-5">
           <h1 className="app-editorial-title text-4xl leading-none text-ui-text">

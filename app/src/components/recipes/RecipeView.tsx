@@ -1337,7 +1337,7 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
   if (!selectedRecipe) {
     if (recipes.length === 0) {
       return (
-        <div className="flex flex-1 flex-col items-center justify-center-safe overflow-y-auto bg-ui-bg px-5 py-10 pb-24 text-ui-muted md:pb-10">
+        <div className="flex flex-1 flex-col items-center justify-center-safe overflow-y-auto bg-ui-bg px-5 py-10 pb-28 text-ui-muted md:pb-10">
           <div className="mx-auto max-w-md text-center">
             <img
               src="/icons/icon-welcome.png"
@@ -1380,7 +1380,7 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
     }
 
     return (
-      <div className="flex-1 overflow-y-auto bg-ui-bg pb-20 md:pb-8">
+      <div className="flex-1 overflow-y-auto bg-ui-bg pb-28 md:pb-8">
         <div className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-6">
           {activeBookId ? (() => {
             const activeBook = books.find((book) => book.id === activeBookId);
@@ -2156,7 +2156,7 @@ export function RecipeView({ onCookRecipe, onShowStartOptions, onAddDish, onEdit
         </CollapsibleSection>
 
         {/* Share + Delete */}
-        <div className="border-t border-ui-border pt-6 pb-20 md:pb-6 space-y-3">
+        <div className="border-t border-ui-border pt-6 pb-28 md:pb-6 space-y-3">
           {/* Fork button — shown when current user is not the owner */}
           {user && selectedRecipe.userId !== user.id && (
             <RecipeForkButton
