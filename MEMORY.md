@@ -3084,3 +3084,12 @@ Main thread (Claude Code) orchestrated; bounded subtasks ran on the DeepSeek Fla
 - UI wording: History, Try next time, Keep this change / Drop it, Cooking log, I cooked this (two steps), Suggest tweaks (saves to Try next time), Make my own copy, "Copied from <title>". Packet: docs/work-packets/recipe-history-cleanup.md.
 - Tests: lib/recipe-history.test.ts, api/recipes/[id]/history/history-routes.test.ts, e2e/recipe-history.spec.ts (phone).
 - Risks: no schema change; old non-definitive versions show in History; autosaves do not create History entries.
+
+## 2027-01-02: mobile checklist polish (branch claude/checklist-polish)
+
+- Reflowed the first-cook mission card on phones, added bottom scroll clearance for the recipe FAB, simplified shopping progress and pluralized shopping count units, replaced planner meal emojis with lucide icons, removed the profile flame ornament, and removed the duplicate cooking-log heading while retaining the section label.
+- Added `app/src/lib/shopping-units.ts` and its unit test; shopping API labels use the helper so generated quantities also pluralize.
+- First-cook card: phone layout is a 3-column grid (icon, text, close) with the action under the text; one row from sm up.
+- Checks: `bash scripts/verify.sh ui` PASS (typecheck, lint, 943 unit tests, 185 Playwright, privacy, pilot). Screenshots in `.verify/shots/` now render CJK dish names and emoji (Noto fonts added for the VPS user, not the repo).
+- Follow-up: recipe create/edit never links ingredients to the catalogue, so shopping items without a link group under "Other". Flagged to B; not changed.
+- No schema or plate files touched. Preview only; not live.

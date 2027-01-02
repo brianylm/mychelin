@@ -979,6 +979,7 @@ function RecipeWorkspaceContent({
                 />
               )}
               <RecipeView
+                showFab={showFab}
                 onCookRecipe={handleCookRecipe}
                 onShowStartOptions={onShowStartOptions}
                 onAddDish={openPhotoDish}

@@ -14,6 +14,10 @@ import {
   Undo2,
   UtensilsCrossed,
   X,
+  Sunrise,
+  Sun,
+  Moon,
+  Cookie,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { currentWeekRange, onPlansChangedElsewhere, readViewCache, useViewCacheMirror, viewUrls, writeViewCache } from "@/lib/view-cache";
@@ -124,11 +128,28 @@ interface Recipe {
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
 const MEAL_LABELS: Record<string, string> = {
-  breakfast: "🌅 Breakfast",
-  lunch: "☀️ Lunch",
-  dinner: "🌙 Dinner",
-  snack: "🍪 Snack",
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+  snack: "Snack",
 };
+
+const MEAL_ICONS = {
+  breakfast: Sunrise,
+  lunch: Sun,
+  dinner: Moon,
+  snack: Cookie,
+} as const;
+
+function MealLabel({ mealType }: { mealType: string }) {
+  const Icon = MEAL_ICONS[mealType as keyof typeof MEAL_ICONS];
+  return (
+    <span className="inline-flex items-center gap-1 text-ui-muted">
+      {Icon && <Icon className="h-3.5 w-3.5" aria-hidden="true" />}
+      {MEAL_LABELS[mealType] ?? mealType}
+    </span>
+  );
+}
 
 // One marker colour: the meal label carries the meaning, not the colour.
 const MEAL_COLORS: Record<string, string> = {
@@ -1226,7 +1247,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                         >
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <p className="text-xs font-medium text-ui-muted">
-                              {MEAL_LABELS[mealType]}
+                              <MealLabel mealType={mealType} />
                             </p>
                             <span className="flex items-center gap-1">
                               {onCookMeals && slotPlans.filter((plan) => !plan.cookedAt).length > 1 && (
@@ -1532,7 +1553,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                     >
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <p className="text-xs font-medium text-ui-muted">
-                          {MEAL_LABELS[mealType]}
+                          <MealLabel mealType={mealType} />
                         </p>
                         <div className="flex items-center gap-2">
                           {onCookMeals && slotPlans.filter((plan) => !plan.cookedAt).length > 1 && (

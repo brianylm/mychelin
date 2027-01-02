@@ -16,6 +16,7 @@ import {
   ensurePlanningOwnershipColumns,
 } from "@/db/ensure-schema";
 import { getUserHousehold } from "@/lib/households";
+import { displayUnit } from "@/lib/shopping-units";
 import {
   blockedMembersForSlot,
   type HouseholdBlockScope,
@@ -71,7 +72,7 @@ function formatQuantity(value: number): string {
 
 function quantityLabel(quantity: number | null, unit: string): string {
   if (quantity == null || !Number.isFinite(quantity) || quantity <= 0) return unit || "as needed";
-  return [formatQuantity(quantity), unit].filter(Boolean).join(" ");
+  return [formatQuantity(quantity), displayUnit(quantity, unit)].filter(Boolean).join(" ");
 }
 
 function manualKey(name: string, unit: string): string {

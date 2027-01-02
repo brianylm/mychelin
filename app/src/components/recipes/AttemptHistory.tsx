@@ -213,12 +213,6 @@ export function AttemptHistory({ recipeId, refreshKey, onPromoted, onNextTrySave
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-ui-text">Cooking log</h3>
-        </div>
-      </div>
-
       {error && (
         <p className="mt-3 text-sm text-ui-danger">
           {error}
