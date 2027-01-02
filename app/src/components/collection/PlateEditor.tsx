@@ -7,12 +7,12 @@ import {
   DISH_SHAPE_NAMES,
   DISH_SHAPES,
   foodAreaFor,
-  isSideView,
+  hasShapes,
   MAX_ZOOM,
   MIN_ZOOM,
   PLATE_NAMES,
   ROUND_PLATES,
-  SIDE_VIEW_PLATES,
+  VESSEL_GROUPS,
   type DishShape,
   type PlateFraming,
   type PlateId,
@@ -120,7 +120,7 @@ export function PlateEditor({ photoUrl, plate, framing, onPlateChange, onFraming
         </label>
       )}
 
-      {!isSideView(plate) && (
+      {hasShapes(plate) && (
         <fieldset className="mt-4">
           <legend className="text-sm font-semibold text-ui-text">
             Shape: <span className="font-normal text-ui-muted">{DISH_SHAPE_NAMES[shape]}</span>
@@ -146,10 +146,7 @@ export function PlateEditor({ photoUrl, plate, framing, onPlateChange, onFraming
         </fieldset>
       )}
 
-      {[
-        { title: "Plates", ids: ROUND_PLATES },
-        { title: "Bowls & pots", ids: SIDE_VIEW_PLATES },
-      ].map((group) => (
+      {VESSEL_GROUPS.map((group) => (
         <fieldset key={group.title} className="mt-4">
           <legend className="text-sm font-semibold text-ui-text">
             {group.title}

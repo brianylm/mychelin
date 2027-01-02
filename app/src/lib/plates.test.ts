@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   clampFraming, clipPathFor, DEFAULT_FRAMING, defaultPlateFor, foodAreaFor, isDishShape, isPlateId, isSideView, resolvePlate, ROUND_PLATES,
+  PHOTO_VESSELS, PLATE_IDS, PLATE_NAMES, VESSEL_GROUPS, vesselImage,
 } from "./plates";
 
 describe("plate framing", () => {
@@ -32,15 +35,25 @@ describe("shapes and side views", () => {
   it("uses the opening for side views and the round well for plates", () => {
     expect(isSideView("rooster-bowl")).toBe(true);
     expect(isSideView("porcelain")).toBe(false);
+    expect(isSideView("nyonya-plate")).toBe(false);
     expect(foodAreaFor("porcelain")).toEqual({ left: 18, top: 18, width: 64, height: 64 });
     expect(foodAreaFor("nyonya-bowl").height).toBeLessThan(foodAreaFor("nyonya-bowl").width);
+    for (const id of PLATE_IDS) {
+      const a = foodAreaFor(id);
+      expect(a.left).toBeGreaterThanOrEqual(0);
+      expect(a.top).toBeGreaterThanOrEqual(0);
+      expect(a.left + a.width).toBeLessThanOrEqual(100);
+      expect(a.top + a.height).toBeLessThanOrEqual(100);
+    }
   });
 
   it("cuts plates to the chosen shape and side views to an ellipse", () => {
     expect(clipPathFor("porcelain", "circle")).toMatch(/^circle\(/);
     expect(clipPathFor("porcelain", "flower")).toMatch(/^polygon\(/);
     expect(clipPathFor("porcelain", null)).toBe(clipPathFor("porcelain", "circle"));
-    expect(clipPathFor("celadon-bowl", "flower")).toMatch(/^ellipse\(/);
+    expect(clipPathFor("celadon-lotus-bowl", "flower")).toMatch(/^ellipse\(/);
+    expect(clipPathFor("cornflower-oval", "flower")).toMatch(/^ellipse\(/);
+    expect(clipPathFor("nyonya-plate", "flower")).toMatch(/^polygon\(/);
   });
 
   it("reads a saved shape and falls back to circle", () => {
@@ -48,5 +61,19 @@ describe("shapes and side views", () => {
     expect(resolvePlate({ id: 1, plate: { ...base, shape: "hexagon" } }).shape).toBe("hexagon");
     expect(resolvePlate({ id: 1, plate: { ...base, shape: "blob" as never } }).shape).toBe("circle");
     expect(isDishShape("scallop")).toBe(true);
+  });
+});
+
+describe("photographic vessels", () => {
+  it("has an image, a name and a group for every photo vessel, and keeps the drawn plates", () => {
+    expect(PLATE_IDS.slice(0, 8)).toEqual(ROUND_PLATES);
+    const groups = VESSEL_GROUPS.flatMap((group) => group.ids);
+    expect(new Set(groups).size).toBe(PLATE_IDS.length);
+    for (const id of Object.keys(PHOTO_VESSELS)) {
+      expect(vesselImage(id as never)).toBe(`/vessels/${id}.webp`);
+      expect(existsSync(join(__dirname, "../../public/vessels", `${id}.webp`))).toBe(true);
+      expect(PLATE_NAMES[id as never]).toBeTruthy();
+    }
+    expect(vesselImage("porcelain")).toBeNull();
   });
 });

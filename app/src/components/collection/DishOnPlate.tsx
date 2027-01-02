@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { clipPathFor, foodAreaFor, type DishShape, type PlateFraming, type PlateId } from "@/lib/plates";
+import { clipPathFor, foodAreaFor, isSideView, type DishShape, type PlateFraming, type PlateId } from "@/lib/plates";
 import { PlateArt } from "./PlateArt";
 
 interface DishOnPlateProps {
@@ -13,16 +13,17 @@ interface DishOnPlateProps {
   className?: string;
 }
 
-// A dish photo in the plate's food area: the round well of a top-down plate
-// (cut to the chosen shape) or the opening of a side-view bowl or pot. With no
-// photo (or one that fails to load) the plate is simply empty.
+// A dish photo in the plate's food area: on top of a plate (cut to the chosen
+// shape), or behind a side-view bowl or pot so it shows through the opening.
+// With no photo (or one that fails to load) the vessel is simply empty.
 export function DishOnPlate({ plate, photoUrl, framing, shape, className }: DishOnPlateProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const showPhoto = Boolean(photoUrl) && photoUrl !== failedUrl;
   const area = foodAreaFor(plate);
+  const behind = isSideView(plate);
   return (
     <span className={cn("relative block aspect-square w-full", className)}>
-      <PlateArt plate={plate} className="absolute inset-0 h-full w-full" />
+      {!behind && <PlateArt plate={plate} className="absolute inset-0 h-full w-full" />}
       {showPhoto && (
         <span
           className="absolute block overflow-hidden"
@@ -48,7 +49,7 @@ export function DishOnPlate({ plate, photoUrl, framing, shape, className }: Dish
           />
         </span>
       )}
-      {showPhoto && <PlateArt plate={plate} layer="front" className="pointer-events-none absolute inset-0 h-full w-full" />}
+      {behind && <PlateArt plate={plate} className="pointer-events-none absolute inset-0 h-full w-full" />}
     </span>
   );
 }
