@@ -170,7 +170,7 @@ export function CookAlongCapture({ recipeId, recipeTitle, onClose, onComplete }:
             <span>👨‍🍳</span>
             <h3 className="text-sm font-semibold text-ui-text">I cooked this</h3>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1 text-ui-muted hover:bg-ui-surface-subtle">
+          <button onClick={onClose} className="rounded-full p-1 text-ui-muted hover:bg-ui-surface-subtle">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -278,18 +278,18 @@ export function CookAlongCapture({ recipeId, recipeTitle, onClose, onComplete }:
         {/* Navigation */}
         <div className="sticky bottom-0 flex items-center justify-between border-t border-ui-border bg-ui-surface-raised px-4 py-3">
           <button onClick={() => (step === 0 ? onClose() : setStep(step - 1))}
-            className="flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium text-ui-muted hover:bg-ui-surface-subtle">
+            className="flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-ui-muted hover:bg-ui-surface-subtle">
             <ArrowLeft className="h-3 w-3" aria-hidden="true" />
             {step === 0 ? "Cancel" : "Back"}
           </button>
           {step < STEPS.length - 1 ? (
             <button onClick={() => setStep(step + 1)} disabled={!selectedVersion}
-              className="flex items-center gap-1 rounded-xl bg-ui-accent px-4 py-2 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-50">
+              className="flex items-center gap-1 rounded-full bg-ui-accent px-4 py-2 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-50">
               Next <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </button>
           ) : (
             <button onClick={handleSave} disabled={saving}
-              className="flex items-center gap-1 rounded-xl bg-ui-accent px-4 py-2 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-50">
+              className="flex items-center gap-1 rounded-full bg-ui-accent px-4 py-2 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-50">
               {saving
                 ? <div className="h-3 w-3 animate-spin rounded-full border-2 border-ui-action-text border-t-transparent" />
                 : <Check className="h-3 w-3" aria-hidden="true" />}

@@ -38,7 +38,7 @@ function StarRating({
             key={star}
             type="button"
             title={`${star} star${star !== 1 ? "s" : ""}`}
-            className={`rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus ${
+            className={`rounded-full p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-focus ${
               star <= (hovered ?? value ?? 0)
                 ? "text-ui-accent hover:text-ui-accent"
                 : "text-ui-muted hover:text-ui-accent"

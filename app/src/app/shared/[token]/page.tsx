@@ -81,7 +81,7 @@ function SaveRecipeButton({ token }: { token: string }) {
         <button
           onClick={handleSave}
           disabled={state === "saving"}
-          className="shrink-0 rounded-xl bg-ui-action px-4 py-2 text-xs font-semibold text-ui-action-text shadow-sm transition-colors hover:bg-ui-accent disabled:opacity-60 min-h-11"
+          className="shrink-0 rounded-full bg-ui-action px-4 py-2 text-xs font-semibold text-ui-action-text shadow-sm transition-colors hover:bg-ui-accent disabled:opacity-60 min-h-11"
         >
           {state === "saving" ? "Saving…" : "Save to my Mychelin"}
         </button>
@@ -104,7 +104,7 @@ function RecipeDetail({ recipe, permission, onBack }: { recipe: SharedRecipe; pe
           {onBack ? (
             <button
               onClick={onBack}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ui-muted hover:bg-ui-surface-subtle"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ui-muted hover:bg-ui-surface-subtle"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="15 18 9 12 15 6" />

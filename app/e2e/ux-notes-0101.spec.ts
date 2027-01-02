@@ -48,11 +48,33 @@ test("collection search, book names, header save chip and the adults-only switch
   });
   await page.goto(`/app?recipe=${salted.id}`);
   await expect(page.getByTestId("baby-fit-note")).toBeVisible();
+  await page.locator("header").first().screenshot({ path: "../.verify/shots/header-baby-on.png" });
   await page.getByRole("button", { name: /Baby guidance on/ }).click();
   await expect(page.getByTestId("baby-fit-note")).toHaveCount(0);
+  await page.locator("header").first().screenshot({ path: "../.verify/shots/header-baby-off.png" });
   await page.reload();
   await expect(page.getByRole("button", { name: /Adults only/ })).toBeVisible();
   await expect(page.getByTestId("baby-fit-note")).toHaveCount(0);
   await page.getByRole("button", { name: /Adults only/ }).click();
   await expect(page.getByTestId("baby-fit-note")).toBeVisible();
+});
+
+test("the round Add recipe button defaults to blue and white and can be changed in Profile", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "Phone behaviour.");
+  await signup(page, uniqueEmail(PREFIX), "UxNotes0101!", "Button Cook", { onboarded: true });
+  await page.goto("/app");
+  const addButton = page.getByRole("button", { name: "Add recipe" });
+  await expect(addButton.locator("img")).toHaveAttribute("src", "/buttons/bluewhite.webp");
+  // In line with the floating nav: same bottom edge.
+  const nav = await page.getByRole("navigation", { name: "Primary" }).boundingBox();
+  const fab = await addButton.boundingBox();
+  expect(Math.abs((nav!.y + nav!.height) - (fab!.y + fab!.height))).toBeLessThan(3);
+  await page.screenshot({ path: "../.verify/shots/add-button.png" });
+
+  await page.getByRole("button", { name: /^Open profile for / }).first().click();
+  await page.getByText("Hammered brass", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Hammered brass" })).toBeChecked();
+  await expect(addButton.locator("img")).toHaveAttribute("src", "/buttons/brass.webp");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Add recipe" }).locator("img")).toHaveAttribute("src", "/buttons/brass.webp");
 });

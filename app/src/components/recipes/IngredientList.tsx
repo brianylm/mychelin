@@ -544,7 +544,7 @@ export function IngredientList({
               setIsAdding(false);
               setIsBulkAdding(true);
             }}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-ui-border bg-ui-surface-raised px-2.5 py-1 text-xs font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-ui-border bg-ui-surface-raised px-2.5 py-1 text-xs font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
           >
             <ClipboardList className="h-3.5 w-3.5" />
             Paste list

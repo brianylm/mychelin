@@ -93,7 +93,7 @@ export function PilotFeedbackPrompt({ stage, source = "pilot_prompt", onClose, c
               type="button"
               onClick={() => setRating(value)}
               className={
-                "h-10 rounded-lg border text-sm font-semibold transition " +
+                "h-10 rounded-full border text-sm font-semibold transition " +
                 (rating === value
                   ? "border-ui-accent bg-ui-accent text-ui-action-text"
                   : "border-ui-border bg-ui-surface-subtle text-ui-muted hover:border-ui-border-strong")

@@ -87,7 +87,7 @@ export function VersionDetailsModal({ version, onClose, onRefine }: VersionDetai
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-ui-muted hover:bg-ui-surface-subtle"
+            className="rounded-full p-1 text-ui-muted hover:bg-ui-surface-subtle"
           >
             <X className="h-4 w-4" />
           </button>
@@ -195,7 +195,7 @@ export function VersionDetailsModal({ version, onClose, onRefine }: VersionDetai
           {canRefine && onRefine && (
             <button
               onClick={onRefine}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-ui-action px-4 py-3 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-ui-action px-4 py-3 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent"
             >
               ✨ Suggest tweaks
             </button>

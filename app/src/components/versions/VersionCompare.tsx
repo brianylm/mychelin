@@ -95,7 +95,7 @@ export function VersionCompare({ recipeId, baseVersionId, compareVersionId, onCl
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-ui-text">Compare</h3>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1 text-ui-muted hover:bg-ui-surface-subtle">
+          <button onClick={onClose} className="rounded-full p-1 text-ui-muted hover:bg-ui-surface-subtle">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -124,7 +124,7 @@ export function VersionCompare({ recipeId, baseVersionId, compareVersionId, onCl
             <div className="flex">
               {(["ingredients", "instructions", "notes"] as const).map((t) => (
                 <button key={t} onClick={() => setTab(t)}
-                  className={`flex min-h-11 flex-1 items-center justify-center rounded-lg py-2.5 text-xs font-medium capitalize transition-colors ${
+                  className={`flex min-h-11 flex-1 items-center justify-center rounded-full py-2.5 text-xs font-medium capitalize transition-colors ${
                     tab === t ? "border-b-2 border-ui-warning text-ui-accent" : "text-ui-muted hover:text-ui-text"
                   }`}>{t}</button>
               ))}

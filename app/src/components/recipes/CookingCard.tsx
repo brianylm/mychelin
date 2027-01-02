@@ -235,7 +235,7 @@ export function CookingCard({ recipe, scale, onStartCooking }: CookingCardProps)
           type="button"
           onClick={onStartCooking}
           data-export-hide
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors hover:bg-ui-action-hover"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors hover:bg-ui-action-hover"
         >
           <ChefHat className="h-4 w-4" aria-hidden="true" />
           Start Cooking

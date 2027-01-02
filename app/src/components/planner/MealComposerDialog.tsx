@@ -353,7 +353,7 @@ export function MealComposerDialog({
                   onClick={() => setDishSource("fresh")}
                   disabled={busy}
                   aria-pressed={dishSource === "fresh"}
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold transition ${
+                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-3 text-sm font-semibold transition ${
                     dishSource === "fresh"
                       ? "border-ui-accent bg-ui-accent-muted text-ui-accent"
                       : "border-ui-border-strong bg-ui-surface-raised text-ui-muted hover:text-ui-text"
@@ -367,7 +367,7 @@ export function MealComposerDialog({
                   onClick={() => setDishSource("prepared")}
                   disabled={busy}
                   aria-pressed={dishSource === "prepared"}
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold transition ${
+                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-3 text-sm font-semibold transition ${
                     dishSource === "prepared"
                       ? "border-ui-accent bg-ui-accent-muted text-ui-accent"
                       : "border-ui-border-strong bg-ui-surface-raised text-ui-muted hover:text-ui-text"

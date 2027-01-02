@@ -138,7 +138,7 @@ export function MealGroupCard({
               type="button"
               onClick={() => onCookFresh(freshDishes)}
               disabled={busy}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-ui-action px-3 text-xs font-semibold text-ui-action-text transition hover:bg-ui-action-hover disabled:opacity-55"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-ui-action px-3 text-xs font-semibold text-ui-action-text transition hover:bg-ui-action-hover disabled:opacity-55"
             >
               <ChefHat className="h-4 w-4" aria-hidden="true" />
               {freshDishes.length > 1 ? "Cook together" : "Cook"}
@@ -148,7 +148,7 @@ export function MealGroupCard({
             type="button"
             onClick={() => onAddDish(meal)}
             disabled={busy || meal.status !== "planned"}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-ui-border-strong bg-ui-surface-raised px-3 text-xs font-semibold text-ui-text transition hover:border-ui-border-strong hover:bg-ui-accent-muted disabled:opacity-55"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-ui-border-strong bg-ui-surface-raised px-3 text-xs font-semibold text-ui-text transition hover:border-ui-border-strong hover:bg-ui-accent-muted disabled:opacity-55"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add dish
@@ -157,7 +157,7 @@ export function MealGroupCard({
             type="button"
             onClick={() => onEdit(meal)}
             disabled={busy || meal.status !== "planned"}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ui-muted transition hover:bg-ui-surface-subtle hover:text-ui-text disabled:opacity-55"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ui-muted transition hover:bg-ui-surface-subtle hover:text-ui-text disabled:opacity-55"
           >
             <Pencil className="h-4 w-4" aria-hidden="true" />
             Meal details
@@ -166,7 +166,7 @@ export function MealGroupCard({
             type="button"
             onClick={() => onDelete(meal)}
             disabled={busy || meal.status !== "planned"}
-            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-ui-danger transition hover:bg-ui-danger-soft disabled:opacity-55"
+            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ui-danger transition hover:bg-ui-danger-soft disabled:opacity-55"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             Remove meal

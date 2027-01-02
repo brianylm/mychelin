@@ -306,7 +306,7 @@ export function FirstCookMissionFlow({
                   aria-pressed={goal === choice}
                   aria-label={`${choice} meal${choice === 1 ? "" : "s"} a week`}
                   className={
-                    "min-h-11 rounded-xl border text-sm font-semibold transition-colors " +
+                    "min-h-11 rounded-full border text-sm font-semibold transition-colors " +
                     (goal === choice
                       ? "border-ui-action bg-ui-action text-ui-action-text"
                       : "border-ui-border bg-ui-surface-raised text-ui-text hover:border-ui-border-strong")
@@ -322,7 +322,7 @@ export function FirstCookMissionFlow({
               <button
                 type="button"
                 onClick={() => onOpenRecipe(recipeId)}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors hover:bg-ui-action-hover"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition-colors hover:bg-ui-action-hover"
               >
                 <Check className="h-4 w-4" aria-hidden="true" />
                 Save what changed as a version
@@ -331,7 +331,7 @@ export function FirstCookMissionFlow({
             <button
               type="button"
               onClick={onOpenPlanner}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-ui-border-strong bg-ui-surface-raised px-4 text-sm font-semibold text-ui-accent transition-colors hover:bg-ui-surface-subtle"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-ui-border-strong bg-ui-surface-raised px-4 text-sm font-semibold text-ui-accent transition-colors hover:bg-ui-surface-subtle"
             >
               <CalendarClock className="h-4 w-4" aria-hidden="true" />
               Plan your next meal
@@ -339,7 +339,7 @@ export function FirstCookMissionFlow({
             <button
               type="button"
               onClick={onDone}
-              className="inline-flex min-h-12 items-center justify-center rounded-xl px-4 text-sm font-semibold text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
+              className="inline-flex min-h-12 items-center justify-center rounded-full px-4 text-sm font-semibold text-ui-muted transition-colors hover:bg-ui-surface-subtle hover:text-ui-text"
             >
               Done
             </button>

@@ -247,7 +247,7 @@ function UserUsagePanel({ users }: { users: UserUsage[] }) {
           type="button"
           onClick={() => void copyEmails()}
           disabled={!emails}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-ui-border-strong bg-ui-surface-raised px-4 py-2 text-sm font-semibold text-ui-text hover:bg-ui-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-ui-border-strong bg-ui-surface-raised px-4 py-2 text-sm font-semibold text-ui-text hover:bg-ui-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Copy size={16} />
           {copied ? "Copied" : "Copy emails"}
@@ -405,7 +405,7 @@ export default function AnalyticsDashboardPage() {
           <button
             type="button"
             onClick={() => void loadDashboard()}
-            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-ui-accent px-4 py-2 text-sm font-semibold text-ui-action-text hover:bg-ui-accent"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-ui-accent px-4 py-2 text-sm font-semibold text-ui-action-text hover:bg-ui-accent"
           >
             <RefreshCw size={16} />
             Try again
@@ -438,7 +438,7 @@ export default function AnalyticsDashboardPage() {
                 type="button"
                 onClick={() => void loadDashboard()}
                 disabled={isRefreshing}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-ui-border-strong bg-ui-surface-raised px-4 py-3 text-sm font-semibold text-ui-text hover:bg-ui-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-ui-border-strong bg-ui-surface-raised px-4 py-3 text-sm font-semibold text-ui-text hover:bg-ui-surface-subtle disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <RefreshCw size={16} className={isRefreshing ? "animate-spin" : ""} />
                 Refresh

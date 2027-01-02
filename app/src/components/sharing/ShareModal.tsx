@@ -95,7 +95,7 @@ export function ShareModal({ resourceType, resourceId, resourceName, onClose }: 
             </div>
             <button
               onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
             >
               <X className="h-4 w-4" />
             </button>
@@ -122,7 +122,7 @@ export function ShareModal({ resourceType, resourceId, resourceName, onClose }: 
                     </div>
                     <button
                       onClick={() => copyLink(viewLink.token)}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ui-accent-muted text-ui-accent transition-colors hover:bg-ui-accent-muted"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent transition-colors hover:bg-ui-accent-muted"
                       title="Copy link"
                     >
                       {copiedToken === viewLink.token ? (
@@ -133,7 +133,7 @@ export function ShareModal({ resourceType, resourceId, resourceName, onClose }: 
                     </button>
                     <button
                       onClick={() => deleteLink(viewLink.id)}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ui-muted transition-colors hover:bg-ui-danger-soft hover:text-ui-danger"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ui-muted transition-colors hover:bg-ui-danger-soft hover:text-ui-danger"
                       title="Remove link"
                     >
                       <Unlink className="h-4 w-4" />
@@ -142,7 +142,7 @@ export function ShareModal({ resourceType, resourceId, resourceName, onClose }: 
                 ) : (
                   <button
                     onClick={() => createLink("view")}
-                    className="w-full rounded-lg border border-dashed border-ui-border-strong px-4 py-2.5 text-sm font-medium text-ui-muted transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted hover:text-ui-accent"
+                    className="w-full rounded-full border border-dashed border-ui-border-strong px-4 py-2.5 text-sm font-medium text-ui-muted transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted hover:text-ui-accent"
                   >
                     Create view-only link
                   </button>
@@ -164,7 +164,7 @@ export function ShareModal({ resourceType, resourceId, resourceName, onClose }: 
                     </div>
                     <button
                       onClick={() => copyLink(editLink.token)}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ui-accent-muted text-ui-accent transition-colors hover:bg-ui-accent-muted"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ui-accent-muted text-ui-accent transition-colors hover:bg-ui-accent-muted"
                       title="Copy link"
                     >
                       {copiedToken === editLink.token ? (
@@ -175,7 +175,7 @@ export function ShareModal({ resourceType, resourceId, resourceName, onClose }: 
                     </button>
                     <button
                       onClick={() => deleteLink(editLink.id)}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ui-muted transition-colors hover:bg-ui-danger-soft hover:text-ui-danger"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ui-muted transition-colors hover:bg-ui-danger-soft hover:text-ui-danger"
                       title="Remove link"
                     >
                       <Unlink className="h-4 w-4" />
@@ -184,7 +184,7 @@ export function ShareModal({ resourceType, resourceId, resourceName, onClose }: 
                 ) : (
                   <button
                     onClick={() => createLink("edit")}
-                    className="w-full rounded-lg border border-dashed border-ui-border-strong px-4 py-2.5 text-sm font-medium text-ui-muted transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted hover:text-ui-accent"
+                    className="w-full rounded-full border border-dashed border-ui-border-strong px-4 py-2.5 text-sm font-medium text-ui-muted transition-colors hover:border-ui-border-strong hover:bg-ui-accent-muted hover:text-ui-accent"
                   >
                     Create collaborator link
                   </button>

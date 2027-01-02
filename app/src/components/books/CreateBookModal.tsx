@@ -62,7 +62,7 @@ export function CreateBookModal({ onClose, onCreateBook }: CreateBookModalProps)
           <h2 className="text-xl font-semibold text-ui-text">Create Recipe Book</h2>
           <button
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-ui-muted hover:bg-ui-surface-subtle hover:text-ui-muted"
           >
             ×
           </button>
@@ -128,7 +128,7 @@ export function CreateBookModal({ onClose, onCreateBook }: CreateBookModalProps)
                   key={emoji}
                   type="button"
                   onClick={() => setCoverEmoji(emoji)}
-                  className={`flex h-12 w-12 items-center justify-center rounded-lg text-xl transition ${
+                  className={`flex h-12 w-12 items-center justify-center rounded-full text-xl transition ${
                     coverEmoji === emoji
                       ? "bg-ui-accent-muted ring-2 ring-ui-focus"
                       : "hover:bg-ui-surface-subtle"
@@ -170,14 +170,14 @@ export function CreateBookModal({ onClose, onCreateBook }: CreateBookModalProps)
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-xl border border-ui-border-strong bg-ui-surface-raised px-4 py-3 font-medium text-ui-text transition-colors hover:bg-ui-surface-subtle"
+              className="flex-1 rounded-full border border-ui-border-strong bg-ui-surface-raised px-4 py-3 font-medium text-ui-text transition-colors hover:bg-ui-surface-subtle"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!title.trim() || submitting}
-              className="flex-1 rounded-xl bg-ui-action px-4 py-3 font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex-1 rounded-full bg-ui-action px-4 py-3 font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? "Creating..." : "Create Book"}
             </button>

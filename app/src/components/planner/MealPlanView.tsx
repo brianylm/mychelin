@@ -1067,7 +1067,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                   setViewType("week");
                   setOffset(0);
                 }}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                   viewType === "week"
                     ? "bg-ui-action text-ui-action-text shadow-sm"
                     : "text-ui-muted hover:text-ui-text"
@@ -1080,7 +1080,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                   setViewType("month");
                   setOffset(0);
                 }}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                   viewType === "month"
                     ? "bg-ui-action text-ui-action-text shadow-sm"
                     : "text-ui-muted hover:text-ui-text"
@@ -1260,7 +1260,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                                         .map((plan) => ({ recipeId: plan.recipeId, mealPlanId: plan.id }))
                                     )
                                   }
-                                  className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-ui-action px-2.5 text-[10px] font-semibold text-ui-action-text transition hover:bg-ui-accent"
+                                  className="inline-flex min-h-11 items-center gap-1 rounded-full bg-ui-action px-2.5 text-[10px] font-semibold text-ui-action-text transition hover:bg-ui-accent"
                                 >
                                   <ChefHat className="h-3 w-3" />
                                   Cook together
@@ -1364,7 +1364,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                                     <button
                                       type="button"
                                       onClick={() => onCookMeal(plan.recipeId, plan.id)}
-                                      className="flex min-h-11 items-center gap-1 rounded-lg bg-ui-action px-2.5 text-[10px] font-semibold text-ui-action-text opacity-100 transition hover:bg-ui-accent sm:opacity-0 sm:group-hover:opacity-100"
+                                      className="flex min-h-11 items-center gap-1 rounded-full bg-ui-action px-2.5 text-[10px] font-semibold text-ui-action-text opacity-100 transition hover:bg-ui-accent sm:opacity-0 sm:group-hover:opacity-100"
                                       aria-label={`Cook ${plan.recipe?.title || "planned meal"}`}
                                     >
                                       <ChefHat className="h-3 w-3" />
@@ -1390,7 +1390,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                                   onClick={() => openAddDialog(date, mealType)}
                                   aria-label={`Add a recipe to ${mealType}`}
                                   title="Add a recipe"
-                                  className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-md border border-dashed border-ui-border text-[10px] text-ui-muted transition-colors hover:border-ui-border-strong hover:text-ui-accent"
+                                  className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-full border border-dashed border-ui-border text-[10px] text-ui-muted transition-colors hover:border-ui-border-strong hover:text-ui-accent"
                                 >
                                   <Plus className="h-3 w-3" />
                                 </button>
@@ -1399,7 +1399,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                                   onClick={() => pilot.openComposer({ purpose: "create", date, mealType, meal: null })}
                                   aria-label={`Plan ${mealType} with several dishes or ready food`}
                                   title="Plan a meal: several dishes, ready food, diners and serving time"
-                                  className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-md border border-dashed border-ui-border text-[10px] font-medium text-ui-muted transition-colors hover:border-ui-border-strong hover:text-ui-accent"
+                                  className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-full border border-dashed border-ui-border text-[10px] font-medium text-ui-muted transition-colors hover:border-ui-border-strong hover:text-ui-accent"
                                 >
                                   <UtensilsCrossed className="h-3 w-3" aria-hidden="true" />
                                   Meal
@@ -1526,7 +1526,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                       )
                     }
                     disabled={recipes.length === 0}
-                    className="inline-flex h-7 items-center gap-1 rounded-md border border-ui-border px-2 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-ui-border px-2 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
                   >
                     <Dices className="h-3 w-3" />
                     Randomize day
@@ -1566,7 +1566,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                                     .map((plan) => ({ recipeId: plan.recipeId, mealPlanId: plan.id }))
                                 )
                               }
-                              className="inline-flex h-7 items-center gap-1 rounded-md bg-ui-action px-2.5 text-[11px] font-semibold text-ui-action-text transition hover:bg-ui-accent"
+                              className="inline-flex h-7 items-center gap-1 rounded-full bg-ui-action px-2.5 text-[11px] font-semibold text-ui-action-text transition hover:bg-ui-accent"
                             >
                               <ChefHat className="h-3 w-3" />
                               Cook together
@@ -1579,7 +1579,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                                 data-comfort-hide
                                 onClick={() => randomizeSlot(selectedDayDate, mealType)}
                                 disabled={recipes.length === 0}
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-ui-border px-2 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-ui-border px-2 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
                               >
                                 <Dices className="h-3 w-3" />
                                 Random
@@ -1587,7 +1587,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                               <button
                                 type="button"
                                 onClick={() => openAddDialog(selectedDayDate, mealType)}
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-ui-border-strong px-2.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-ui-border-strong px-2.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
                               >
                                 <Plus className="h-3 w-3" aria-hidden="true" />
                                 Add recipe
@@ -1596,7 +1596,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                                 type="button"
                                 onClick={() => pilot.openComposer({ purpose: "create", date: selectedDayDate, mealType, meal: null })}
                                 aria-label={`Plan ${mealType} with several dishes or ready food`}
-                                className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-ui-border-strong px-2.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-ui-border-strong px-2.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
                               >
                                 <UtensilsCrossed className="h-3 w-3" aria-hidden="true" />
                                 Plan a meal
@@ -1604,7 +1604,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                               <button
                                 type="button"
                                 onClick={() => household ? setBlockMenuSlot({ date: selectedDayDate, mealType }) : blockSlot(selectedDayDate, mealType)}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ui-muted transition hover:bg-ui-surface-subtle hover:text-ui-text"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui-surface-subtle hover:text-ui-text"
                                 aria-label={household ? `Mark me as not eating ${mealType}` : `Block ${mealType} — eating something else`}
                                 title={household ? "I'm not eating" : "Block — eating something else"}
                               >
@@ -1623,7 +1623,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                           <button
                             type="button"
                             onClick={() => unblockSlot(selectedDayDate, mealType)}
-                            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium text-ui-muted transition hover:bg-ui-surface-raised hover:text-ui-text"
+                            className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-[11px] font-medium text-ui-muted transition hover:bg-ui-surface-raised hover:text-ui-text"
                           >
                             <Undo2 className="h-3 w-3" />
                             Unblock
@@ -1899,7 +1899,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
                       void blockForMe(blockMenuSlot.date, blockMenuSlot.mealType, scope);
                       setBlockMenuSlot(null);
                     }}
-                    className="flex w-full items-center justify-between rounded-lg border border-ui-border px-3 py-2.5 text-sm font-medium text-ui-text transition hover:border-ui-border-strong hover:text-ui-accent"
+                    className="flex w-full items-center justify-between rounded-full border border-ui-border px-3 py-2.5 text-sm font-medium text-ui-text transition hover:border-ui-border-strong hover:text-ui-accent"
                   >
                     {label}
                     <Ban className="h-3.5 w-3.5 text-ui-muted" />
@@ -1909,7 +1909,7 @@ export function MealPlanView({ renderHeader, onCookMeal, onCookMeals, onOpenShop
               <button
                 type="button"
                 onClick={() => setBlockMenuSlot(null)}
-                className="mt-3 w-full rounded-lg py-2 text-center text-xs font-medium text-ui-muted transition hover:bg-ui-surface-subtle"
+                className="mt-3 w-full rounded-full py-2 text-center text-xs font-medium text-ui-muted transition hover:bg-ui-surface-subtle"
               >
                 Cancel
               </button>

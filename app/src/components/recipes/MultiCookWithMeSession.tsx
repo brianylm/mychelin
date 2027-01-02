@@ -378,21 +378,21 @@ export function MultiCookWithMeSession({ meals, onClose, onComplete }: MultiCook
                             <button
                               type="button"
                               onClick={() => { ensureTimer(recipe); toggleTimer(recipe); }}
-                              className="min-h-11 rounded-xl bg-ui-action px-4 py-2 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent"
+                              className="min-h-11 rounded-full bg-ui-action px-4 py-2 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent"
                             >
                               {currentTimer?.running ? "Pause" : "Start"}
                             </button>
                           </div>
                           <div className="mt-3 grid grid-cols-3 gap-2">
-                            <button type="button" onClick={() => adjustTimer(recipe, -60)} className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-lg bg-ui-surface-raised px-2 py-2 text-[11px] font-medium text-ui-text shadow-sm"><Minus className="h-3.5 w-3.5" />-1m</button>
-                            <button type="button" onClick={() => resetTimer(recipe)} className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-lg bg-ui-surface-raised px-2 py-2 text-[11px] font-medium text-ui-text shadow-sm"><TimerReset className="h-3.5 w-3.5" />Reset</button>
-                            <button type="button" onClick={() => adjustTimer(recipe, 60)} className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-lg bg-ui-surface-raised px-2 py-2 text-[11px] font-medium text-ui-text shadow-sm"><Plus className="h-3.5 w-3.5" />+1m</button>
+                            <button type="button" onClick={() => adjustTimer(recipe, -60)} className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-full bg-ui-surface-raised px-2 py-2 text-[11px] font-medium text-ui-text shadow-sm"><Minus className="h-3.5 w-3.5" />-1m</button>
+                            <button type="button" onClick={() => resetTimer(recipe)} className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-full bg-ui-surface-raised px-2 py-2 text-[11px] font-medium text-ui-text shadow-sm"><TimerReset className="h-3.5 w-3.5" />Reset</button>
+                            <button type="button" onClick={() => adjustTimer(recipe, 60)} className="flex items-center justify-center gap-0.5 whitespace-nowrap rounded-full bg-ui-surface-raised px-2 py-2 text-[11px] font-medium text-ui-text shadow-sm"><Plus className="h-3.5 w-3.5" />+1m</button>
                           </div>
                         </div>
 
                         <div className="mt-4 flex gap-2">
-                          <button type="button" onClick={() => moveStep(recipe, -1)} disabled={stepIndex === 0} className="flex min-h-11 items-center gap-1 rounded-xl bg-ui-surface-subtle px-4 text-sm font-semibold text-ui-text disabled:opacity-40"><ArrowLeft className="h-4 w-4" />Back</button>
-                          <button type="button" onClick={() => moveStep(recipe, 1)} className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent">{stepIndex >= instructions.length - 1 ? "Finish dish" : "Next"}<ArrowRight className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => moveStep(recipe, -1)} disabled={stepIndex === 0} className="flex min-h-11 items-center gap-1 rounded-full bg-ui-surface-subtle px-4 text-sm font-semibold text-ui-text disabled:opacity-40"><ArrowLeft className="h-4 w-4" />Back</button>
+                          <button type="button" onClick={() => moveStep(recipe, 1)} className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full bg-ui-action px-4 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent">{stepIndex >= instructions.length - 1 ? "Finish dish" : "Next"}<ArrowRight className="h-4 w-4" /></button>
                         </div>
                       </>
                     )}
@@ -415,14 +415,14 @@ export function MultiCookWithMeSession({ meals, onClose, onComplete }: MultiCook
                 <button
                   type="button"
                   onClick={() => setConfirmingExit(false)}
-                  className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-ui-surface-subtle px-4 text-sm font-semibold text-ui-text"
+                  className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-ui-surface-subtle px-4 text-sm font-semibold text-ui-text"
                 >
                   Keep cooking
                 </button>
                 <button
                   type="button"
                   onClick={confirmExit}
-                  className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-ui-accent px-4 text-sm font-semibold text-ui-action-text"
+                  className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-ui-accent px-4 text-sm font-semibold text-ui-action-text"
                 >
                   Exit session
                 </button>
@@ -433,17 +433,17 @@ export function MultiCookWithMeSession({ meals, onClose, onComplete }: MultiCook
 
         <footer className="border-t border-ui-night-line bg-ui-action px-4 py-3">
           <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-            <button type="button" onClick={reviewing ? () => setReviewing(false) : requestClose} className="flex min-h-12 items-center gap-2 rounded-xl bg-ui-night-raised px-5 text-sm font-semibold text-ui-action-text transition hover:bg-ui-night-line">
+            <button type="button" onClick={reviewing ? () => setReviewing(false) : requestClose} className="flex min-h-12 items-center gap-2 rounded-full bg-ui-night-raised px-5 text-sm font-semibold text-ui-action-text transition hover:bg-ui-night-line">
               <ArrowLeft className="h-4 w-4" />
               {reviewing ? "Back" : "Close"}
             </button>
             {reviewing ? (
-              <button type="button" onClick={saveAttempts} disabled={saving} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover disabled:opacity-60 sm:flex-none">
+              <button type="button" onClick={saveAttempts} disabled={saving} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover disabled:opacity-60 sm:flex-none">
                 {saving ? "Saving..." : "Save all attempts"}
                 <Check className="h-4 w-4" />
               </button>
             ) : (
-              <button type="button" onClick={() => setReviewing(true)} disabled={!allComplete} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover disabled:opacity-45 sm:flex-none">
+              <button type="button" onClick={() => setReviewing(true)} disabled={!allComplete} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ui-highlight px-6 text-sm font-bold text-ui-action transition hover:bg-ui-highlight-hover disabled:opacity-45 sm:flex-none">
                 Review dishes
                 <Check className="h-4 w-4" />
               </button>

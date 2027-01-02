@@ -395,7 +395,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                   type="submit"
                   disabled={!newName.trim() || busy}
                   aria-busy={pendingAction === "create"}
-                  className="shrink-0 rounded-xl bg-ui-action px-4 py-2.5 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-40"
+                  className="shrink-0 rounded-full bg-ui-action px-4 py-2.5 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-40"
                 >
                   {pendingAction === "create" ? "Creating…" : "Create"}
                 </button>
@@ -434,7 +434,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                         type="submit"
                         disabled={joinCode.trim().length === 0 || busy}
                         aria-busy={pendingAction === "join"}
-                        className="flex shrink-0 items-center gap-1.5 rounded-xl bg-ui-action px-4 py-2.5 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-40"
+                        className="flex shrink-0 items-center gap-1.5 rounded-full bg-ui-action px-4 py-2.5 text-sm font-medium text-ui-action-text transition-colors hover:bg-ui-accent disabled:opacity-40"
                       >
                         <UserPlus className="h-4 w-4" />
                         {pendingAction === "join" ? "Joining…" : "Join"}
@@ -462,7 +462,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                   type="button"
                   onClick={handleLeave}
                   disabled={busy}
-                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-ui-border px-3 py-1.5 text-xs font-medium text-ui-muted transition hover:border-ui-border hover:text-ui-danger disabled:opacity-40"
+                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-ui-border px-3 py-1.5 text-xs font-medium text-ui-muted transition hover:border-ui-border hover:text-ui-danger disabled:opacity-40"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Leave
@@ -479,7 +479,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                   <button
                     type="button"
                     onClick={() => void shareInviteLink()}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-action px-3 text-sm font-semibold text-ui-action-text hover:bg-ui-action-hover"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ui-action px-3 text-sm font-semibold text-ui-action-text hover:bg-ui-action-hover"
                   >
                     <Share2 className="h-4 w-4" aria-hidden />
                     Share invite link
@@ -487,7 +487,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                   <button
                     type="button"
                     onClick={copyJoinCode}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ui-muted hover:text-ui-text"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-ui-muted hover:text-ui-text"
                   >
                     {copied ? (
                       <>
@@ -537,7 +537,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                               type="button"
                               onClick={() => handlePromote(member.userId)}
                               disabled={busy}
-                              className="rounded-lg border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
+                              className="rounded-full border border-ui-border px-2 py-1 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent disabled:opacity-40"
                             >
                               Make admin
                             </button>
@@ -547,7 +547,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                             onClick={() => handleRemove(member.userId)}
                             disabled={busy}
                             aria-label={`Remove ${member.name}`}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-ui-muted transition hover:bg-ui-danger-soft hover:text-ui-danger disabled:opacity-40"
+                            className="flex h-7 w-7 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui-danger-soft hover:text-ui-danger disabled:opacity-40"
                           >
                             <UserMinus className="h-3.5 w-3.5" />
                           </button>
@@ -568,7 +568,7 @@ export function HouseholdView({ onOpenLibrary }: HouseholdViewProps) {
                 <button
                   type="button"
                   onClick={onOpenLibrary}
-                  className="mt-3 rounded-lg border border-ui-border px-2.5 py-1.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
+                  className="mt-3 rounded-full border border-ui-border px-2.5 py-1.5 text-[11px] font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
                 >
                   Open Library
                 </button>

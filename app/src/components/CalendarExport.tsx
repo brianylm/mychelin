@@ -95,7 +95,7 @@ export function CalendarExport({ events, onClose, title }: CalendarExportProps) 
             <span className="text-lg">📅</span>
             <h3 className="font-semibold text-ui-text">Send to Calendar</h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-ui-surface-subtle text-ui-muted hover:text-ui-muted">
+          <button onClick={onClose} className="p-1 rounded-full hover:bg-ui-surface-subtle text-ui-muted hover:text-ui-muted">
             <X className="w-5 h-5" />
           </button>
         </div>

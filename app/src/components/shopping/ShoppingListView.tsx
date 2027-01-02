@@ -389,7 +389,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
             <button
               type="button"
               onClick={openMoveSheet}
-              className="w-full rounded-2xl bg-ui-accent px-4 py-3.5 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent"
+              className="w-full rounded-full bg-ui-accent px-4 py-3.5 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent"
             >
               Move {checkedCount} ticked item{checkedCount === 1 ? "" : "s"} to inventory
             </button>
@@ -440,7 +440,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
               <button
                 type="button"
                 onClick={() => setIsAdding(true)}
-                className="w-full rounded-2xl border border-dashed border-ui-border-strong px-4 py-3 text-sm font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
+                className="w-full rounded-full border border-dashed border-ui-border-strong px-4 py-3 text-sm font-medium text-ui-muted transition hover:border-ui-border-strong hover:text-ui-accent"
               >
                 + Add an item manually
               </button>
@@ -626,7 +626,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
                 type="button"
                 onClick={confirmMove}
                 disabled={moving}
-                className="flex-1 rounded-xl bg-ui-accent px-4 py-3 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-40"
+                className="flex-1 rounded-full bg-ui-accent px-4 py-3 text-sm font-semibold text-ui-action-text transition hover:bg-ui-accent disabled:opacity-40"
               >
                 {moving ? "Moving..." : "Confirm move"}
               </button>
@@ -634,7 +634,7 @@ export function ShoppingListView({ initialDateRange, onOpenHousehold }: Shopping
                 type="button"
                 onClick={() => setMoveSheetOpen(false)}
                 disabled={moving}
-                className="rounded-xl border border-ui-border px-4 py-3 text-sm font-medium text-ui-muted"
+                className="rounded-full border border-ui-border px-4 py-3 text-sm font-medium text-ui-muted"
               >
                 Cancel
               </button>

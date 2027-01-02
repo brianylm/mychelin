@@ -66,7 +66,7 @@ export function RecipeDetailsCard({
             type="button"
             onClick={onAutofill}
             disabled={autofilling}
-            className="min-h-9 shrink-0 rounded-lg border border-ui-border-strong px-3 text-xs font-semibold text-ui-accent transition hover:bg-ui-accent-muted disabled:opacity-50"
+            className="min-h-9 shrink-0 rounded-full border border-ui-border-strong px-3 text-xs font-semibold text-ui-accent transition hover:bg-ui-accent-muted disabled:opacity-50"
           >
             {autofilling ? "Filling…" : "Fill empty fields"}
           </button>

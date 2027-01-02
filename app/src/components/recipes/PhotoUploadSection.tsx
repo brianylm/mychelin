@@ -231,7 +231,7 @@ export function PhotoUploadSection({
                     type="button"
                     onClick={() => openGallery(galleryStartIndex)}
                     aria-label={`${photos.length} photo${photos.length === 1 ? "" : "s"}. Open the gallery`}
-                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-ui-scrim px-2.5 text-xs font-semibold text-ui-night-text backdrop-blur-sm transition hover:bg-ui-night"
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-ui-scrim px-2.5 text-xs font-semibold text-ui-night-text backdrop-blur-sm transition hover:bg-ui-night"
                   >
                     <Images className="h-3.5 w-3.5" aria-hidden="true" />
                     {photos.length}
@@ -305,7 +305,7 @@ export function PhotoUploadSection({
             )}
             <div className="absolute right-4 top-4 z-20 flex flex-wrap gap-2">
               {!readOnly && onSetCover && photos[galleryIndex].url !== coverUrl && (
-                <button onClick={() => onSetCover(photos[galleryIndex].url)} className="flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action">
+                <button onClick={() => onSetCover(photos[galleryIndex].url)} className="flex min-h-11 items-center gap-1.5 rounded-full bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action">
                   Set as cover
                 </button>
               )}
@@ -316,7 +316,7 @@ export function PhotoUploadSection({
                 <button
                   onClick={() => void onBeautify(photos[galleryIndex])}
                   disabled={beautifyingId !== null}
-                  className="flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-60"
+                  className="flex min-h-11 items-center gap-1.5 rounded-full bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-60"
                   title="Beautify — repaint as an illustration"
                 >
                   {beautifyingId === photos[galleryIndex].id ? (
@@ -424,7 +424,7 @@ export function PhotoUploadSection({
                       );
                       if (idx >= 0) openGallery(idx);
                     }}
-                    className="flex h-8 items-center gap-1.5 rounded-lg bg-ui-scrim px-3 text-[11px] font-medium text-ui-action-text transition hover:bg-ui-night"
+                    className="flex h-8 items-center gap-1.5 rounded-full bg-ui-scrim px-3 text-[11px] font-medium text-ui-action-text transition hover:bg-ui-night"
                   >
                     {readOnly ? "View" : "Edit"}
                   </button>
@@ -597,7 +597,7 @@ export function PhotoUploadSection({
             {!readOnly && onSetCover && photos[galleryIndex].url !== coverUrl && (
               <button
                 onClick={() => onSetCover(photos[galleryIndex].url)}
-                className="flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action"
+                className="flex min-h-11 items-center gap-1.5 rounded-full bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action"
                 title="Set as cover"
               >
                 Set as cover
@@ -612,7 +612,7 @@ export function PhotoUploadSection({
               <button
                 onClick={() => void onBeautify(photos[galleryIndex])}
                 disabled={beautifyingId !== null}
-                className="flex min-h-11 items-center gap-1.5 rounded-lg bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-60"
+                className="flex min-h-11 items-center gap-1.5 rounded-full bg-ui-action px-3 text-xs font-medium text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-60"
                 title="Beautify — repaint as an illustration"
               >
                 {beautifyingId === photos[galleryIndex].id ? (

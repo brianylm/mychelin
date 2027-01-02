@@ -65,7 +65,6 @@ export function Header({
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
-          {user && <BabyGuidanceToggle />}
           {onSearchClick && (
             <button
               type="button"
@@ -78,6 +77,7 @@ export function Header({
             </button>
           )}
 
+          {user && <BabyGuidanceToggle />}
           {user && (
             <button
               type="button"

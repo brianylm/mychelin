@@ -71,7 +71,7 @@ export function NextMealCard({
         <button
           type="button"
           onClick={() => onStartPrep(meal.toCook)}
-          className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-ui-action px-4 text-sm font-semibold text-ui-action-text hover:bg-ui-action-hover"
+          className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-ui-action px-4 text-sm font-semibold text-ui-action-text hover:bg-ui-action-hover"
         >
           <ChefHat className="h-4 w-4" aria-hidden="true" />
           Start prep

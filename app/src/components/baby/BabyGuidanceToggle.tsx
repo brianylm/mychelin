@@ -16,13 +16,17 @@ export function BabyGuidanceToggle() {
       aria-pressed={on}
       aria-label={on ? "Baby guidance on. Tap to cook for adults only" : "Adults only. Tap to show baby guidance"}
       title={on ? "Baby guidance is on" : "Cooking for adults only"}
-      className={`flex h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors duration-150 ${
-        on ? "bg-ui-accent-muted text-ui-accent hover:bg-ui-accent-muted" : "text-ui-muted hover:bg-ui-surface-subtle"
+      className={`group flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-1.5 text-xs font-semibold transition-colors duration-150 ${
+        on ? "text-ui-accent" : "text-ui-muted"
       }`}
     >
-      <span className="relative flex h-[18px] w-[18px] items-center justify-center">
-        <Baby className="h-[18px] w-[18px]" aria-hidden="true" />
-        {!on && <span className="absolute h-[2px] w-[22px] rotate-45 rounded bg-current" aria-hidden="true" />}
+      {/* On: filled tinted circle, the same size as the profile circle. Off (adults only): plain faded icon. */}
+      <span
+        className={`flex h-8 w-8 items-center justify-center rounded-full transition duration-150 ${
+          on ? "bg-ui-accent-muted" : "opacity-60 group-hover:bg-ui-surface-subtle group-hover:opacity-100"
+        }`}
+      >
+        <Baby className="h-[18px] w-[18px]" strokeWidth={on ? 2.25 : 1.75} aria-hidden="true" />
       </span>
       <span className="hidden sm:inline">{on ? "Baby on" : "Adults only"}</span>
     </button>

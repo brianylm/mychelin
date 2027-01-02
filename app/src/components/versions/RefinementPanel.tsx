@@ -164,7 +164,7 @@ Return ONLY the JSON array, no other text.`,
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-ui-text">Suggest tweaks</h3>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1 text-ui-muted hover:bg-ui-surface-subtle">
+          <button onClick={onClose} className="rounded-full p-1 text-ui-muted hover:bg-ui-surface-subtle">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -234,11 +234,11 @@ Return ONLY the JSON array, no other text.`,
         {suggestions.length > 0 && (
           <div className="sticky bottom-0 flex items-center justify-between bg-ui-surface-raised px-4 py-3">
             <button onClick={generateSuggestions} disabled={loading}
-              className="flex items-center gap-1 rounded-xl px-3 py-3 text-xs font-medium text-ui-muted hover:bg-ui-surface-subtle min-h-11">
+              className="flex items-center gap-1 rounded-full px-3 py-3 text-xs font-medium text-ui-muted hover:bg-ui-surface-subtle min-h-11">
               <RotateCw className="h-3 w-3" aria-hidden="true" /> Regenerate
             </button>
             <button onClick={handleApply} disabled={saving || selectedSuggestions.size === 0}
-              className="flex items-center gap-1 rounded-xl bg-ui-accent px-4 py-3 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-50 min-h-11">
+              className="flex items-center gap-1 rounded-full bg-ui-accent px-4 py-3 text-xs font-semibold text-ui-action-text transition-colors hover:bg-ui-action disabled:opacity-50 min-h-11">
               {saving ? <div className="h-3 w-3 animate-spin rounded-full border-2 border-ui-action-text border-t-transparent" /> : <span>✨</span>}
               Try {selectedSuggestions.size === 1 ? "this tweak" : `${selectedSuggestions.size} tweaks`} next time
             </button>
